@@ -1,8 +1,9 @@
 import { useContext, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { localDay, monthName } from './month.js'
 import { jira, identity } from './jira.js'
 import { createVault, unlock, save, change, remember, locks } from './vault.js'
-import { Amount, AmountVisibility, Form, Dialog, Icon, timestamp, downloadFile } from './ui.jsx'
+import { Amount, AmountVisibility, Form, Dialog, Icon, Panel, Tabs, timestamp, downloadFile } from './ui.jsx'
 import { backup, restore } from './backup.js'
 import { ReminderSettings } from './Invoices.jsx'
 
@@ -86,7 +87,7 @@ export function Gate({ records, open, reset }) {
     const month = localDay().slice(0, 7)
     const data = {
       accountId: me.accountId, address, token, name: me.displayName, month, invoiceStart: month,
-      contracts: { initial: contract }, marks: {}, extra: [], snapshot: null
+      contracts: { initial: contract }, marks: {}, extra: [], snapshot: null, seenRelease: __RELEASE__
     }
     await save(vault, data)
     await enter({ vault, data }, fields.trusted)
@@ -136,18 +137,20 @@ export function Gate({ records, open, reset }) {
   </section>
 }
 
-function AppUpdates({ updates, updateApp, trusted, dirty }) {
+function AppUpdates({ updates, updateApp, trusted, dirty, showNews }) {
   if (!import.meta.env.PROD) return null
   const { status, check } = updates
   const messages = {
     idle: 'Starting…', checking: 'Checking for updates…',
     automatic: 'Checks every 4 hours while open.', current: 'Worklog is up to date.',
-    ready: dirty ? 'Save your changes before updating.' : trusted ? 'Ready to install. You’ll stay signed in.' : 'You’ll need your password after updating.',
+    ready: dirty ? 'Save changes in Profile or Jira before updating.' : trusted ? 'Ready to install. You’ll stay signed in.' : 'You’ll need your password after updating.',
     offline: 'Reconnect to check for updates.', failed: 'Check failed. Try again.',
     unavailable: 'Updates unavailable. Check site permissions.'
   }
   return <section className="preference">
-    <div><b>App updates</b><small>{__VERSION__}</small><small role="status">{messages[status]}</small></div>
+    <div><b>App updates</b><small>{__RELEASE__} · {__BUILD__}</small>
+      <button className="plain newsLink" type="button" onClick={showNews}>What’s new</button>
+      <small role="status">{messages[status]}</small></div>
     <button id="checkUpdates" type="button" disabled={['checking', 'idle', 'unavailable'].includes(status) || (!!updateApp && dirty)}
       onClick={updateApp || check}>{status === 'checking' && <span className="spinner" />}
       {updateApp ? 'Update to new version' : 'Check for updates'}</button>
@@ -170,7 +173,7 @@ function Backup({ data, commit, dirty, close }) {
   return <details>
     <summary>Encrypted backup <Icon name="right" /></summary>
     <small>Includes settings, leave, invoices and monthly totals. Excludes the Jira token, individual entries and browser permissions.</small>
-    {dirty ? <small>Save settings first.</small> : <>
+    {dirty ? <small>Save changes in Profile or Jira first.</small> : <>
       <label className="issued"><input type="checkbox" checked={importing} onChange={e => setImporting(e.target.checked)} />Restore from a file instead</label>
       <Form key={String(importing)} id="backup" submit={submit} action={importing ? 'Restore backup' : 'Download backup'}>
         {importing && <label>Backup for this Jira account<input type="file" name="file" required /></label>}
@@ -181,15 +184,26 @@ function Backup({ data, commit, dirty, close }) {
   </details>
 }
 
-export function Settings({ data, contract, session, commit, stop, close, updates, updateApp, reset }) {
+export function Settings({ data, contract, session, commit, stop, close, updates, updateApp, showNews, reset }) {
   const { vault, trusted } = session
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [tab, setTab] = useState(data.token ? 'Profile' : 'Jira')
+  function showInvalid(event) {
+    const first = event.target.form.querySelector(':invalid')
+    if (first === event.target) flushSync(() => setTab(first.closest('[role=tabpanel]').id.slice(6)))
+  }
   async function update(fields) {
     const name = fields.name.trim()
-    if (!name) throw new Error('Enter your name.')
+    if (!name) {
+      setTab('Profile')
+      throw new Error('Enter your name.')
+    }
     const extra = [...new Set(fields.keys.toUpperCase().split(/[\s,]+/).filter(Boolean))]
-    if (extra.some(key => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) throw new Error('Use Jira keys such as ABC-12, separated by commas.')
+    if (extra.some(key => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) {
+      setTab('Jira')
+      throw new Error('Use Jira keys such as ABC-12, separated by commas.')
+    }
     const next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields)
     const contracts = { ...data.contracts }
     const allowances = { ...data.allowances }
@@ -200,7 +214,8 @@ export function Settings({ data, contract, session, commit, stop, close, updates
     const address = fields.address
     const token = fields.token.trim() || data.token
     if ((token !== data.token || address !== data.address) && token) {
-      await identity(jira({ address, token }, new AbortController().signal), data.accountId)
+      try { await identity(jira({ address, token }, new AbortController().signal), data.accountId) }
+      catch (e) { setTab('Jira'); throw e }
     }
     await commit({ name, contracts, allowances, extra: extra.join() === data.extra.join() ? data.extra : extra, address, token })
     close()
@@ -212,37 +227,49 @@ export function Settings({ data, contract, session, commit, stop, close, updates
     close()
   }
   return <Dialog view="settings" title="Settings" close={close}>
-    <div onChange={() => setDirty(true)}>
-      <Form submit={update} action="Save settings">
-        <label>Name for timesheets and email<input name="name" required maxLength="120" defaultValue={data.name} /></label>
-        <div>
-          <Contract current={contract} />
-          <small>Changes apply from {monthName(data.month)} until the next contract change.</small>
-        </div>
-        <label>Paid leave allowance for {data.month.slice(0, 4)} (days)
-          <input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
-            defaultValue={data.allowances?.[data.month.slice(0, 4)]} />
-        </label>
-        <details open={!data.token}>
-          <summary>Jira connection <small>{data.token ? data.address : 'Disconnected'}</small><Icon name="right" /></summary>
-          <div className="jiraFields">
-            <Credentials data={data} />
-            <small><a target="_blank" rel="noopener" href={tokens}>Create a scoped Jira token</a> with read:jira-user and read:jira-work.</small>
-            <label>Extra Jira issue keys<input name="keys" placeholder="ABC-12, DEF-34" defaultValue={data.extra.join(', ')} /></label>
-            <small>Add issues with over 1,000 worklogs to include entries Jira search may miss.</small>
-            {data.token && <button type="button" id="disconnect" onClick={() => disconnect().catch(e => setError(e.message))}>Disconnect Jira</button>}
+    <Tabs label="Settings" names={['Profile', 'Jira', 'Reminders', 'App']} active={tab} select={setTab} />
+    <div hidden={tab !== 'Profile' && tab !== 'Jira'} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
+      <Form id="preferences" submit={update} action={dirty ? 'Save settings' : null}>
+        <Panel name="Profile" active={tab}>
+          <label>Name for timesheets and email<input name="name" required maxLength="120" defaultValue={data.name} /></label>
+          <div>
+            <Contract current={contract} />
+            <small>Changes apply from {monthName(data.month)} until the next contract change.</small>
           </div>
-        </details>
+          <label>Paid leave allowance for {data.month.slice(0, 4)} (days)
+            <input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
+              defaultValue={data.allowances?.[data.month.slice(0, 4)]} />
+          </label>
+        </Panel>
+        <Panel name="Jira" active={tab}>
+          <Credentials data={data} />
+          <small><a target="_blank" rel="noopener" href={tokens}>Create a scoped Jira token</a> with read:jira-user and read:jira-work.</small>
+          <label>Extra Jira issue keys<input name="keys" placeholder="ABC-12, DEF-34" defaultValue={data.extra.join(', ')} /></label>
+          <small>Add issues with over 1,000 worklogs to include entries Jira search may miss.</small>
+          {data.token && <button type="button" id="disconnect" disabled={dirty} onClick={() => disconnect().catch(e => setError(e.message))}>Disconnect Jira</button>}
+        </Panel>
       </Form>
     </div>
-    {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
-    <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
-    <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} />
-    <Backup data={data} commit={commit} dirty={dirty} close={close} />
-    <div className="preference">
-      <small>Profile {vault.number} · {trusted ? 'Signed in until you click Lock' : 'This tab only'}</small>
-      <button type="button" className="plain danger" id="delete" onClick={() => forget(vault, reset).catch(e => setError(e.message))}>Delete local profile</button>
-    </div>
+    <Panel name="Reminders" active={tab}>
+      {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
+      <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
+      <small>Reminders use Warsaw time. Keep Worklog open and unlocked. Changes apply immediately.</small>
+    </Panel>
+    <Panel name="App" active={tab}>
+      <label className="theme">Theme
+        <select value={data.theme ?? 'system'} onChange={event => commit({ theme: event.target.value }).catch(e => setError(e.message))}>
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
+      <Backup data={data} commit={commit} dirty={dirty} close={close} />
+      <div className="preference">
+        <small>Profile {vault.number} · {trusted ? 'Signed in until you click Lock' : 'This tab only'}</small>
+        <button type="button" className="plain danger" id="delete" onClick={() => forget(vault, reset).catch(e => setError(e.message))}>Delete local profile</button>
+      </div>
+    </Panel>
     {error && <p role="alert">{error}</p>}
   </Dialog>
 }

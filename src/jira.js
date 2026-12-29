@@ -69,6 +69,20 @@ export async function identity(request, expected) {
   return me
 }
 
+// Jira Cloud returns Atlassian Document Format; older worklogs can contain plain text.
+function commentText(node) {
+  if (typeof node === 'string') return node
+  if (!node || typeof node !== 'object') return ''
+  if (node.type === 'hardBreak') return '\n'
+  if (typeof node.text === 'string') return node.text
+  if (Array.isArray(node.content)) {
+    const inline = ['paragraph', 'heading', 'codeBlock'].includes(node.type)
+    return node.content.map(commentText).join(inline ? '' : '\n')
+  }
+  const text = node.attrs?.text ?? node.attrs?.shortName ?? node.attrs?.url
+  return typeof text === 'string' ? text : ''
+}
+
 export async function worklogs(request, accountId, month, extra) {
   const first = `${month}-01`
   // Jira's JQL timezone can differ from Warsaw. Filter the padded window locally.
@@ -117,7 +131,8 @@ export async function worklogs(request, accountId, month, extra) {
           if (previous && (previous.key !== key || previous.time !== time || previous.seconds !== log.timeSpentSeconds)) {
             throw new Error('Worklogs changed during sync. Refresh to try again.')
           }
-          entries.set(log.id, { id: String(log.id), date, time, key, summary, seconds: log.timeSpentSeconds })
+          entries.set(log.id, { id: String(log.id), date, time, key, summary, seconds: log.timeSpentSeconds,
+            comment: commentText(log.comment).trim() })
         }
         startAt += page.worklogs.length
         if (startAt >= page.total) break

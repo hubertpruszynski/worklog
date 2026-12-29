@@ -13,9 +13,10 @@ export function forecast({ days, required, total }, today) {
   return { left, remaining, average: left ? Math.ceil(remaining / left) : null }
 }
 
-export function weeks(days) {
+export function weeks(days, today) {
   const result = []
   for (const day of days) {
+    if (day.date >= today) break
     if (!result.length || day.weekday === 1) result.push({ from: day.date, total: 0, required: 0 })
     const week = result.at(-1)
     week.to = day.date
@@ -37,20 +38,32 @@ export function annualLeave(marks, year, today) {
   return groups
 }
 
-export function analyze(entries) {
-  const projects = new Map(), matches = new Map()
+export function spaces(entries) {
+  const groups = new Map()
   for (const entry of entries) {
     const name = entry.key.split('-')[0]
-    if (!projects.has(name)) projects.set(name, { name, total: 0, issues: new Map() })
-    const project = projects.get(name)
-    project.total += entry.seconds
-    project.issues.set(entry.key, (project.issues.get(entry.key) || 0) + entry.seconds)
+    if (!groups.has(name)) groups.set(name, { name, total: 0, logs: [] })
+    const group = groups.get(name)
+    group.total += entry.seconds
+    group.logs.push(entry)
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total)
+}
+
+export function analyze(entries) {
+  const projects = spaces(entries).map(({ name, total, logs }) => {
+    const issues = new Map()
+    for (const log of logs) issues.set(log.key, (issues.get(log.key) || 0) + log.seconds)
+    return { name, total, issues }
+  })
+  const matches = new Map()
+  for (const entry of entries) {
     const signature = `${entry.key}/${entry.time}/${entry.seconds}`
     if (!matches.has(signature)) matches.set(signature, [])
     matches.get(signature).push(entry)
   }
   return {
-    projects: [...projects.values()].sort((a, b) => b.total - a.total),
+    projects,
     duplicates: [...matches.values()].filter(group => group.length > 1)
   }
 }
@@ -67,7 +80,9 @@ export function compareEntries(previous, entries) {
     const before = old.get(entry.id)
     if (!before) changes.push({ kind: 'Added', entry })
     else if (before.time !== entry.time || before.seconds !== entry.seconds || before.key !== entry.key ||
-      before.summary !== entry.summary) changes.push({ kind: 'Edited', entry, before })
+      before.summary !== entry.summary || (before.comment !== undefined && before.comment !== entry.comment)) {
+      changes.push({ kind: 'Edited', entry, before })
+    }
     old.delete(entry.id)
   }
   for (const entry of old.values()) changes.push({ kind: 'Removed', entry })

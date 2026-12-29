@@ -162,8 +162,8 @@ export function ReminderSettings({ enabled, commit, hours = false }) {
   return <section className="preference reminders">
     <div>
       <b>{title}</b>
-      <small>{hours ? 'From the last three workdays, daily at 09:00 Warsaw time if behind through yesterday.' :
-        'Daily from 09:00 Warsaw time, starting on your last working day.'} Keep Worklog open and unlocked.</small>
+      <small>{hours ? 'Daily at 09:00 from the third-to-last workday if you’re short on hours through yesterday.' :
+        'Daily at 09:00 from your last workday until you mark the invoice as issued.'}</small>
     </div>
     {!permission ? <small>This browser doesn’t support notifications.</small>
       : permission === 'denied' ? <small>Notifications blocked. Allow them in your browser’s site settings.</small>

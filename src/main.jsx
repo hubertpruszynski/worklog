@@ -1,16 +1,38 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Gate, Settings } from './Account.jsx'
 import { Days, MarkDays } from './Days.jsx'
 import { Summary, Totals } from './Summary.jsx'
 import { Forecast, Overview } from './Overview.jsx'
 import { InvoiceIssued, useInvoices } from './Invoices.jsx'
-import { AmountVisibility, Icon, timestamp } from './ui.jsx'
+import { AmountVisibility, Dialog, Icon, timestamp } from './ui.jsx'
 import { monthName, shift, contractAt, report } from './month.js'
 import { locks, profiles, remember } from './vault.js'
 import { useWorklog } from './useWorklog.js'
 import { useUpdates } from './useUpdates.js'
+import { releases, since } from './releases.js'
 import './style.css'
+
+const root = document.documentElement
+const darkMode = window.matchMedia('(prefers-color-scheme: dark)')
+function applyTheme() {
+  const { theme } = root.dataset
+  root.classList.toggle('dark', theme === 'dark' || (theme !== 'light' && darkMode.matches))
+}
+darkMode.addEventListener('change', applyTheme)
+applyTheme()
+
+function WhatsNew({ history, close }) {
+  return <Dialog view="news" title="What’s new in Worklog" close={close}>
+    <div className="releaseNotes" role="region" aria-label="Release notes" tabIndex={0}>
+      {history.map(({ version, changes }, index) => <details key={version} open={index === 0}>
+        <summary>{version}<Icon name="right" /></summary>
+        {changes.map(([label, text]) => <p key={label}><b>{label}.</b> {text}</p>)}
+      </details>)}
+    </div>
+    <button className="primary" onClick={close}>Got it</button>
+  </Dialog>
+}
 
 function Header({ name, settings, lock, update }) {
   return <header>
@@ -50,6 +72,21 @@ function Workspace({ session, updates, reset }) {
   const { data, sync, available, refresh, commit, stop } = useWorklog(session)
   const [dialog, setDialog] = useState(null)
   const [error, setError] = useState('')
+  const [news, setNews] = useState(() => since(data.seenRelease))
+  useLayoutEffect(() => {
+    root.dataset.theme = data.theme ?? 'system'
+    applyTheme()
+    return () => {
+      delete root.dataset.theme
+      applyTheme()
+    }
+  }, [data.theme])
+  function dismissNews() {
+    setNews([])
+    if (data.seenRelease !== __RELEASE__) {
+      commit({ seenRelease: __RELEASE__ }).catch(e => setError(e.message))
+    }
+  }
   function toggle() {
     commit({ hideAmounts: !data.hideAmounts }).catch(e => setError(e.message))
   }
@@ -112,17 +149,19 @@ function Workspace({ session, updates, reset }) {
       <Days key={month} result={result} known={known} today={today} period={period} edit={edit} sync={sync.state}>
         <aside className="paper">
           <h2>Month totals</h2>
-          <div id="totals"><Totals result={result} contract={contract} known={known} /></div>
-          {known && <Forecast result={result} today={today} />}
+          <Totals result={result} contract={contract} known={known}>
+            {known && <Forecast result={result} today={today} />}
+          </Totals>
           {contract.type === 'B2B' && <InvoiceIssued data={data} commit={commit} />}
           <button className="primary" id="summary" onClick={() => setDialog({ view: 'summary' })}>Monthly summary <Icon name="right" /></button>
         </aside>
       </Days>
     </main>
     {dialog?.view === 'year' && <Overview data={data} today={today} available={available} commit={commit} close={close} select={next => { close(); select(next) }} />}
-    {dialog?.view === 'settings' && <Settings key={month} data={data} contract={contract} session={session} commit={commit} stop={stop} close={close} updates={updates} updateApp={update} reset={reset} />}
+    {dialog?.view === 'settings' && <Settings key={month} data={data} contract={contract} session={session} commit={commit} stop={stop} close={close} updates={updates} updateApp={update} showNews={() => setNews(releases)} reset={reset} />}
     {dialog?.view === 'mark' && dialog.date.startsWith(month) && <MarkDays days={result.days} date={dialog.date} marks={marks} commit={commit} close={close} />}
     {dialog?.view === 'summary' && <Summary key={month} data={data} commit={commit} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
+    {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
   </AmountVisibility>
 }
 

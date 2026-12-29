@@ -47,7 +47,7 @@ export function calendar(month) {
 }
 
 export const labels = {
-  paid: 'Paid leave', unpaid: 'Unpaid leave', lieu: 'Day off in lieu',
+  paid: 'Paid leave', unpaid: 'Unpaid leave', lieu: 'Time off for extra work',
   holiday: 'Public holiday', work: 'Working day', auto: 'Use calendar'
 }
 
@@ -133,10 +133,10 @@ export function report(month, entries, marks, contract, today = localDay()) {
   const issues = days.filter(d => d.status === 'On leave' || (deficit && d.gap && d.date < today))
   const missing = issues.filter(d => d.status === 'Missing').map(d => d.date)
   const short = issues.filter(d => d.status === 'Short').map(d => d.date)
-  // A day off in lieu removes the hours target, not a day of pay.
+  // Time off for extra work removes the hours target, not a day of pay.
   const invoice = contract.type === 'B2B' && working
     ? Math.round(contract.base * (working - unpaid.length) / working) : null
-  return { days, total, required, dueHours, working, paid, unpaid, conflicts, missing, short, invoice, deficit, issues }
+  return { today, days, total, required, dueHours, working, paid, unpaid, conflicts, missing, short, invoice, deficit, issues }
 }
 
 const pad = n => String(n).padStart(2, '0')

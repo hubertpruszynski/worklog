@@ -3,8 +3,8 @@ import { labels } from './month.js'
 
 // Only portable preferences and monthly totals. Credentials and browser permissions stay local.
 function portable({ name, month, contracts, marks, extra, invoiceStart, issued = {}, allowances = {},
-  history = {}, hideAmounts = false }) {
-  return { name, month, contracts, marks, extra, invoiceStart, issued, allowances, history, hideAmounts }
+  history = {}, hideAmounts = false, theme = 'system' }) {
+  return { name, month, contracts, marks, extra, invoiceStart, issued, allowances, history, hideAmounts, theme }
 }
 
 export async function backup(data, password) {
@@ -36,6 +36,7 @@ export async function restore(file, password, accountId) {
   if (data.accountId !== accountId) throw new Error('This backup belongs to another Jira account.')
   if (!(typeof data.name === 'string' && data.name.trim() && data.name.length <= 120 &&
     month(data.month) && month(data.invoiceStart) && typeof data.hideAmounts === 'boolean' &&
+    (data.theme === undefined || ['system', 'light', 'dark'].includes(data.theme)) &&
     data.contracts?.initial && map(data.contracts, (key, c) => (month(key) || key === 'initial') &&
       (c?.type === 'UoP' || (c?.type === 'B2B' && integer(c.base) && c.base > 0 && c.base < 1e11))) &&
     map(data.marks, (date, kind) => month(date.slice(0, 7)) && /^20\d\d-\d\d-\d\d$/.test(date) &&

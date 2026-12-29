@@ -50,7 +50,7 @@ Center the sheet at up to 1504 px. Place the deficit and next exception above th
 
 ## Elevation & Depth
 
-Use white surfaces and fine dividers on paper. Follow the system dark appearance with `#1d2727` surfaces on `#101616` paper, lighter status text and a dark tint for each status. Invert the date marker for today. Only the native dialog dims its surroundings.
+Use white surfaces and fine dividers on paper. Follow the system appearance unless the profile selects Light or Dark. In dark mode, use `#1d2727` surfaces on `#101616` paper, lighter status text and a dark tint for each status. Invert the date marker for today. Only the native dialog dims its surroundings.
 
 ## Shapes
 
@@ -60,6 +60,10 @@ Use 8 px corners on controls, 12 px on the table and 16 px on forms and dialogs.
 
 Keep the sync timestamp beside its status. Missing data uses a dash, zero logged time uses `00:00`. Use visible keyboard focus and labeled icon buttons. Outline the selected date immediately. Mark today independently with a lime-on-ink date, preserving warning tints. Outside the current month, offer “This month” and identify the period and any confirmed past invoice alongside the hours status. Respect reduced motion for progress indicators and entry feedback.
 
-In Settings, group saved fields above the save button. Collapse connected Jira credentials and keep immediate actions such as reminder toggles and update checks in separate rows. In Monthly summary, show totals, invoice status and warnings before the expandable email preview. Keep download, copy and Gmail together and within reach while scrolling.
+Settings uses four tabs. Profile and Jira share a draft and a save action. Reminders and App contain immediate actions. Preserve drafts when switching tabs and focus the first invalid field on save. Use arrow keys, Home and End for keyboard navigation.
+
+Use the same Logged and Required columns in Month totals and Monthly summary. Keep leave counts on one line. The Summary tab shows totals, invoice status and warnings before the expandable email preview. Breakdown opens with weekly balances. Keep download, copy and Gmail together on both tabs and within reach while scrolling.
 
 Use the month heading to open Year overview. Keep the forecast beside month totals. On narrow screens, leave the seven date columns intact and show weekly balances in Monthly summary. Keep project details and sync changes collapsed until requested.
+
+In the day panel, show each Jira space’s total and expand a single space by default. Keep comments with their individual worklogs and preserve line breaks. Expand day opens a wider dialog from the panel with all spaces open. Reverse the motion on close and use a short fade for reduced motion. Pair weekly status icons with OK or Short and leave weeks without completed days neutral.

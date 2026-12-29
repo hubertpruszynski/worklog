@@ -11,7 +11,10 @@ for (const dir of ['src', 'public']) {
 
 export default defineConfig({
   base: './',
-  define: { __VERSION__: JSON.stringify(`v${process.env.npm_package_version} · ${hash.digest('hex').slice(0, 8)}`) },
+  define: {
+    __RELEASE__: JSON.stringify(`v${process.env.npm_package_version}`),
+    __BUILD__: JSON.stringify(hash.digest('hex').slice(0, 8))
+  },
   plugins: [react(), {
     name: 'production-csp',
     apply: 'build',

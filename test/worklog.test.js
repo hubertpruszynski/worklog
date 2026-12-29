@@ -134,10 +134,15 @@ test('Jira browser sync uses GET across search pages, extra keys and filtered wo
   const issue = key => ({ key, fields: { summary: '=1+2\tline\nbreak' } })
   const log = (id, started, accountId = 'me') => ({ id, started, author: { accountId }, timeSpentSeconds: 5400 })
   const first = log('1', '2026-03-01T00:01:00.000+0100')
+  first.comment = { type: 'doc', content: [
+    { type: 'paragraph', content: [{ type: 'text', text: 'Spoke to ' }, { type: 'mention', attrs: { text: '@Alex' } },
+      { type: 'hardBreak' }, { type: 'text', text: 'Tested <input>' }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Done' }] }
+  ] }
   const pages = {
     'TEST-1': [first, first, log('2', '2026-02-28T22:59:00Z'), log('3', '2026-03-31T22:00:00Z')],
     'TEST-2': [log('4', '2026-03-05T13:00:00Z', 'other')],
-    'TEST-3': [log('5', '2026-03-31T21:59:00Z')]
+    'TEST-3': [{ ...log('5', '2026-03-31T21:59:00Z'), comment: '  Plain text  ' }]
   }
   const searches = []
   t.mock.method(globalThis, 'fetch', async (input, options) => {
@@ -160,6 +165,7 @@ test('Jira browser sync uses GET across search pages, extra keys and filtered wo
   assert.match(searches[0].get('jql'), /worklogAuthor = currentUser\(\)/)
   assert.equal(searches[0].get('fields'), 'summary')
   assert.deepEqual(entries.map(e => [e.date, e.key]), [['2026-03-01', 'TEST-1'], ['2026-03-31', 'TEST-3']])
+  assert.deepEqual(entries.map(e => e.comment), ['Spoke to @Alex\nTested <input>\nDone', 'Plain text'])
   const lines = tsv(entries, 'Alex').trim().split('\r\n')
   assert.equal(lines.length, 3)
   assert.equal(lines[1], "2026-03-01\tAlex\tTEST-1\t'=1+2 line break\t01:30")

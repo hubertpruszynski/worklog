@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 
 export function downloadFile(name, blob) {
   const a = document.createElement('a')
@@ -25,19 +25,73 @@ export function Amount({ cents }) {
   </button>
 }
 
-export function Dialog({ view, title, close, children }) {
+export function Tabs({ label, names, active, select }) {
+  function navigate(event) {
+    const index = names.indexOf(active)
+    const next = {
+      ArrowLeft: (index + names.length - 1) % names.length,
+      ArrowRight: (index + 1) % names.length, Home: 0, End: names.length - 1
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    select(names[next])
+    event.currentTarget.children[next].focus()
+  }
+  return <div role="tablist" aria-label={label} onKeyDown={navigate}>
+    {names.map(name => <button type="button" className="plain" key={name} id={`tab-${name}`} role="tab"
+      tabIndex={active === name ? 0 : -1} aria-selected={active === name}
+      aria-controls={`panel-${name}`} onClick={() => select(name)}>{name}</button>)}
+  </div>
+}
+
+export function Panel({ name, active, children }) {
+  return <section role="tabpanel" hidden={name !== active} id={`panel-${name}`} aria-labelledby={`tab-${name}`}>
+    {children}
+  </section>
+}
+
+function expandFrom(dialog, origin) {
+  const options = { easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return dialog.animate({ opacity: [0, 1] }, { ...options, duration: 110 })
+  }
+  const from = origin.getBoundingClientRect()
+  const to = dialog.getBoundingClientRect()
+  const x = from.left - to.left + (from.width - to.width) / 2
+  const y = from.top - to.top + (from.height - to.height) / 2
+  const scale = Math.min(1, from.width / to.width, from.height / to.height)
+  return dialog.animate([
+    { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${scale})` },
+    { opacity: 1, transform: 'none' }
+  ], { ...options, duration: 320 })
+}
+
+export function Dialog({ view, title, close, children, origin }) {
   const ref = useRef(null)
-  useEffect(() => {
+  const motion = useRef(null)
+  const prefix = view === 'news' ? 'news-' : ''
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog.showModal()
+    if (origin) motion.current = expandFrom(dialog, origin.current)
     return () => dialog.close()
-  }, [])
-  return <dialog id="modal" ref={ref} data-view={view} aria-labelledby="modalTitle" onCancel={close}>
+  }, [origin])
+  function dismiss(event) {
+    event.preventDefault()
+    const animation = motion.current
+    if (!animation) return close()
+    if (animation.playbackRate < 0) return
+    ref.current.classList.add('closing')
+    animation.playbackRate = -1.6
+    animation.play()
+    animation.onfinish = close
+  }
+  return <dialog id={`${prefix}modal`} ref={ref} data-view={view} aria-labelledby={`${prefix}modalTitle`} onCancel={dismiss}>
     <div className="row heading">
-      <h2 id="modalTitle">{title}</h2>
-      <button className="plain" aria-label="Close" id="close" onClick={close}><Icon name="cross" /></button>
+      <h2 id={`${prefix}modalTitle`}>{title}</h2>
+      <button className="plain" aria-label="Close" id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></button>
     </div>
-    <div id="content">{children}</div>
+    <div id={`${prefix}content`}>{children}</div>
   </dialog>
 }
 
@@ -60,7 +114,7 @@ export function Form({ id, submit, action, children, secondary }) {
   return <form id={id} onSubmit={send}>
     {children}
     <p role="alert">{error}</p>
-    <button className="primary" disabled={busy}>{busy ? 'Please wait…' : action}</button>
+    {action && <button className="primary" disabled={busy}>{busy ? 'Please wait…' : action}</button>}
     {!busy && secondary}
   </form>
 }
