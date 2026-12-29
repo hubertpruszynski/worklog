@@ -88,6 +88,8 @@ button.plain.amount { font: inherit; gap: 6px; padding: 0 4px; min-height: 28px;
 .toolbar, .heading { justify-content: space-between }
 .month { gap: 6px; flex-wrap: nowrap }
 .month h1 { margin-right: 12px; font-size: 2rem }
+.actions { flex: 1; justify-content: flex-end }
+#thisMonth { margin-right: auto }
 #workspace { padding: 20px 0 }
 #syncState { margin: 4px 0 16px; font-size: .88rem }
 #syncState:not(.danger) { color: var(--muted) }
@@ -126,6 +128,7 @@ aside .issued { margin: -8px 0 4px }
 .dates { color: var(--muted); font-size: .9rem }
 .reviewLine { display: flex; align-items: center; gap: 10px; background: #e7f2eb; color: #205338; font-size: .94rem; min-height: 48px; margin-bottom: 12px; border-radius: 8px; padding: 2px 6px 2px 16px }
 .reviewLine span { margin-left: 12px }
+.period { display: inline-block; margin-right: 14px }
 .reviewLine.unknown { color: var(--muted); background: #edf0ee }
 .reviewLine button.plain { margin-left: auto; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px }
 .reviewLine button.plain:hover { background: #ffffff80 }
@@ -146,7 +149,13 @@ button.day {
 .dayTop { display: flex; align-items: center; justify-content: space-between; margin-bottom: auto }
 .dayTop svg:has(use[href="#calendar"]) { display: none }
 .dayTop span { min-width: 22px; line-height: 22px }
-.day[aria-current] .dayTop span { background: var(--lime); color: var(--ink); text-align: center; border-radius: 4px; outline: 2px solid var(--lime) }
+.day[aria-current]:not(.Short,.On) { background: var(--lime); color: var(--ink) }
+.day[aria-current] .dayTop span { background: var(--ink); color: var(--lime); font-weight: 700; text-align: center; border-radius: 5px }
+.dayTop em { display: none; font-style: normal; font-size: .79rem; margin-left: 5px }
+@media (min-width: 1200px), (min-width: 820px) and (max-width: 960px) {
+  .day[aria-current] .dayTop span { padding-inline: 5px }
+  .dayTop em { display: inline }
+}
 .day strong { font-size: 1.12rem; letter-spacing: -.025em }
 .dayNote { font-size: .82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .Complete :is(.dayNote,svg) { color: #14613d }
@@ -233,6 +242,9 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
   .dayNote { font-size: .78rem }
 }
 @media (max-width: 960px) {
+  .actions { gap: 6px }
+  .actions button { padding-inline: 8px }
+  .period { display: block }
   .layout { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto }
   .monthSheet { grid-row: 1; grid-column: 1/-1 }
   aside { grid-row: 2 }
@@ -256,8 +268,8 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
   .paper, dialog { padding: 18px }
   .toolbar { flex-direction: column; align-items: stretch }
   .month h1 { flex: 1; margin-right: 0 }
-  .actions button { flex: 1 }
-  .actions .invoiceDue { flex-basis: 100% }
+  .actions button { flex: 1 0 auto }
+  .actions .invoiceDue { flex-basis: 100%; order: -1 }
   #syncState { margin-bottom: 14px }
   .layout { display: flex; flex-direction: column }
   .reviewLine { padding-left: 10px; font-size: .86rem; gap: 6px }
@@ -301,6 +313,7 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
   .bar img { margin-right: 18px }
   nav button svg { display: none }
   .month h1 { font-size: 1.25rem }
+  .actions:has(#thisMonth) button:not(.invoiceDue) svg { display: none }
   .day strong { font-size: .78rem }
 }
 @media (prefers-reduced-motion: reduce) {

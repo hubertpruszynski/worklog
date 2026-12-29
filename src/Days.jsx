@@ -5,13 +5,18 @@ import { Dialog, Form, Icon } from './ui.jsx'
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const gapTime = s => s % 3600 ? elapsed(s).replace(/^0 h /, '') : `${s / 3600} h`
 
-function Review({ result, selected, select, today }) {
-  const { days, dueHours, deficit, issues, missing, short, conflicts } = result
-  const current = today.startsWith(days[0].date.slice(0, 7))
-  if (!issues.length) {
-    if (!dueHours) return <div className="reviewLine">No hours due yet</div>
-    return <div className="reviewLine"><Icon name="check" />
-      {current ? `On track · ${dueHours} h required through yesterday` : 'Monthly target met'}
+function Review({ result, selected, select, period, known, sync }) {
+  const { required, dueHours, deficit, issues, missing, short, conflicts } = result
+  const context = period && <b className="period">{period}</b>
+  if (!known || !issues.length) {
+    const neutral = !known || !dueHours
+    let message
+    if (!known) message = sync === 'loading' ? 'Checking daily hours…' : 'Refresh Jira to check daily hours.'
+    else if (!dueHours) message = required ? 'No hours due yet' : 'No hours required'
+    else message = period ? 'Monthly target met' : `On track · ${dueHours} h required through yesterday`
+    return <div className={`reviewLine ${neutral ? 'unknown' : ''}`}>
+      {!neutral && <Icon name="check" />}
+      <div>{context}{message}</div>
     </div>
   }
   const next = issues[(issues.indexOf(selected) + 1) % issues.length]
@@ -20,8 +25,8 @@ function Review({ result, selected, select, today }) {
     count(conflicts.length, 'leave conflict')].filter(Boolean)
   return <div className={`reviewLine ${missing.length ? 'Missing' : 'Short'}`}>
     <Icon name="alert" />
-    <div><b>{deficit ? `${gapTime(deficit)} to log` : 'Work on leave'}</b>
-      <span>{deficit && current ? `${dueHours} h through yesterday · ` : ''}{counts.join(' · ')}</span>
+    <div>{context}<b>{deficit ? `${gapTime(deficit)} to log` : 'Work on leave'}</b>
+      <span>{deficit && !period ? `${dueHours} h through yesterday · ` : ''}{counts.join(' · ')}</span>
     </div>
     {next !== selected && <button className="plain" onClick={() => select(next)} aria-label={`Review ${shortDate(next.date)}`}>
       {shortDate(next.date)} <Icon name="right" />
@@ -32,14 +37,14 @@ function Review({ result, selected, select, today }) {
 function Day({ day, known, today, selected, select, edit }) {
   const { date, label, seconds, target, gap } = day
   const status = known ? day.status : 'Unavailable'
-  const note = status === 'Short' ? `${gapTime(gap)} short` : status === 'On leave' ? 'Work on leave' : !target || !known ? label : status
+  const note = status === 'Short' ? `${gapTime(gap)} short` : status === 'On leave' ? 'Work on leave' : !target || !known || status === 'Today' ? label : status
   const warning = known && (gap || status === 'On leave')
   const title = `${shortDate(date)}, ${label}, ${known ? elapsed(seconds) : 'No data'}${label === note ? '' : `, ${note}`}`
   return <button className={`day ${status.split(' ')[0]} ${target ? '' : 'off'}`}
     data-date={date} aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
     title={`${title}. Double-click to edit.`} aria-label={title} aria-controls="details"
     onClick={() => select(day)} onDoubleClick={() => edit(date)}>
-    <span className="dayTop"><span>{Number(date.slice(-2))}</span>
+    <span className="dayTop"><span>{Number(date.slice(-2))}{date === today && <em>Today</em>}</span>
       {warning ? <Icon name="alert" /> : (status === 'Complete' || status === 'Extra') && <Icon name="check" />}
       {!target && !warning && status !== 'Extra' && label !== 'Weekend' && <Icon name="calendar" />}
     </span>
@@ -79,7 +84,7 @@ function Details({ day, known, edit, sync }) {
   </section>
 }
 
-export function Days({ result, known, today, edit, sync, children }) {
+export function Days({ result, known, today, period, edit, sync, children }) {
   const { days } = result
   const [date, setDate] = useState('')
   const selected = days.find(d => d.date === date) || (known && result.issues[0])
@@ -94,8 +99,7 @@ export function Days({ result, known, today, edit, sync, children }) {
   const weeks = Math.ceil((offset + days.length) / 7)
   return <div className="layout">
     <section className="monthSheet" aria-label="Daily worklogs">
-      {known ? <Review result={result} selected={selected} select={select} today={today} />
-        : <div className="reviewLine unknown">{sync === 'loading' ? 'Checking daily hours…' : 'Refresh Jira to check daily hours.'}</div>}
+      <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} />
       <table id="days" className={`weeks${weeks}`} aria-label="Monthly calendar" aria-busy={sync === 'loading'}>
         <thead><tr>{weekdays.map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
         <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>

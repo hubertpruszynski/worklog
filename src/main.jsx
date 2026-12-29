@@ -58,7 +58,11 @@ function Workspace({ session, updates, reset }) {
   const known = snapshot?.month === month
   const entries = known ? snapshot.entries : []
   const { today, due, error: reminderError } = useInvoices(data, session.vault.number, commit)
+  const currentMonth = today.slice(0, 7)
   const contract = contractAt(data.contracts, month)
+  const invoiced = contract.type === 'B2B' && data.issued?.[month]
+  const period = month < currentMonth ? (invoiced ? 'Past month · Invoiced' : 'Past month')
+    : month > currentMonth ? 'Future month' : ''
   const result = report(month, entries, marks, contract, today)
   const close = () => setDialog(null)
   const edit = date => setDialog({ view: 'mark', date })
@@ -96,15 +100,16 @@ function Workspace({ session, updates, reset }) {
           <button id="next" aria-label="Next month" disabled={month >= '2099-12'} onClick={() => move(1)}><Icon name="right" /></button>
         </div>
         <div className="row actions">
+          {period && <button id="thisMonth" onClick={() => select(currentMonth)}>This month</button>}
           {due.length > 0 && <button className="invoiceDue" onClick={() => select(due[0], true)}>
             <Icon name="alert" />Invoice due: {monthName(due[0])}{due.length > 1 && ` +${due.length - 1}`}
           </button>}
           <button id="refresh" disabled={sync.state === 'loading' || !data.token} onClick={refresh}><Icon name="sync" />Refresh</button>
-          <button id="mark" onClick={() => edit(today.startsWith(month) ? today : `${month}-01`)}><Icon name="calendar" />Mark days</button>
+          <button id="mark" onClick={() => edit(month === currentMonth ? today : `${month}-01`)}><Icon name="calendar" />Mark days</button>
         </div>
       </div>
       <SyncState sync={sync} snapshot={snapshot} known={known} select={select} />
-      <Days key={month} result={result} known={known} today={today} edit={edit} sync={sync.state}>
+      <Days key={month} result={result} known={known} today={today} period={period} edit={edit} sync={sync.state}>
         <aside className="paper">
           <h2>Month totals</h2>
           <div id="totals"><Totals result={result} contract={contract} known={known} /></div>

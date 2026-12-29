@@ -58,6 +58,6 @@ Use 8 px corners on controls, 12 px on the table and 16 px on forms and dialogs.
 
 ## Components
 
-Keep the sync timestamp beside its status. Missing data uses a dash, zero logged time uses `00:00`. Use visible keyboard focus and labeled icon buttons. Outline the selected date immediately. Respect reduced motion for progress indicators and entry feedback.
+Keep the sync timestamp beside its status. Missing data uses a dash, zero logged time uses `00:00`. Use visible keyboard focus and labeled icon buttons. Outline the selected date immediately. Mark today independently with a lime-on-ink date, preserving warning tints. Outside the current month, offer “This month” and identify the period and any confirmed past invoice alongside the hours status. Respect reduced motion for progress indicators and entry feedback.
 
 In Settings, group saved fields above the save button. Collapse connected Jira credentials and keep immediate actions such as reminder toggles and update checks in separate rows. In Monthly summary, show totals, invoice status and warnings before the expandable email preview. Keep download, copy and Gmail together and within reach while scrolling.
