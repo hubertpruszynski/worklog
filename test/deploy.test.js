@@ -17,7 +17,7 @@ test('Share publishes dependencies first and stops before switching HTML on a fa
   process.chdir(dir)
   process.env.SHARE_API_KEY = 'test'
   mkdirSync('dist/assets', { recursive: true })
-  const paths = ['assets/app.css', 'co3.png', 'index.html', 'sw.js']
+  const paths = ['assets/app.css', 'co3.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'index.html', 'sw.js']
   for (const path of paths) writeFileSync(`dist/${path}`, path)
 
   const stored = []
@@ -29,6 +29,7 @@ test('Share publishes dependencies first and stops before switching HTML on a fa
     assert.equal(request.method, 'PUT')
     const path = url.split('/files/')[1]
     const file = (await request.formData()).get('file')
+    if (path === 'manifest.webmanifest') assert.equal(file.type, 'application/manifest+json')
     assert.equal(await file.text(), path)
     if (fail && path === 'co3.png') return Response.json({ code: 'FORBIDDEN' }, { status: 403 })
     stored.push({ path, size: file.size })

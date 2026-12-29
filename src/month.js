@@ -90,6 +90,14 @@ export function reminderDue({ reminders, notified }, due, now) {
   return !!reminders && due.length > 0 && notified !== localDay(now) && Number(warsawHour.format(now)) >= 9
 }
 
+export function hoursCheckDue({ hoursReminders, hoursNotified, marks }, now) {
+  const today = localDay(now)
+  if (!hoursReminders || hoursNotified === today || Number(warsawHour.format(now)) < 9) return false
+  const days = calendar(today.slice(0, 7)).filter(day => needsHours(day, marks[day.date]))
+  const start = days.at(-3) ?? days[0]
+  return !!start && today >= start.date
+}
+
 export function report(month, entries, marks, contract, today = localDay()) {
   const days = calendar(month)
   let total = 0, working = 0, required = 0, dueHours = 0
@@ -144,10 +152,10 @@ function cell(value) {
 }
 
 export function tsv(entries, name) {
-  const lines = ['Date\tName\tIssue key\tIssue summary\tDuration (HH:MM)\tHours']
+  const lines = ['Date\tName\tIssue key\tIssue summary\tDuration']
   for (const entry of entries) {
     lines.push([entry.date, cell(name), cell(entry.key), cell(entry.summary),
-      duration(entry.seconds), (entry.seconds / 3600).toFixed(2)].join('\t'))
+      duration(entry.seconds) + (entry.seconds % 60 ? `:${pad(entry.seconds % 60)}` : '')].join('\t'))
   }
   return lines.join('\r\n') + '\r\n'
 }

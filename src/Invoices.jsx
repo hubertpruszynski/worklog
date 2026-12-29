@@ -1,13 +1,78 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { dueInvoices, localDay, monthName, reminderDue } from './month.js'
+import { dueInvoices, hoursCheckDue, localDay, monthName, reminderDue, report } from './month.js'
+import { compact } from './insights.js'
+import { identity, jira, worklogs } from './jira.js'
 
-export function useInvoices(data, profile, commit) {
+async function notify(tag, body) {
+  const worker = await navigator.serviceWorker?.getRegistration()
+  const options = { tag, renotify: true, body }
+  if (worker?.active && worker.showNotification) return worker.showNotification('CO3 Worklog', options)
+  const notification = new Notification('CO3 Worklog', options)
+  notification.onclick = () => window.focus()
+  return notification
+}
+
+function useHoursReminder(data, today, tag, commit, available) {
+  const [error, setError] = useState('')
+  const checking = useRef(false)
+  const last = useRef(0)
+  const check = useEffectEvent(async signal => {
+    const now = Date.now()
+    if (checking.current || !navigator.onLine || !data.token || window.Notification?.permission !== 'granted' ||
+      !hoursCheckDue(data, now) || localDay(now) !== today) return
+    const month = today.slice(0, 7)
+    if (data.month === month && !available) return
+    checking.current = true
+    try {
+      let entries
+      if (data.snapshot?.month === month && now - data.snapshot.time < 300000) {
+        entries = data.snapshot.entries
+      } else {
+        if (now - last.current < 1800000) return
+        last.current = now
+        const request = jira(data, signal)
+        await identity(request, data.accountId)
+        entries = await worklogs(request, data.accountId, month, data.extra)
+      }
+      signal.throwIfAborted()
+      const { deficit } = report(month, entries, data.marks, { type: 'UoP' }, today)
+      setError('')
+      if (!deficit) return
+      await commit({ hoursNotified: today })
+      try {
+        await notify(`${tag}:hours`, `${monthName(month)}: ${compact(deficit)} still to log through yesterday.`)
+      } catch {
+        await commit({ hoursNotified: null })
+        setError('Could not show the hours reminder. Check browser notifications.')
+      }
+    } catch (e) {
+      if (!signal.aborted) setError(`Hours reminder: ${e.message}`)
+    } finally { checking.current = false }
+  })
+  useEffect(() => {
+    if (!data.hoursReminders) return
+    const controller = new AbortController()
+    const run = () => check(controller.signal)
+    run()
+    const timer = setInterval(run, 60000)
+    window.addEventListener('focus', run)
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+      window.removeEventListener('focus', run)
+    }
+  }, [today, data.hoursReminders, data.token, data.marks, data.extra, data.month, available])
+  return data.hoursReminders && error
+}
+
+export function useInvoices(data, profile, commit, available) {
   const [today, setToday] = useState(localDay)
   const [error, setError] = useState('')
   const busy = useRef(false)
   const desktop = useRef(null)
   const tag = `worklog:${new URL('.', location.href).pathname}:${profile}`
   const due = dueInvoices(data, today)
+  const hoursError = useHoursReminder(data, today, tag, commit, available)
 
   const check = useEffectEvent(async () => {
     const now = Date.now()
@@ -19,15 +84,8 @@ export function useInvoices(data, profile, commit) {
     try {
       // Reserve today's reminder in the encrypted profile. A stale tab cannot claim it.
       await commit({ notified: date })
-      const options = { tag, renotify: true, body: `Please issue your invoice${due.length > 1 ? 's' : ''} for ${due.map(monthName).join(', ')}.` }
       try {
-        const worker = await navigator.serviceWorker?.getRegistration()
-        if (worker?.active && worker.showNotification) {
-          await worker.showNotification('CO3 Worklog', options)
-        } else {
-          desktop.current = new Notification('CO3 Worklog', options)
-          desktop.current.onclick = () => window.focus()
-        }
+        desktop.current = await notify(tag, `Please issue your invoice${due.length > 1 ? 's' : ''} for ${due.map(monthName).join(', ')}.`)
         setError('')
       } catch {
         await commit({ notified: null })
@@ -62,7 +120,7 @@ export function useInvoices(data, profile, commit) {
       .catch(() => {})
   }, [active, data.notified, tag])
 
-  return { today, due, error: active ? error : '' }
+  return { today, due, error: hoursError || (active ? error : '') }
 }
 
 export function InvoiceIssued({ data, commit }) {
@@ -85,29 +143,31 @@ export function InvoiceIssued({ data, commit }) {
   </>
 }
 
-export function ReminderSettings({ enabled, commit }) {
+export function ReminderSettings({ enabled, commit, hours = false }) {
   const [permission, setPermission] = useState(window.Notification?.permission)
   const [error, setError] = useState('')
-  const on = !!enabled && permission === 'granted'
+  const on = !!enabled && window.Notification?.permission === 'granted'
+  const title = hours ? 'Missing hours reminders' : 'Invoice reminders'
   async function toggle() {
     setError('')
     try {
-      if (!on && permission !== 'granted') {
+      if (!on && Notification.permission !== 'granted') {
         const result = await Notification.requestPermission()
         setPermission(result)
         if (result !== 'granted') return
       }
-      await commit({ reminders: !on })
+      await commit({ [hours ? 'hoursReminders' : 'reminders']: !on })
     } catch (e) { setError(e.message) }
   }
   return <section className="preference reminders">
     <div>
-      <b>Invoice reminders</b>
-      <small>Daily from 09:00 Warsaw time, starting on your last working day. Keep Worklog open and unlocked.</small>
+      <b>{title}</b>
+      <small>{hours ? 'From the last three workdays, daily at 09:00 Warsaw time if behind through yesterday.' :
+        'Daily from 09:00 Warsaw time, starting on your last working day.'} Keep Worklog open and unlocked.</small>
     </div>
     {!permission ? <small>This browser doesn’t support notifications.</small>
       : permission === 'denied' ? <small>Notifications blocked. Allow them in your browser’s site settings.</small>
-        : <button type="button" role="switch" aria-label="Invoice reminders" aria-checked={on} onClick={toggle}>{on ? 'On' : 'Off'}</button>}
+        : <button type="button" role="switch" aria-label={title} aria-checked={on} onClick={toggle}>{on ? 'On' : 'Off'}</button>}
     <p role="alert">{error}</p>
   </section>
 }

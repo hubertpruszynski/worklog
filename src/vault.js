@@ -41,7 +41,7 @@ export function remember(vault) {
   })
 }
 
-async function derive(password, salt) {
+export async function derive(password, salt) {
   const material = await crypto.subtle.importKey('raw', bytes.encode(password), 'PBKDF2', false, ['deriveKey'])
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 },
     material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
@@ -57,12 +57,24 @@ export async function unlock(record, password) {
   return decrypt(record, await derive(password, record.salt))
 }
 
-async function decrypt({ iv, ciphertext, ...record }, key) {
+async function decrypt({ iv, ciphertext, ...record }, key, opening = true) {
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext)
     .catch(() => { throw new Error('Cannot unlock this profile. Check the password and selected profile.') })
   const data = JSON.parse(new TextDecoder().decode(plain))
-  if (!navigator.onLine && data.snapshot) data.month = data.snapshot.month
+  if (opening && !navigator.onLine && data.snapshot) data.month = data.snapshot.month
   return { vault: { ...record, key }, data }
+}
+
+export async function latest(vault) {
+  const record = await new Promise((resolve, reject) => {
+    const req = db.transaction(store).objectStore(store).get(vault.id)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+  if (!record || record.revision <= vault.revision) return
+  const { data } = await decrypt(record, vault.key, false)
+  vault.revision = record.revision
+  return data
 }
 
 // Compare revisions in the same transaction so a stale tab cannot overwrite edits.
@@ -96,4 +108,5 @@ export async function save(vault, data) {
   const revision = vault.revision + 1
   await change(vault, { id, number, salt, iv, ciphertext, revision, updated: Date.now() })
   vault.revision = revision
+  locks?.postMessage({ id, revision })
 }

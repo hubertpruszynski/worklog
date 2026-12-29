@@ -1,5 +1,6 @@
 {
   "name": "co3-worklog",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,5 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 
+export function downloadFile(name, blob) {
+  const a = document.createElement('a')
+  a.download = name
+  a.href = URL.createObjectURL(blob)
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}
+
 export function Icon({ name }) {
   return <svg aria-hidden="true"><use href={`#${name}`} /></svg>
 }

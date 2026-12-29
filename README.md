@@ -37,15 +37,23 @@ unset SHARE_API_KEY
 
 `deploy.js` uploads the assets first, followed by `index.html` and finally `sw.js`. It verifies the uploaded paths and file sizes. Older files in `assets/` stay available to tabs that still use them. Keep the key out of `src/`, `public/`, and `VITE_*` variables.
 
+### GitHub Actions
+
+The **Worklog** workflow runs `npm ci`, the tests and a production build on every push and pull request. To publish from GitHub, set `SHARE_API_KEY` under **Settings → Secrets and variables → Actions** in the repository. Then choose **Actions → Worklog → Run workflow**, select `main` and enable **Publish to Share**. Only this manual step uses the key and uploads the verified build.
+
 ### Manual deployment
 
-1. Run `npm run build` and upload **the contents of `dist/`** to a dedicated directory such as `https://share.co3.io/worklog/`. Keep `index.html`, `sw.js`, `co3.png`, and `assets/` together. The app uses relative paths, so you can choose a different directory name.
+1. Run `npm run build` and upload **the contents of `dist/`** to a dedicated directory such as `https://share.co3.io/worklog/`. Include the web manifest, both app icons and the complete `assets/` directory. The app uses relative paths, so you can choose a different directory name.
 2. Serve the app over HTTPS at a URL with a trailing `/`. Serve `index.html` for the directory and return `sw.js` and the JavaScript modules with a JavaScript MIME type. Set `Cache-Control: no-cache` for `index.html` and `sw.js`. For updates, upload the assets before `index.html` and `sw.js`, or replace the entire directory atomically.
 3. Open the site online and [connect Jira](#connect-jira). Look for **Jira synced**, compare a familiar day's entries with Jira, and download the TSV. Then reload offline and unlock your profile. The saved month should be visible and exports should be disabled.
 
+### Install on macOS
+
+Open the deployed site online. In Safari on macOS Sonoma or newer, choose **File → Add to Dock**. In Chrome, use the install icon in the address bar or **Cast, save, and share → Install page as app**. The app follows the system light or dark appearance. If the installed app uses separate storage, connect the same Jira account and [restore a backup](#encrypted-backups).
+
 ### App updates
 
-An open tab checks for updates every four hours. If the browser suspends the tab, Worklog catches up on missed checks when you return. To check manually, go to **Settings → App updates → Check for updates**.
+An open tab checks for updates every four hours. If the browser suspends the tab, Worklog catches up on missed checks when you return. **Settings → App updates** shows the release number and an eight-character build fingerprint. Choose **Check for updates** to check manually.
 
 When an update is ready, **Update to new version** appears in Settings and in the header, even when your profile is locked. Save your changes in all tabs before clicking it. The app activates the new version and reloads.
 
@@ -62,6 +70,7 @@ When changing updates, caching, or profile storage, test two different productio
 3. Activate the update. Verify that the new build loads and the sign-in choice still applies. Unlock if prompted, then check that the selected month and calendar change are intact.
 4. After **Jira synced** appears, go offline and reload. Confirm that you can view the saved month but cannot download a TSV, copy an email, or open a Gmail draft.
 5. Reconnect and verify that a successful sync restores the export and email actions.
+6. Open the same profile in a second tab. Change an invoice status or a calendar mark. Verify the first tab updates. Delay a refresh in one tab, complete a refresh with newer entries in the other, then release the older request. Both tabs should retain the newer total.
 
 ## Connect Jira
 
@@ -73,13 +82,15 @@ Your browser must allow IndexedDB and connections to `https://api.atlassian.com`
 
 Worklog searches with `GET /search/jql` and uses `nextPageToken` for pagination. Jira may reject browser `POST` requests from `share.co3.io` with `403 XSRF check failed`. If you see this error, reload the app and click **Update to new version** when it appears.
 
+Network errors, timeouts, rate limits and temporary server failures trigger up to two retries. Worklog uses Jira's `Retry-After` header when available, otherwise waits one second and then two. If Jira asks for more than a minute, Worklog tells you when to try again. A failed month sync preserves the last complete snapshot.
+
 ## Review a month
 
 ### Calendar and hours
 
 The first time you open Worklog, it shows the current month in Warsaw. After that, it restores the last month you selected for that profile. Each entry counts toward the day it started in `Europe/Warsaw`, even if it ended after midnight. Click a date to see its issues and logged time.
 
-A dark background behind the day number marks today. An outline around the whole cell marks the selected day. Click **This month** to return to the current month. The status bar above the calendar identifies a **Past month** or **Future month**. For a past B2B month, **Invoiced** means you checked **Invoice issued**. Any missing hours remain visible.
+A highlighted day number marks today. An outline around the whole cell marks the selected day. Click **This month** to return to the current month. The status bar above the calendar identifies a **Past month** or **Future month**. For a past B2B month, **Invoiced** means you checked **Invoice issued**. Any missing hours remain visible.
 
 The status bar compares all hours logged in the month against a target of eight hours per scheduled workday. For the current month, the target covers workdays through yesterday in Warsaw. For past months, it covers the entire month. **Required** in the summary always shows the full monthly target. Overtime and work on weekends or public holidays offset shortfalls. At 152 of 152 hours, for example, there is no missing-hours alert.
 
@@ -93,6 +104,14 @@ All entries count toward the total and appear in the TSV. A separate warning abo
 
 Double-click a date or select **Edit day** in the details panel. Use **Mark days** for a range within the displayed month. Leave and days off in lieu skip non-working days. You can manually mark a date as a working day or public holiday. **Use calendar** restores the default Polish work calendar.
 
+**Month totals** shows the hours still needed for the full month and the daily average needed over the remaining scheduled days, including today. Once you reach the target, it shows your surplus. **Balance** on desktop and **Monthly summary → Weekly balance** compare each Monday–Sunday week with its full target, counting only dates inside the month.
+
+### Year overview and leave
+
+Click the month name to open **Year overview**. Select a month to open its calendar. The table shows saved hours, full targets, balances and invoice status. **Sync other months** reads past and current months for the displayed year, skipping the open calendar month. It saves totals only after all requested months succeed. A dash in **Logged** means the month has not been synced.
+
+To set your annual allowance, open a month in that year and enter **Paid leave allowance** in **Settings**. Expand **Paid leave** in the year overview for dates. Paid days through today count as used; future paid days count as planned. Both reduce the remaining allowance. Unpaid leave and days off in lieu are listed separately.
+
 ### Contracts and invoice amounts
 
 Contract and rate changes in **Settings** apply from the selected month until the next saved change. For B2B, Worklog calculates the net invoice amount as:
@@ -103,9 +122,15 @@ Worklog rounds only the final amount to the nearest 0.01 PLN. A day off in lieu 
 
 Click any displayed amount to replace all amounts with **Hidden**. Click **Hidden** to show them again. Your profile remembers this choice. To edit the rate, show the amount in **Settings** and click the pencil icon.
 
+The copy button next to a visible **Net invoice** copies a plain number with two decimal places, such as `12345.67`.
+
 ### Send the timesheet
 
-In **Monthly summary**, expand a warning to see the affected dates or open **Email preview** to review the message. Download the TSV, then choose **Copy email** or **Open in Gmail**. Attach the TSV manually and, for B2B, include your invoice. Send the message from your email client.
+**Monthly summary** refreshes Jira when the saved data reaches five minutes old, including while the dialog is open. Wait for the refresh before exporting. If it fails, choose **Retry**.
+
+Expand **Jira projects** for time by project and issue. **Changes since previous sync** compares two consecutive successful reads of the same month by Jira worklog ID. **Possible duplicates** flags distinct entries with the same issue, start and duration. Review them in Jira; they still count in the totals and export.
+
+Download the TSV, then choose **Copy email** or **Open in Gmail**. The TSV contains one row per entry with `Date`, `Name`, `Issue key`, `Issue summary` and `Duration` (`HH:MM`, with seconds when needed). To sum durations in a spreadsheet, format the total as `[h]:mm:ss`. Attach the TSV manually and, for B2B, include your invoice. Send the message from your email client.
 
 ## B2B invoice reminders
 
@@ -117,9 +142,13 @@ Tracking starts with the current Warsaw month when you first unlock the profile 
 
 Browser notifications require an open Worklog tab and an unlocked profile. If the browser suspends the tab, Worklog checks for reminders when you return. Closing the tab stops scheduled checks. The in-app alert works even if you decline browser notifications.
 
+## Missing hours reminders
+
+Turn on **Settings → Missing hours reminders** separately for either contract type. Starting on the third-to-last scheduled workday, Worklog checks the current Warsaw month at or after 09:00, even while you view a different month. It sends at most one notification per day through month-end if fresh Jira data shows a shortfall against the target through yesterday. Keep Worklog open, online and unlocked.
+
 ## Local data and offline use
 
-Worklog encrypts each profile's token, settings, calendar changes, and most recent fully synced month in IndexedDB. You cannot recover a forgotten local password. Clearing site data removes all local profiles, including settings and calendar changes.
+Worklog encrypts each profile's token, settings, calendar changes, monthly totals and most recent fully synced month in IndexedDB. Other unlocked tabs with the same profile pick up saved changes automatically via `BroadcastChannel`. You cannot recover a forgotten local password. Clearing site data removes all local profiles, including settings and calendar changes.
 
 - **Lock** locks the profile and removes any saved session key. It also locks the same profile in other open tabs that support `BroadcastChannel`. Your Share hosting session stays active.
 - **Disconnect Jira** removes the local token and saved worklogs. You can revoke the token in Atlassian.
@@ -131,10 +160,18 @@ For a remembered session, IndexedDB stores a non-exportable Web Crypto key inste
 
 Worklog syncs when you unlock a profile, switch months, reconnect to the internet, return to the tab after at least five minutes away, or click **Refresh**. Sync stops when you close the tab. Offline, you can review the saved month, edit leave, and calculate the invoice amount. Exporting a TSV and preparing an email require a successful online refresh.
 
+### Encrypted backups
+
+Save any pending settings, then open **Settings → Encrypted backup**. Choose a backup password of at least 10 characters and download the `.backup` file. Keep the password separately. The file includes contract history, rates, name, extra issue keys, selected month, leave and allowances, invoice status and monthly totals. It excludes Jira credentials, session keys, reminder permissions and individual worklogs.
+
+To restore, connect or unlock the same Jira account, choose **Restore from a file instead**, select the file and enter its backup password. Confirm replacement of the saved settings and history. The current browser's Jira credentials and local password stay in use.
+
 ## Project structure
 
 - `src/main.jsx`, `src/Account.jsx`, `src/Days.jsx`, `src/Summary.jsx`, and `src/ui.jsx`: React views and forms. `src/Invoices.jsx` handles invoice confirmations and notifications.
 - `src/month.js`: calendar, hour targets, invoice calculations, TSV export, and email text. `test/worklog.test.js` covers the business rules and Jira responses.
+- `src/Overview.jsx` and `src/insights.js`: yearly history, leave, forecasts, weekly balances, project totals, duplicate checks and change comparisons. See `test/insights.test.js`.
+- `src/backup.js`: encrypted profile export and validation on restore.
 - `src/jira.js`: REST requests, pagination, and filtering. `src/useWorklog.js` manages sync and queues writes. `src/vault.js` handles encryption and IndexedDB storage.
 - `src/style.css` and `DESIGN.md`: styles and design guidelines.
 - `src/useUpdates.js`: update checks. After Vite builds the app, `build-worker.js` adds the asset list and cache version to the service worker in `src/sw.js` and writes the result to `dist/sw.js`.

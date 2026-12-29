@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { jira, identity, worklogs } from './jira.js'
-import { save } from './vault.js'
+import { latest, locks, save } from './vault.js'
+import { compareEntries, monthTotal } from './insights.js'
 
 export function useWorklog({ vault, data: initial }) {
   const [data, setData] = useState(initial)
@@ -11,17 +12,42 @@ export function useWorklog({ vault, data: initial }) {
   const { address, token, accountId, month, extra } = data
 
   // Merge against the latest saved profile, including edits made during a sync.
-  const commit = useCallback(patch => {
+  const enqueue = useCallback(operation => {
     const previous = pending.current
     const task = previous.then(async current => {
-      const updated = { ...current, ...patch }
-      await save(vault, updated)
+      const updated = await operation(current)
       setData(updated)
       return updated
     })
     pending.current = task.catch(() => previous)
     return task
-  }, [vault])
+  }, [])
+  const commit = useCallback(patch => enqueue(async current => {
+    const updated = { ...current, ...typeof patch === 'function' ? patch(current) : patch }
+    await save(vault, updated)
+    return updated
+  }), [enqueue, vault])
+
+  useEffect(() => {
+    function receive({ data: message }) {
+      if (message?.id !== vault.id || message.revision <= vault.revision) return
+      enqueue(async current => {
+        const next = await latest(vault)
+        if (!next) return current
+        if (next.extra.join() === current.extra.join()) next.extra = current.extra
+        if (next.snapshot?.time === current.snapshot?.time && next.snapshot?.month === current.snapshot?.month) {
+          next.snapshot = current.snapshot
+        } else if (next.snapshot?.month === next.month && navigator.onLine) {
+          // A slow response here must not replace the completed sync from another tab.
+          controller.current?.abort()
+          setSync({ state: 'ready', snapshot: next.snapshot })
+        }
+        return next
+      }).catch(() => setSync({ state: 'failed', message: 'Cannot read changes from another tab. Reload Worklog.' }))
+    }
+    locks?.addEventListener('message', receive)
+    return () => locks?.removeEventListener('message', receive)
+  }, [enqueue, vault])
 
   function stop() {
     controller.current?.abort()
@@ -59,12 +85,22 @@ export function useWorklog({ vault, data: initial }) {
     const { signal } = current
     setSync({ state: 'loading' })
     async function readMonth() {
-      const request = jira({ address, token }, signal)
+      const request = jira({ address, token }, signal, (attempt, delay) => {
+        if (!signal.aborted) setSync({ state: 'loading', message: `Retry ${attempt} of 2 in ${Math.ceil(delay / 1000)} s…` })
+      })
       await identity(request, accountId)
       const entries = await worklogs(request, accountId, month, extra)
       if (signal.aborted) return
       const snapshot = { month, entries, time: Date.now() }
-      await commit({ snapshot })
+      await commit(current => {
+        if (current.month !== month || signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+        const previous = current.snapshot
+        if (previous?.month === month) snapshot.changes = compareEntries(previous.entries, entries)
+        const history = { ...current.history }
+        if (previous) history[previous.month] = monthTotal(previous.entries, previous.time)
+        history[month] = monthTotal(entries, snapshot.time)
+        return { snapshot, history }
+      })
       if (!signal.aborted) setSync({ state: 'ready', snapshot })
     }
     readMonth().catch(error => {

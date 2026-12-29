@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Gate, Settings } from './Account.jsx'
 import { Days, MarkDays } from './Days.jsx'
 import { Summary, Totals } from './Summary.jsx'
+import { Forecast, Overview } from './Overview.jsx'
 import { InvoiceIssued, useInvoices } from './Invoices.jsx'
 import { AmountVisibility, Icon, timestamp } from './ui.jsx'
 import { monthName, shift, contractAt, report } from './month.js'
@@ -32,7 +33,7 @@ function Header({ name, settings, lock, update }) {
 function SyncState({ sync, snapshot, known, select }) {
   const notes = {
     disconnected: 'Disconnected. Add a token in Settings.',
-    loading: 'Refreshing Jira…', offline: 'Offline. Reconnect to refresh.',
+    loading: sync.message || 'Refreshing Jira…', offline: 'Offline. Reconnect to refresh.',
     failed: `Sync failed. ${sync.message}`, ready: 'Jira synced'
   }
   return <div id="syncState" role="status" className={sync.state === 'failed' ? 'danger' : ''}>
@@ -49,15 +50,13 @@ function Workspace({ session, updates, reset }) {
   const { data, sync, available, refresh, commit, stop } = useWorklog(session)
   const [dialog, setDialog] = useState(null)
   const [error, setError] = useState('')
-  const [hidden, setHidden] = useState(!!data.hideAmounts)
   function toggle() {
-    setHidden(!hidden)
-    commit({ hideAmounts: !hidden }).catch(e => setError(e.message))
+    commit({ hideAmounts: !data.hideAmounts }).catch(e => setError(e.message))
   }
   const { month, snapshot, marks, name } = data
   const known = snapshot?.month === month
   const entries = known ? snapshot.entries : []
-  const { today, due, error: reminderError } = useInvoices(data, session.vault.number, commit)
+  const { today, due, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
   const currentMonth = today.slice(0, 7)
   const contract = contractAt(data.contracts, month)
   const invoiced = contract.type === 'B2B' && data.issued?.[month]
@@ -89,13 +88,14 @@ function Workspace({ session, updates, reset }) {
     catch (e) { setError(e.message) }
   }
   const move = offset => select(shift(`${month}-01`, 0, offset).slice(0, 7))
-  return <AmountVisibility value={{ hidden, toggle }}>
+  return <AmountVisibility value={{ hidden: !!data.hideAmounts, toggle }}>
     <Header name={name} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} />
     <main className="wrap" id="workspace">
       <p role="alert">{error || reminderError}</p>
       <div className="toolbar">
         <div className="row month">
-          <h1 id="title">{monthName(month)}</h1>
+          <h1 id="title"><button className="plain" title="Year overview" aria-label={`${monthName(month)} · Year overview`}
+            onClick={() => setDialog({ view: 'year' })}>{monthName(month)} <Icon name="down" /></button></h1>
           <button id="prev" aria-label="Previous month" disabled={month <= '2000-01'} onClick={() => move(-1)}><Icon name="left" /></button>
           <button id="next" aria-label="Next month" disabled={month >= '2099-12'} onClick={() => move(1)}><Icon name="right" /></button>
         </div>
@@ -113,14 +113,16 @@ function Workspace({ session, updates, reset }) {
         <aside className="paper">
           <h2>Month totals</h2>
           <div id="totals"><Totals result={result} contract={contract} known={known} /></div>
+          {known && <Forecast result={result} today={today} />}
           {contract.type === 'B2B' && <InvoiceIssued data={data} commit={commit} />}
           <button className="primary" id="summary" onClick={() => setDialog({ view: 'summary' })}>Monthly summary <Icon name="right" /></button>
         </aside>
       </Days>
     </main>
-    {dialog?.view === 'settings' && <Settings data={data} contract={contract} session={session} commit={commit} stop={stop} close={close} updates={updates} updateApp={update} reset={reset} />}
-    {dialog?.view === 'mark' && <MarkDays days={result.days} date={dialog.date} marks={marks} commit={commit} close={close} />}
-    {dialog?.view === 'summary' && <Summary data={data} commit={commit} entries={entries} result={result} contract={contract} known={known} available={available} close={close} />}
+    {dialog?.view === 'year' && <Overview data={data} today={today} available={available} commit={commit} close={close} select={next => { close(); select(next) }} />}
+    {dialog?.view === 'settings' && <Settings key={month} data={data} contract={contract} session={session} commit={commit} stop={stop} close={close} updates={updates} updateApp={update} reset={reset} />}
+    {dialog?.view === 'mark' && dialog.date.startsWith(month) && <MarkDays days={result.days} date={dialog.date} marks={marks} commit={commit} close={close} />}
+    {dialog?.view === 'summary' && <Summary key={month} data={data} commit={commit} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
   </AmountVisibility>
 }
 

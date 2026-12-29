@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { duration, elapsed, labels, markDays, shortDate } from './month.js'
 import { Dialog, Form, Icon } from './ui.jsx'
+import { balance, weeks as weekTotals } from './insights.js'
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const gapTime = s => s % 3600 ? elapsed(s).replace(/^0 h /, '') : `${s / 3600} h`
@@ -97,16 +98,20 @@ export function Days({ result, known, today, period, edit, sync, children }) {
   }
   const offset = (days[0].weekday + 6) % 7
   const weeks = Math.ceil((offset + days.length) / 7)
+  const totals = weekTotals(days)
   return <div className="layout">
     <section className="monthSheet" aria-label="Daily worklogs">
       <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} />
       <table id="days" className={`weeks${weeks}`} aria-label="Monthly calendar" aria-busy={sync === 'loading'}>
-        <thead><tr>{weekdays.map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+        <thead><tr>{weekdays.map(name => <th key={name} scope="col">{name}</th>)}<th className="weekly" scope="col">Balance</th></tr></thead>
         <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>
           {weekdays.map((name, i) => {
             const day = days[week * 7 + i - offset]
             return <td key={name}>{day && <Day day={day} known={known} today={today} selected={selected === day} select={select} edit={edit} />}</td>
           })}
+          <td className="weekly" title={`${elapsed(totals[week].total)} logged · ${elapsed(totals[week].required)} required`}>
+            {known ? balance(totals[week].balance) : '—'}
+          </td>
         </tr>)}</tbody>
       </table>
     </section>

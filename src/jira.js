@@ -3,20 +3,49 @@ import { localDay, shift } from './month.js'
 const api = 'https://api.atlassian.com/ex/jira/975d4330-698d-4813-885c-8af5fd8df76f/rest/api/3/'
 const incomplete = 'Jira returned incomplete data. Refresh to try again.'
 
-export function jira({ address, token }, signal) {
+export function retryDelay(header, attempt) {
+  if (!header) return 1000 * 2 ** attempt
+  const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now()
+  return Number.isFinite(delay) ? Math.max(0, delay) : 1000 * 2 ** attempt
+}
+
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel)
+      resolve()
+    }, ms)
+    function cancel() {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+}
+
+export function jira({ address, token }, signal, onRetry) {
   const credentials = new TextEncoder().encode(`${address}:${token}`)
   const authorization = `Basic ${btoa(String.fromCharCode(...credentials))}`
   return async path => {
-    const options = {
-      headers: { authorization, accept: 'application/json' },
-      cache: 'no-store', credentials: 'omit', redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(45000)])
-    }
     let response
-    try {
-      response = await fetch(api + path, options)
-    } catch {
-      throw new Error('Cannot reach Jira. Check your connection and browser access, then try again.')
+    for (let attempt = 0; ; attempt++) {
+      try {
+        response = await fetch(api + path, {
+          headers: { authorization, accept: 'application/json' },
+          cache: 'no-store', credentials: 'omit', redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(45000)])
+        })
+        if (![408, 429, 500, 502, 503, 504].includes(response.status) || attempt === 2) break
+      } catch {
+        signal.throwIfAborted()
+        response = null
+        if (attempt === 2) throw new Error('Cannot reach Jira. Check your connection and browser access, then try again.')
+      }
+      const delay = retryDelay(response?.headers.get('Retry-After'), attempt)
+      if (delay > 60000) throw new Error(`Jira is busy. Refresh in ${Math.ceil(delay / 60000)} minutes.`)
+      onRetry?.(attempt + 1, delay)
+      await wait(delay, signal)
     }
     if (!response.ok) {
       const endpoint = path.split('?')[0]
@@ -88,7 +117,7 @@ export async function worklogs(request, accountId, month, extra) {
           if (previous && (previous.key !== key || previous.time !== time || previous.seconds !== log.timeSpentSeconds)) {
             throw new Error('Worklogs changed during sync. Refresh to try again.')
           }
-          entries.set(log.id, { date, time, key, summary, seconds: log.timeSpentSeconds })
+          entries.set(log.id, { id: String(log.id), date, time, key, summary, seconds: log.timeSpentSeconds })
         }
         startAt += page.worklogs.length
         if (startAt >= page.total) break

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { calendar, contractAt, dueInvoices, email, markDays, reminderDue, report, tsv } from '../src/month.js'
-import { jira, worklogs } from '../src/jira.js'
+import { jira, retryDelay, worklogs } from '../src/jira.js'
 
 const month = '2026-12'
 const b2b = { type: 'B2B', base: 1234567 }
@@ -162,9 +162,32 @@ test('Jira browser sync uses GET across search pages, extra keys and filtered wo
   assert.deepEqual(entries.map(e => [e.date, e.key]), [['2026-03-01', 'TEST-1'], ['2026-03-31', 'TEST-3']])
   const lines = tsv(entries, 'Alex').trim().split('\r\n')
   assert.equal(lines.length, 3)
-  assert.equal(lines[1], "2026-03-01\tAlex\tTEST-1\t'=1+2 line break\t01:30\t1.50")
+  assert.equal(lines[1], "2026-03-01\tAlex\tTEST-1\t'=1+2 line break\t01:30")
   pages['TEST-2'].push(first)
   await assert.rejects(worklogs(request, 'me', '2026-03', []), /changed during sync/)
+})
+
+test('TSV preserves three 20 minute entries and sub-minute time without decimal rounding', () => {
+  const entries = [1200, 1200, 1200, 61].map(seconds => ({ date: '2026-12-01', key: 'A-1', summary: 'Test', seconds }))
+  const rows = tsv(entries, 'Alex').trim().split('\r\n').map(row => row.split('\t'))
+  assert.deepEqual(rows[0], ['Date', 'Name', 'Issue key', 'Issue summary', 'Duration'])
+  assert.deepEqual(rows.slice(1).map(row => row.at(-1)), ['00:20', '00:20', '00:20', '00:01:01'])
+})
+
+test('Jira respects retry hints, bounds attempts and stops on permanent errors or cancellation', async t => {
+  const controller = new AbortController()
+  const retries = []
+  const request = jira({}, controller.signal, (...args) => retries.push(args))
+  const codes = [429, 503, 200, 403, 500, 500, 500, 429]
+  t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: codes.shift(), headers: { 'Retry-After': '0' } }))
+  assert.deepEqual(await request('myself'), {})
+  assert.deepEqual(retries, [[1, 0], [2, 0]])
+  assert.equal(retryDelay('20', 0), 20000)
+  await assert.rejects(request('myself'), /403/)
+  await assert.rejects(request('myself'), /500/)
+  const pending = request('myself')
+  controller.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
 })
 
 test('an incomplete page fails the whole sync', async () => {

@@ -2,7 +2,8 @@ import { useContext, useState } from 'react'
 import { localDay, monthName } from './month.js'
 import { jira, identity } from './jira.js'
 import { createVault, unlock, save, change, remember, locks } from './vault.js'
-import { Amount, AmountVisibility, Form, Dialog, Icon, timestamp } from './ui.jsx'
+import { Amount, AmountVisibility, Form, Dialog, Icon, timestamp, downloadFile } from './ui.jsx'
+import { backup, restore } from './backup.js'
 import { ReminderSettings } from './Invoices.jsx'
 
 const tokens = 'https://id.atlassian.com/manage-profile/security/api-tokens'
@@ -146,11 +147,38 @@ function AppUpdates({ updates, updateApp, trusted, dirty }) {
     unavailable: 'Updates unavailable. Check site permissions.'
   }
   return <section className="preference">
-    <div><b>App updates</b><small role="status">{messages[status]}</small></div>
+    <div><b>App updates</b><small>{__VERSION__}</small><small role="status">{messages[status]}</small></div>
     <button id="checkUpdates" type="button" disabled={['checking', 'idle', 'unavailable'].includes(status) || (!!updateApp && dirty)}
       onClick={updateApp || check}>{status === 'checking' && <span className="spinner" />}
       {updateApp ? 'Update to new version' : 'Check for updates'}</button>
   </section>
+}
+
+function Backup({ data, commit, dirty, close }) {
+  const [importing, setImporting] = useState(false)
+  async function submit({ file, password, repeat }) {
+    if (!importing) {
+      if (password !== repeat) throw new Error('The backup passwords do not match.')
+      downloadFile(`worklog-${localDay()}.backup`, await backup(data, password))
+      return
+    }
+    const saved = await restore(file, password, data.accountId)
+    if (!confirm('Replace your saved settings, leave, invoices and monthly history with this backup?')) return
+    await commit(saved)
+    close()
+  }
+  return <details>
+    <summary>Encrypted backup <Icon name="right" /></summary>
+    <small>Includes settings, leave, invoices and monthly totals. Excludes the Jira token, individual entries and browser permissions.</small>
+    {dirty ? <small>Save settings first.</small> : <>
+      <label className="issued"><input type="checkbox" checked={importing} onChange={e => setImporting(e.target.checked)} />Restore from a file instead</label>
+      <Form key={String(importing)} id="backup" submit={submit} action={importing ? 'Restore backup' : 'Download backup'}>
+        {importing && <label>Backup for this Jira account<input type="file" name="file" required /></label>}
+        <label>{importing ? 'Backup password' : 'New backup password'}<input type="password" name="password" minLength={10} required autoComplete="off" placeholder="At least 10 characters" /></label>
+        {!importing && <label>Confirm backup password<input type="password" name="repeat" required autoComplete="off" /></label>}
+      </Form>
+    </>}
+  </details>
 }
 
 export function Settings({ data, contract, session, commit, stop, close, updates, updateApp, reset }) {
@@ -164,19 +192,23 @@ export function Settings({ data, contract, session, commit, stop, close, updates
     if (extra.some(key => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) throw new Error('Use Jira keys such as ABC-12, separated by commas.')
     const next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields)
     const contracts = { ...data.contracts }
+    const allowances = { ...data.allowances }
+    const year = data.month.slice(0, 4)
+    if (fields.allowance === '') delete allowances[year]
+    else allowances[year] = Number(fields.allowance)
     if (next.base !== contract.base || next.type !== contract.type) contracts[data.month] = next
     const address = fields.address
     const token = fields.token.trim() || data.token
     if ((token !== data.token || address !== data.address) && token) {
       await identity(jira({ address, token }, new AbortController().signal), data.accountId)
     }
-    await commit({ name, contracts, extra: extra.join() === data.extra.join() ? data.extra : extra, address, token })
+    await commit({ name, contracts, allowances, extra: extra.join() === data.extra.join() ? data.extra : extra, address, token })
     close()
   }
   async function disconnect() {
     if (!confirm('Remove this Jira token and saved worklogs? Your preferences and leave will stay in this browser.')) return
     await stop()
-    await commit({ token: '', snapshot: null })
+    await commit({ token: '', snapshot: null, history: {} })
     close()
   }
   return <Dialog view="settings" title="Settings" close={close}>
@@ -187,6 +219,10 @@ export function Settings({ data, contract, session, commit, stop, close, updates
           <Contract current={contract} />
           <small>Changes apply from {monthName(data.month)} until the next contract change.</small>
         </div>
+        <label>Paid leave allowance for {data.month.slice(0, 4)} (days)
+          <input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
+            defaultValue={data.allowances?.[data.month.slice(0, 4)]} />
+        </label>
         <details open={!data.token}>
           <summary>Jira connection <small>{data.token ? data.address : 'Disconnected'}</small><Icon name="right" /></summary>
           <div className="jiraFields">
@@ -200,7 +236,9 @@ export function Settings({ data, contract, session, commit, stop, close, updates
       </Form>
     </div>
     {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
+    <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
     <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} />
+    <Backup data={data} commit={commit} dirty={dirty} close={close} />
     <div className="preference">
       <small>Profile {vault.number} · {trusted ? 'Signed in until you click Lock' : 'This tab only'}</small>
       <button type="button" className="plain danger" id="delete" onClick={() => forget(vault, reset).catch(e => setError(e.message))}>Delete local profile</button>

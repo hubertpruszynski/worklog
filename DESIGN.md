@@ -34,7 +34,7 @@ spacing:
 
 ## Overview
 
-The month table is the primary surface. Keep exceptions close to their dates and the accounting message inside the summary dialog. The only raster, `public/co3.png`, is the [official CO3 lime logo](https://cdn.co3.io/co3_logo_lime.png), served locally for offline use. Display at 72 × 24 px with 24 px of clear space.
+The month table is the primary surface. Keep exceptions close to their dates and the accounting message inside the summary dialog. `public/co3.png` is the [official CO3 lime logo](https://cdn.co3.io/co3_logo_lime.png), served locally for offline use. Display at 72 × 24 px with 24 px of clear space. The installable app uses square 192 and 512 px icons.
 
 ## Colors
 
@@ -50,7 +50,7 @@ Center the sheet at up to 1504 px. Place the deficit and next exception above th
 
 ## Elevation & Depth
 
-Use white surfaces and fine dividers on paper. Only the native dialog dims its surroundings.
+Use white surfaces and fine dividers on paper. Follow the system dark appearance with `#1d2727` surfaces on `#101616` paper, lighter status text and a dark tint for each status. Invert the date marker for today. Only the native dialog dims its surroundings.
 
 ## Shapes
 
@@ -61,3 +61,5 @@ Use 8 px corners on controls, 12 px on the table and 16 px on forms and dialogs.
 Keep the sync timestamp beside its status. Missing data uses a dash, zero logged time uses `00:00`. Use visible keyboard focus and labeled icon buttons. Outline the selected date immediately. Mark today independently with a lime-on-ink date, preserving warning tints. Outside the current month, offer “This month” and identify the period and any confirmed past invoice alongside the hours status. Respect reduced motion for progress indicators and entry feedback.
 
 In Settings, group saved fields above the save button. Collapse connected Jira credentials and keep immediate actions such as reminder toggles and update checks in separate rows. In Monthly summary, show totals, invoice status and warnings before the expandable email preview. Keep download, copy and Gmail together and within reach while scrolling.
+
+Use the month heading to open Year overview. Keep the forecast beside month totals. On narrow screens, leave the seven date columns intact and show weekly balances in Monthly summary. Keep project details and sync changes collapsed until requested.
