@@ -1,6 +1,44 @@
 // Newest first. Profiles created before What's new have no seenRelease.
 export const releases = [
   {
+    version: 'v1.12.0',
+    changes: [
+      ['Just for fun', 'The day card now picks an unusual celebration for the selected date. Open it for more, or hide Fun holidays under Settings → App → Calendar & side panel.'],
+      ['On this day', 'Open the day card for a random event from Wikipedia. Choose Another event to explore the date without repeats, even offline.']
+    ]
+  },
+  {
+    version: 'v1.11.0',
+    changes: [
+      ['A page from the calendar', 'Select a day to see Polish name days. Open the day card to add a city for weather and air quality. Hide the card under Settings → App → Calendar & side panel.']
+    ]
+  },
+  {
+    version: 'v1.10.0',
+    changes: [
+      ['See school breaks', 'Turn on Settings → App → School breaks & holidays. Choose a province for winter break and see underlined dates in the calendar and leave planner.'],
+      ['Check holiday dates', 'Review and correct school breaks by year. OpenHolidays fills gaps in published MEN dates and checks Polish public holidays without changing required hours or invoices.']
+    ]
+  },
+  {
+    version: 'v1.9.0',
+    changes: [
+      ['Plan a year of breaks', 'Choose Plan leave → Year plan to distribute paid days, keep a reserve and favour school winter breaks. Set carried leave and its deadline in Settings → Profile.'],
+      ['Take a day off for a Saturday holiday', 'Plan leave → Saturdays shows booked and available days for both B2B and UoP. Pick a date in the same month first, or confirm that next month is in the same settlement period.'],
+      ['Find worklogs across a year', 'Press Y to search issue keys, summaries and comments. Load missing entries for the full year, see frequent issues or compare months under Projects.'],
+      ['Optional Jira editing', 'Enable Add and edit my worklogs in Settings → Jira with write:jira-work on your token. Select a day, choose Log time and search by issue key or title. Review each change before saving.'],
+      ['Smarter Share sync', 'Linked devices merge independent edits. Worklog checks uploaded backups by decrypting them and fills missing monthly totals for this year and last year while the calendar is open.'],
+      ['Make the calendar yours', 'Search Settings or open App → Calendar & side panel to change density, hide unused controls and choose which totals you see.']
+    ]
+  },
+  {
+    version: 'v1.8.0',
+    changes: [
+      ['Backup & sync', 'Open Settings → Backup & sync to export a password-protected file or connect your own private Share project. Backups now include original TSV reports.'],
+      ['Version history', 'Sync across devices, preview an earlier backup or compare conflicting edits before choosing a version. Share keeps the latest five backups, each with all saved years.']
+    ]
+  },
+  {
     version: 'v1.7.0',
     changes: [
       ['Plan leave', 'Press P or choose Plan leave. Explore long weekends, compare saved breaks and add dates to your calendar with an .ics file.'],

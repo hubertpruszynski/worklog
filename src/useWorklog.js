@@ -8,6 +8,7 @@ export function useWorklog({ vault, data: initial }) {
   const [sync, setSync] = useState({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const controller = useRef(null)
+  const recentWrites = useRef(new Map())
   const pending = useRef(Promise.resolve(initial))
   const { address, token, accountId, month, extra } = data
 
@@ -59,6 +60,11 @@ export function useWorklog({ vault, data: initial }) {
     setSync({ state: 'loading' })
     setAttempt(n => n + 1)
   }, [])
+  function refreshWritten(key) {
+    // JQL can lag behind a successful write. Read the issue directly as well.
+    recentWrites.current.set(month, new Set([...(recentWrites.current.get(month) ?? []), key]))
+    refresh()
+  }
   function cancel() {
     controller.current?.abort()
     setSync({ state: 'cancelled', message: 'Sync cancelled. Refresh to enable exports.' })
@@ -94,7 +100,8 @@ export function useWorklog({ vault, data: initial }) {
         if (!signal.aborted) setSync({ state: 'loading', message: `Retry ${attempt} of 2 in ${Math.ceil(delay / 1000)} s…` })
       })
       await identity(request, accountId)
-      const entries = await worklogs(request, accountId, month, extra, (done, count) => {
+      const keys = [...extra, ...(recentWrites.current.get(month) ?? [])]
+      const entries = await worklogs(request, accountId, month, keys, (done, count) => {
         if (!signal.aborted && count) setSync({ state: 'loading', message: `Fetching worklogs · ${done}/${count} issues` })
       })
       const saved = await savedTotal(entries, month, data)
@@ -122,5 +129,5 @@ export function useWorklog({ vault, data: initial }) {
 
   const available = sync.state === 'ready' && sync.snapshot === data.snapshot &&
     data.snapshot?.month === month && navigator.onLine
-  return { data, sync, available, refresh, commit, stop, cancel }
+  return { data, sync, available, refresh, refreshWritten, commit, stop, cancel }
 }

@@ -7,7 +7,7 @@ test('release notes cover skipped versions and stop before the last seen release
   const current = `v${JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version}`
   assert.equal(releases[0].version, current)
   assert.deepEqual(since(current), [])
-  const recent = ['v1.7.0', 'v1.6.0', 'v1.5.1', 'v1.5.0', 'v1.4.0', 'v1.3.0']
+  const recent = ['v1.12.0', 'v1.11.0', 'v1.10.0', 'v1.9.0', 'v1.8.0', 'v1.7.0', 'v1.6.0', 'v1.5.1', 'v1.5.0', 'v1.4.0', 'v1.3.0']
   assert.deepEqual(since('v1.2.0').map(r => r.version), recent)
   assert.deepEqual(since().map(r => r.version), [...recent, 'v1.2.0'])
   assert.deepEqual(since('v1.1.0'), since())

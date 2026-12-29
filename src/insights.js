@@ -1,4 +1,4 @@
-import { cell, contractAt, duration, elapsed, report, shift, shortDate } from './month.js'
+import { cell, contractAt, duration, elapsed, isSaturdayOff, report, shift, shortDate } from './month.js'
 
 export function compact(seconds) {
   if (!seconds) return '0 h'
@@ -70,12 +70,13 @@ export function weeks(days, today) {
 }
 
 export function annualLeave(marks, year, today) {
-  const groups = { used: [], planned: [], unpaid: [], lieu: [] }
+  const groups = { used: [], planned: [], unpaid: [], lieu: [], saturday: [] }
   for (const date of Object.keys(marks).sort()) {
     if (!date.startsWith(`${year}-`)) continue
     const kind = marks[date]
     if (kind === 'paid') groups[date <= today ? 'used' : 'planned'].push(date)
     if (kind === 'unpaid' || kind === 'lieu') groups[kind].push(date)
+    if (isSaturdayOff(kind)) groups.saturday.push(date)
   }
   return groups
 }
@@ -127,6 +128,16 @@ export async function savedTotal(entries, month, data, today) {
 
 export function snapshotFor(data, month = data.month) {
   return data.snapshot?.month === month ? data.snapshot : data.cache?.find(item => item.month === month)
+}
+
+export function missingMonths(data, today) {
+  const missing = []
+  for (let d = `${today.slice(0, 7)}-01`; d >= `${Number(today.slice(0, 4)) - 1}-01-01` && d >= '2000'; d = shift(d, 0, -1)) {
+    const month = d.slice(0, 7)
+    const saved = data.history?.[month]
+    if (month !== data.month && (!saved?.hashes || saved.stale)) missing.push(month)
+  }
+  return missing
 }
 
 export function cacheMonth(data, snapshot) {
@@ -283,8 +294,33 @@ export function matches(day, query, filter, duplicates) {
     'Potential duplicates': duplicates.some(group => group[0].date === day.date)
   }
   if (filter && !filters[filter]) return null
-  const logs = q ? day.logs.filter(e => [e.key, e.summary, e.comment].some(text => text?.toLowerCase().includes(q))) : day.logs
+  const logs = q ? day.logs.filter(e => matchesEntry(e, q)) : day.logs
   return q && !logs.length ? null : logs.reduce((sum, e) => sum + e.seconds, 0)
+}
+
+export function matchesEntry(entry, query) {
+  return [entry.key, entry.summary, entry.comment].some(text => text?.toLowerCase().includes(query))
+}
+
+export function frequentIssues(entries) {
+  const issues = new Map()
+  for (const { key, summary, seconds } of entries) {
+    const item = issues.get(key) ?? { key, summary, count: 0, seconds: 0 }
+    item.count++
+    item.seconds += seconds
+    issues.set(key, item)
+  }
+  return [...issues.values()].sort((a, b) => b.count - a.count || b.seconds - a.seconds)
+}
+
+export function compareProjects(history, month) {
+  const previous = shift(`${month}-01`, 0, -1).slice(0, 7)
+  const first = history?.[previous], second = history?.[month]
+  if (!first?.projects || !second?.projects || first.stale || second.stale) return null
+  return Object.keys({ ...first.projects, ...second.projects }).map(key => {
+    const before = first.projects[key] ?? 0, after = second.projects[key] ?? 0
+    return { key, before, after, change: after - before }
+  }).sort((a,b) => Math.abs(b.change) - Math.abs(a.change))
 }
 
 export function compareEntries(previous, entries) {

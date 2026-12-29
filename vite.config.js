@@ -21,7 +21,7 @@ export default defineConfig({
     transformIndexHtml() {
       return [{ tag: 'meta', attrs: {
         'http-equiv': 'Content-Security-Policy',
-        content: "default-src 'self'; connect-src 'self' https://api.atlassian.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+        content: "default-src 'self'; connect-src 'self' https://api.atlassian.com https://openholidaysapi.org https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://raw.githubusercontent.com/james-see/everydayisaholiday/main/docs/holidays.json; object-src 'none'; base-uri 'none'; form-action 'none'"
       }, injectTo: 'head-prepend' }]
     }
   }]

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { labels, monthName, shortDate } from './month.js'
-import { annualLeave, balance, compact, forecast, paceHints, savedTotal, yearReport, yearTsv } from './insights.js'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
+import { labels, monthName, shortDate, shift } from './month.js'
+import { annualLeave, balance, compact, forecast, paceHints, savedTotal, yearReport, yearTsv, snapshotFor, matchesEntry, frequentIssues, compareProjects } from './insights.js'
 import { identity, jira, worklogs } from './jira.js'
 import { Amount, Dialog, Icon, Panel, Tabs, downloadFile, timestamp } from './ui.jsx'
 
@@ -28,7 +28,7 @@ function Leave({ data, year, today, plan }) {
       <progress aria-label="Paid leave used or planned" value={groups.used.length + groups.planned.length} max={limit || 1} />}
     {limit != null && groups.used.length + groups.planned.length > limit && <small className="danger">Paid leave exceeds your allowance.</small>}
     {year >= Number(today.slice(0, 4)) && <button className="planLink" disabled={!plan} onClick={() => plan(year)}><Icon name="calendar" />Plan leave<Icon name="right" /></button>}
-    {Object.entries({ used: 'Paid · used', planned: 'Paid · planned', unpaid: labels.unpaid, lieu: labels.lieu }).map(([key, title]) =>
+    {Object.entries({ used: 'Paid · used', planned: 'Paid · planned', unpaid: labels.unpaid, lieu: labels.lieu, saturday: 'Days off for Saturday holidays' }).map(([key, title]) =>
       <p key={key}><b>{title} ({groups[key].length})</b> {groups[key].map(shortDate).join(', ') || '—'}</p>)}
   </div>
 }
@@ -47,13 +47,64 @@ function MonthlyHours({ rows }) {
   </div>
 }
 
-export function Overview({ data, today, select, commit, close, available, refresh, sync, plan }) {
-  const [tab, setTab] = useState('Overview')
+function Compare({ history, elapsed, month }) {
+  const [selected, setSelected] = useState(elapsed.some(row => row.month === month) ? month : elapsed.at(-1)?.month)
+  if (!selected) return null
+  const rows = compareProjects(history, selected)
+  const previous = monthName(shift(`${selected}-01`, 0, -1).slice(0, 7))
+  return <details>
+    <summary>Compare months <Icon name="right" /></summary>
+    <label className="theme">Month<select value={selected} onChange={e => setSelected(e.target.value)}>
+      {elapsed.map(({month}) => <option key={month} value={month}>{monthName(month)}</option>)}
+    </select></label>
+    {!rows ? <small>Sync {previous} and {monthName(selected)} to compare.</small> : !rows.length ? <small>No worklogs in either month.</small> :
+      <table className="projectDiff"><thead><tr><th>Space</th><th>{previous.split(' ')[0].slice(0,3)}</th>
+        <th>{monthName(selected).slice(0,3)}</th><th>Change</th></tr></thead>
+        <tbody>{rows.map(r => <tr key={r.key}><th>{r.key}</th><td>{compact(r.before)}</td><td>{compact(r.after)}</td><td>{balance(r.change)}</td></tr>)}</tbody>
+      </table>}
+  </details>
+}
+
+function Worklogs({ logs, go, term, disabled }) {
+  const [query, setQuery] = useState(term ?? '')
+  const [exact, setExact] = useState(false)
+  const [limit, setLimit] = useState(30)
+  const q = useDeferredValue(query).trim().toLowerCase()
+  const results = q ? logs.filter(e => exact ? e.key.toLowerCase() === q : matchesEntry(e, q)) : logs
+  const issues = frequentIssues(results)
+  function search(text, byKey = false) {
+    setQuery(text)
+    setExact(byKey)
+    setLimit(30)
+  }
+  const count = n => `${n} ${n === 1 ? 'entry' : 'entries'}`
+  return <>
+    <input type="search" data-focus aria-label="Search year" value={query} placeholder="Issue, space or comment"
+      onChange={e => search(e.target.value)} />
+    <small role="status">{count(results.length)} · {compact(results.reduce((sum,e) => sum + e.seconds, 0))}</small>
+    {!!results.length && <details open={!q}>
+      <summary>Most frequent issues <Icon name="right" /></summary>
+      {issues.slice(0, 10).map(i => <button key={i.key} className="plain command" title={i.summary}
+        onClick={() => search(i.key, true)}>{i.key}<small>{count(i.count)} · {compact(i.seconds)}</small></button>)}
+    </details>}
+    {results.slice(0, limit).map(log => <div className="logResult" key={log.id}>
+      <a target="_blank" rel="noopener" href={`https://cococo.atlassian.net/browse/${encodeURIComponent(log.key)}`}>{log.key}</a>
+      <button className="plain" disabled={disabled} onClick={() => go(log.date)}>{shortDate(log.date)} · {compact(log.seconds)} <Icon name="right" /></button>
+      <span>{log.summary}</span>{log.comment && <small dir="auto">{log.comment}</small>}
+    </div>)}
+    {limit < results.length && <button onClick={() => setLimit(limit + 30)}>Show more entries</button>}
+  </>
+}
+
+export function Overview({ data, today, select, commit, close, available, refresh, sync, plan, go, term }) {
+  const [tab, setTab] = useState(term != null ? 'Worklogs' : 'Overview')
+  const [details, setDetails] = useState({})
   const [year, setYear] = useState(Number(data.month.slice(0, 4)))
   const [loading, setLoading] = useState('')
   const [error, setError] = useState('')
   function changeYear(next) {
     setError('')
+    setDetails({})
     setYear(next)
   }
   const [now, setNow] = useState(Date.now)
@@ -68,6 +119,8 @@ export function Overview({ data, today, select, commit, close, available, refres
   const current = today.slice(0, 7)
   const elapsed = rows.filter(r => r.month <= current)
   const other = elapsed.filter(r => r.month !== data.month)
+  const snapshots = elapsed.map(r => r.saved?.stale ? null : details[r.month] ?? snapshotFor(data, r.month))
+  const missing = elapsed.filter((r,i) => !snapshots[i] && r.month !== data.month)
   const stale = other.filter(r => !r.saved?.hashes || r.saved.stale || now - r.saved.time >= 300000)
   const openTime = elapsed.find(r => r.month === data.month)?.saved?.time
   useEffect(() => {
@@ -81,7 +134,7 @@ export function Overview({ data, today, select, commit, close, available, refres
     if (!fresh(Date.now()) || !navigator.onLine) return setError('Refresh the calendar and sync this year before exporting.')
     downloadFile(`worklog-${year}.tsv`, new Blob([yearTsv({ ...annual, rows: elapsed }, data.hideAmounts)], { type: 'text/tab-separated-values;charset=utf-8' }))
   }
-  async function load() {
+  async function load(months) {
     controller.current = new AbortController()
     const { signal } = controller.current
     const request = jira(data, signal)
@@ -89,8 +142,8 @@ export function Overview({ data, today, select, commit, close, available, refres
     setLoading('Checking Jira…')
     try {
       await identity(request, data.accountId)
-      for (const [index, { month }] of stale.entries()) {
-        const label = `${index + 1}/${stale.length} · ${monthName(month)}`
+      for (const [index, { month }] of months.entries()) {
+        const label = `${index + 1}/${months.length} · ${monthName(month)}`
         setLoading(label)
         const entries = await worklogs(request, data.accountId, month, data.extra, (done, count) => {
           if (!signal.aborted && count) setLoading(`${label} · ${done}/${count} issues`)
@@ -104,6 +157,7 @@ export function Overview({ data, today, select, commit, close, available, refres
           const snapshot = current.snapshot?.month === month ? { month, entries, time: saved.time } : current.snapshot
           return { history: { ...current.history, [month]: saved }, cache, snapshot }
         })
+        if (!signal.aborted) setDetails(prev => ({ ...prev, [month]: { entries, time: saved.time } }))
       }
     } catch (e) {
       if (!signal.aborted) {
@@ -121,13 +175,19 @@ export function Overview({ data, today, select, commit, close, available, refres
       </div>
       {loading ? <><small role="status"><span className="spinner" />{loading}</small>
         <button onClick={() => controller.current.abort()}>Cancel</button></> :
-        other.length > 0 && <button disabled={!available || !stale.length} onClick={load}>Sync <span>other months</span></button>}
+        other.length > 0 && <button disabled={!available || !stale.length} onClick={() => load(stale)}>Sync <span>other months</span></button>}
       <button onClick={download} disabled={!fresh(now)}>Download <span>year</span> TSV</button>
     </div>
     <p role="alert">{error}</p>
     {!available && <div role="status" className="notice">{sync.state === 'loading' ? 'Refreshing the open month…' :
       <>{sync.message || 'Reconnect to Jira to export.'} {data.token && navigator.onLine && <button className="plain" onClick={refresh}>Retry</button>}</>}</div>}
-    <Tabs label="Year overview" names={['Overview', 'Months', 'Leave', 'Projects']} active={tab} select={setTab} />
+    <Tabs label="Year overview" names={['Overview', 'Months', 'Leave', 'Projects', 'Worklogs']} active={tab} select={setTab} />
+    <Panel name="Worklogs" active={tab}>
+      <div className="row yearHeading"><small>{snapshots.filter(Boolean).length}/{elapsed.length} months loaded</small>
+        {!!missing.length && <button disabled={!available || !!loading} onClick={() => load(missing)}>Load missing entries</button>}</div>
+      {tab === 'Worklogs' && <Worklogs key={year} go={go} term={term} disabled={!!loading}
+        logs={snapshots.flatMap(s => s?.entries ?? []).reverse()} />}
+    </Panel>
     <Panel name="Overview" active={tab}>
       <dl className="checklist">
         <div><dt>Logged</dt><dd>{totals.complete ? compact(totals.logged) : '—'}</dd></div>
@@ -144,6 +204,7 @@ export function Overview({ data, today, select, commit, close, available, refres
       <Leave data={data} year={year} today={today} plan={loading ? null : plan} />
     </Panel>
     <Panel name="Projects" active={tab}>
+      <Compare key={year} history={data.history} elapsed={elapsed} month={data.month} />
       <div className="row yearHeading"><b>Time by Jira space</b><small>{projects.length} {projects.length === 1 ? 'space' : 'spaces'}</small></div>
       {!projects.length && <small>Sync months with entries to see the breakdown.</small>}
       <div className="projectTotals">

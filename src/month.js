@@ -51,6 +51,9 @@ export const labels = {
   holiday: 'Public holiday', work: 'Working day', auto: 'Use calendar'
 }
 
+export const isSaturdayOff = kind => kind?.startsWith('sat:')
+export const markLabel = kind => isSaturdayOff(kind) ? `Day off for ${shortDate(kind.slice(4))}` : labels[kind]
+
 export function markDays(marks, days, from, to, kind) {
   const result = { ...marks }
   for (const day of days) {
@@ -165,7 +168,7 @@ export function report(month, entries, marks, contract, today = localDay(), { pr
     const kind = marks[date]
     const leave = kind === 'paid' || kind === 'unpaid'
     const target = needsHours(day, kind)
-    const work = target || leave || kind === 'lieu'
+    const work = target || leave || kind === 'lieu' || isSaturdayOff(kind)
     const logs = entries.filter(entry => entry.date === date)
     const seconds = logs.reduce((sum, entry) => sum + entry.seconds, 0)
     total += seconds
@@ -183,7 +186,7 @@ export function report(month, entries, marks, contract, today = localDay(), { pr
       else status = date < today ? 'Missing' : 'Today'
     }
     if (leave && seconds) status = 'On leave'
-    const label = labels[kind] || holiday || (regular ? 'Working day' : 'Weekend')
+    const label = markLabel(kind) || holiday || (regular ? 'Working day' : 'Weekend')
     const gap = status === 'Short' || status === 'Missing' ? 28800 - seconds : 0
     Object.assign(day, { logs, seconds, status, label, target, gap })
   }

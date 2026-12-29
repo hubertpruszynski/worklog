@@ -67,7 +67,7 @@ function expandFrom(dialog, origin) {
   ], { ...options, duration: 320 })
 }
 
-export function Dialog({ view, title, close, children, origin }) {
+export function Dialog({ view, title, close, children, origin, tools }) {
   const ref = useRef(null)
   const motion = useRef(null)
   const prefix = ['news', 'day', 'planner'].includes(view) ? `${view}-` : ''
@@ -91,6 +91,7 @@ export function Dialog({ view, title, close, children, origin }) {
   return <dialog id={`${prefix}modal`} ref={ref} data-view={view} aria-labelledby={`${prefix}modalTitle`} onCancel={dismiss}>
     <div className="row heading">
       <h2 id={`${prefix}modalTitle`}>{title}</h2>
+      {tools}
       <button className="plain" aria-label="Close" id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></button>
     </div>
     <div id={`${prefix}content`}>{children}</div>

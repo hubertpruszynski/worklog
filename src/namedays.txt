@@ -1,0 +1,389 @@
+01-01 Mieczysław, Mieszko, Masław
+01-02 Bazyli, Makary, Achacy
+01-03 Genowefa, Danuta, Arleta
+01-04 Aniela, Eugeniusz, Tytus
+01-05 Edward, Szymon
+01-06 Kacper, Melchior, Baltazar
+01-07 Lucjan, Julian, Walenty
+01-08 Seweryn, Mścisław
+01-09 Marcelina, Julianna, Antoni
+01-10 Wilhelm, Jan, Agaton
+01-11 Honorata, Matylda, Feliks
+01-12 Arkadiusz, Benedykt, Czesława
+01-13 Weronika, Bogumił, Bogusława
+01-14 Feliks, Nina, Odo
+01-15 Paweł, Aleksander, Dąbrówka
+01-16 Marcel, Włodzimierz, Marceli
+01-17 Antoni, Rościsław, Jan
+01-18 Małgorzata, Piotr, Krystyna
+01-19 Henryk, Mariusz, Marta
+01-20 Fabian, Sebastian
+01-21 Agnieszka, Jarosław, Jarosława
+01-22 Wincenty, Anastazy, Dorian
+01-23 Ildefons, Rajmund, Jan
+01-24 Felicja, Rafał, Tymoteusz, Milena
+01-25 Paweł, Miłosz, Tatiana
+01-26 Paula, Tymoteusz, Wanda
+01-27 Angelika, Julian, Ilona
+01-28 Tomasz, Karol, Piotr
+01-29 Zdzisław, Walerian
+01-30 Maciej, Martyna, Feliks
+01-31 Jan, Marcela, Ludwika
+02-01 Brygida, Ignacy, Paweł
+02-02 Maria, Joanna, Miłosława
+02-03 Błażej, Hipolit, Oskar
+02-04 Andrzej, Weronika, Mariusz
+02-05 Agata, Adelajda
+02-06 Dorota, Bohdan, Paweł
+02-07 Ryszard, Romuald, Alfons
+02-08 Sebastian, Piotr, Jan
+02-09 Apolonia, Eryk, Cyryl
+02-10 Scholastyka, Elwira, Jacek
+02-11 Lucjan, Olgierd, Maria
+02-12 Eulalia, Modest, Julian
+02-13 Grzegorz, Katarzyna, Jordan
+02-14 Walenty, Cyryl, Józef
+02-15 Jowita, Faustyn, Georgina
+02-16 Julianna, Daniel, Samuel
+02-17 Zbigniew, Łukasz, Franciszek
+02-18 Konstancja, Albert, Więcesława
+02-19 Konrad, Arnold, Henryk
+02-20 Leon, Ludmiła, Ludomiła
+02-21 Eleonora, Fortunat, Kiejstut
+02-22 Małgorzata, Marta, Piotr
+02-23 Damian, Romana, Seweryn
+02-24 Maciej, Bogusz, Piotr, Józefa
+02-25 Cezary, Małgorzata, Bolebor
+02-26 Mirosław, Aleksander, Bogumił
+02-27 Gabriel, Anastazja, Aleksander
+02-28 Roman, Józef
+02-29 Dobronieg, Roman
+03-01 Albin, Antonina, Radosław
+03-02 Helena, Henryk, Paweł
+03-03 Kunegunda, Maryna, Hieronim
+03-04 Kazimierz, Łucja, Adrian
+03-05 Fryderyk, Wacław, Adrian, Oliwia
+03-06 Róża, Wiktor, Eugenia
+03-07 Tomasz, Felicyta, Paweł
+03-08 Beata, Wincenty, Jan
+03-09 Franciszka, Katarzyna, Dominik
+03-10 Cyprian, Aleksander
+03-11 Benedykt, Konstanty, Edwin
+03-12 Grzegorz, Bernard, Józefina
+03-13 Krystyna, Bożena, Ernest
+03-14 Matylda, Leon, Ewa
+03-15 Klemens, Ludwika, Longin
+03-16 Izabela, Hilary, Herbert
+03-17 Patryk, Zbigniew, Gertruda
+03-18 Cyryl, Edward, Aleksander
+03-19 Józef, Bogdan
+03-20 Klaudia, Eufemia, Aleksandra
+03-21 Benedykt, Lubomira, Mikołaj
+03-22 Bogusław, Katarzyna, Godzisław
+03-23 Pelagia, Feliks, Oktawian
+03-24 Marek, Gabriel, Szymon
+03-25 Maria, Wieńczysław, Ireneusz
+03-26 Emanuel, Larysa, Teodor
+03-27 Lidia, Ernest, Jan
+03-28 Aniela, Jan, Antoni
+03-29 Cyryl, Eustachy
+03-30 Amelia, Leonard, Aniela
+03-31 Beniamin, Kornelia, Gwidon
+04-01 Grażyna, Zbigniew, Hugo
+04-02 Franciszek, Władysław
+04-03 Ryszard, Pankracy, Antoni
+04-04 Izydor, Wacław, Ambroży
+04-05 Irena, Wincenty, Borzywoj
+04-06 Celestyn, Wilhelm, Ireneusz
+04-07 Herman, Donat, Rufin
+04-08 Cezary, Dionizy, Radosław
+04-09 Maja, Dymitr, Dobrosława
+04-10 Michał, Makary, Daniel
+04-11 Filip, Leon, Jaromir
+04-12 Juliusz, Zenon, Andrzej
+04-13 Przemysław, Hermenegilda, Marcin
+04-14 Justyna, Maria, Julianna
+04-15 Wacław, Anastazja, Tytus
+04-16 Bernadeta, Julia, Benedykt
+04-17 Robert, Rudolf, Anicet
+04-18 Bogusław, Apoloniusz, Gościsław
+04-19 Adolf, Tymon, Leon
+04-20 Czesław, Agnieszka, Teodor
+04-21 Bartosz, Feliks, Anzelm
+04-22 Kaja, Łukasz, Teodor
+04-23 Wojciech, Jerzy, Gerard
+04-24 Grzegorz, Aleksander, Horacy
+04-25 Marek, Jarosław
+04-26 Marzena, Maria, Spycimir
+04-27 Zyta, Teofil, Piotr
+04-28 Paweł, Waleria, Witalis
+04-29 Piotr, Robert, Bogusław
+04-30 Marian, Katarzyna, Jakub
+05-01 Józef, Jeremiasz, Filip
+05-02 Zygmunt, Atanazy, Anatol
+05-03 Maria, Antonina, Aleksander
+05-04 Monika, Florian, Michał
+05-05 Irena, Waldemar, Pius
+05-06 Jan, Judyta, Filip
+05-07 Ludmiła, Gizela, Domicela
+05-08 Stanisław, Michał
+05-09 Bożydar, Grzegorz, Karolina
+05-10 Jan, Częstomir
+05-11 Franciszek, Mamert, Ignacy
+05-12 Pankracy, Dominik, Joanna
+05-13 Serwacy, Robert, Gloria
+05-14 Bonifacy, Maciej, Dobiesław
+05-15 Zofia, Nadzieja, Izydor
+05-16 Andrzej, Jędrzej, Szymon
+05-17 Paschalis, Weronika, Sławomir
+05-18 Eryk, Feliks, Aleksandra
+05-19 Iwo, Mikołaj, Piotr
+05-20 Bernardyn, Teodor, Wiktoria
+05-21 Wiktor, Tymoteusz, Jan
+05-22 Helena, Wiesław, Julia, Wiesława
+05-23 Michał, Iwona, Dezydery
+05-24 Joanna, Zuzanna, Jan
+05-25 Grzegorz, Urban, Imisława
+05-26 Filip, Paulina, Ewelina
+05-27 Jan, Juliusz, Magdalena
+05-28 Augustyn, Jaromir, Wilhelm
+05-29 Maria, Magdalena, Maksymilian
+05-30 Joanna, Ferdynand, Feliks
+05-31 Aniela, Petronela, Kamila
+06-01 Jakub, Konrad, Justyn
+06-02 Marianna, Erazm, Piotr
+06-03 Leszek, Tamara, Karol
+06-04 Franciszek, Karol
+06-05 Bonifacy, Walter, Dobrociech
+06-06 Norbert, Laurenty, Paulina
+06-07 Robert, Wiesław, Paweł
+06-08 Medard, Maksym, Seweryn
+06-09 Felicjan, Pelagia, Anna
+06-10 Bogumił, Małgorzata, Edgar
+06-11 Barnaba, Radomił, Feliks
+06-12 Jan, Onufry, Leon, Janina
+06-13 Antoni, Lucjan, Tobiasz
+06-14 Justyn, Eliza, Ninogniew
+06-15 Wit, Jolanta, Witold
+06-16 Alina, Benon, Justyna, Aneta
+06-17 Adolf, Laura, Marcjan
+06-18 Elżbieta, Marek, Paula
+06-19 Gerwazy, Protazy, Julianna
+06-20 Bogna, Florentyna, Rafał
+06-21 Alicja, Alojzy, Rudolf
+06-22 Paulina, Tomasz
+06-23 Wanda, Zenon, Józef
+06-24 Jan, Danuta
+06-25 Łucja, Wilhelm, Prosper
+06-26 Jan, Paweł, Jeremiasz
+06-27 Władysław, Cyryl, Władysława
+06-28 Leon, Ireneusz
+06-29 Piotr, Paweł
+06-30 Emilia, Lucyna
+07-01 Halina, Marian, Bogusław
+07-02 Maria, Urban, Jagoda
+07-03 Jacek, Anatol, Leon
+07-04 Elżbieta, Malwina, Innocenty
+07-05 Antoni, Karolina, Wilhelm
+07-06 Dominika, Łucja
+07-07 Cyryl, Metody, Antoni
+07-08 Elżbieta, Edgar, Prokop
+07-09 Weronika, Zenon, Mikołaj
+07-10 Amelia, Witalis, Filip
+07-11 Olga, Kalina, Benedykt
+07-12 Paweł, Feliks, Andrzej
+07-13 Henryk, Ernest, Małgorzata
+07-14 Bonawentura, Kamil, Franciszek
+07-15 Henryk, Włodzimierz, Dawid
+07-16 Andrzej, Eustachy, Stefan
+07-17 Aleksy, Andrzej, Bogdan
+07-18 Szymon, Kamil, Robert
+07-19 Wincenty, Alfred, Lutobor
+07-20 Czesław, Hieronim, Małgorzata
+07-21 Daniel, Wiktor, Andrzej
+07-22 Magdalena, Bolesława
+07-23 Bogna, Apolinary, Żelisław
+07-24 Kinga, Krystyna
+07-25 Jakub, Krzysztof, Walentyna
+07-26 Anna, Mirosława, Grażyna, Hanna
+07-27 Julia, Lilla, Natalia
+07-28 Innocenty, Wiktor, Pantaleon
+07-29 Marta, Olaf, Beatrycze
+07-30 Julita, Piotr, Julia
+07-31 Ignacy, Helena, Emilian
+08-01 Piotr, Justyn, Konrad
+08-02 Gustaw, Maria, Stefan
+08-03 Lidia, Nikodem, Szczepan
+08-04 Dominik, Maria
+08-05 Maria, Oswald, Stanisława
+08-06 Sława, Jakub, Stefan
+08-07 Kajetan, Dorota, Dobiemir
+08-08 Cyprian, Dominik, Emilian
+08-09 Roman, Romuald, Jan
+08-10 Wawrzyniec, Bogdan, Borys
+08-11 Zuzanna, Ligia, Aleksander
+08-12 Klara, Lech
+08-13 Hipolit, Diana, Kasjan
+08-14 Alfred, Euzebiusz, Maksymilian
+08-15 Maria, Napoleon, Stefan
+08-16 Stefan, Joachim, Roch
+08-17 Anita, Jacek, Eliza
+08-18 Ilona, Bronisław, Helena
+08-19 Bolesław, Julian, Ludwik
+08-20 Bernard, Sobiesław, Samuel
+08-21 Joanna, Kazimiera, Franciszek
+08-22 Cezary, Tymoteusz, Zygfryd
+08-23 Apolinary, Filip, Róża
+08-24 Bartłomiej, Jerzy, Malina
+08-25 Ludwik, Luiza, Grzegorz
+08-26 Maria, Joanna, Konstanty
+08-27 Józef, Cezary, Monika
+08-28 Augustyn, Patrycja, Aleksander
+08-29 Jan, Sabina, Racibor
+08-30 Róża, Szczęsna, Miron
+08-31 Bohdan, Rajmund, Paulina
+09-01 Idzi, Bronisław, Anna
+09-02 Stefan, Wilhelm, Julian
+09-03 Izabela, Szymon, Jan
+09-04 Rozalia, Róża, Ida
+09-05 Dorota, Wawrzyniec, Justyna
+09-06 Beata, Eugeniusz, Zachariasz
+09-07 Regina, Melchior, Ryszard
+09-08 Maria, Adrian, Radosław
+09-09 Sergiusz, Piotr, Ścibor
+09-10 Mikołaj, Łukasz, Aldona
+09-11 Jacek, Feliks, Prot
+09-12 Maria, Gwidon, Sylwin
+09-13 Eugenia, Aureliusz, Aleksander
+09-14 Roksana, Bernard, Cyprian
+09-15 Albin, Nikodem, Maria
+09-16 Edyta, Kornel, Cyprian
+09-17 Franciszek, Hildegarda, Justyna
+09-18 Józef, Stanisław, Irena, Stefania
+09-19 Konstancja, Teodor, Więcemir
+09-20 Filipina, Eustachy, Fausta
+09-21 Hipolit, Mateusz, Jonasz
+09-22 Tomasz, Maurycy, Joachim
+09-23 Tekla, Bogusław, Liwiusz
+09-24 Gerard, Teodor, Maria
+09-25 Aurelia, Władysław, Kleofas
+09-26 Justyna, Cyprian, Euzebiusz
+09-27 Damian, Kosma
+09-28 Wacław, Wacława, Marek
+09-29 Michał, Gabriel, Rafał
+09-30 Hieronim, Zofia, Wiktor
+10-01 Danuta, Remigiusz, Teresa
+10-02 Teofil, Dionizy, Stanimir
+10-03 Teresa, Gerard, Sierosław
+10-04 Rozalia, Franciszek, Edwin
+10-05 Placyd, Apolinary, Justyn, Igor
+10-06 Artur, Brunon, Roman
+10-07 Marek, Maria, Justyna
+10-08 Pelagia, Brygida, Marcin
+10-09 Ludwik, Dionizy, Sybilla
+10-10 Paulin, Franciszek, Lutomir
+10-11 Emil, Aldona, Brunon
+10-12 Eustachy, Maksymilian, Serafin
+10-13 Edward, Teofil, Mikołaj
+10-14 Kalikst, Dominik, Fortunata
+10-15 Teresa, Jadwiga, Tekla
+10-16 Gaweł, Ambroży, Florentyna, Iga
+10-17 Małgorzata, Wiktor, Ignacy
+10-18 Łukasz, Julian
+10-19 Piotr, Ziemowit, Ferdynand
+10-20 Irena, Jan
+10-21 Urszula, Hilary, Celina
+10-22 Kordula, Filip
+10-23 Seweryn, Ignacy, Marlena
+10-24 Rafał, Marcin, Antoni
+10-25 Daria, Kryspin, Sambor
+10-26 Ewaryst, Ludmiła, Lucyna
+10-27 Iwona, Sabina, Wincenty
+10-28 Szymon, Tadeusz
+10-29 Wioletta, Narcyz, Franciszek
+10-30 Zenobia, Przemysław, Edmund
+10-31 Urban, Saturnin, Antoni
+11-01 Wiktoryna, Andrzej, Seweryn
+11-02 Bohdana, Bożydar, Tobiasz
+11-03 Hubert, Sylwia, Marcin
+11-04 Karol, Olgierd, Modesta
+11-05 Elżbieta, Sławomir, Dalemir
+11-06 Feliks, Leonard, Ziemowit
+11-07 Antoni, Florentyn, Przemił
+11-08 Seweryn, Klaudiusz, Wiktor
+11-09 Teodor, Ursyn, Genowefa
+11-10 Leon, Ludomir, Andrzej
+11-11 Marcin, Prot, Bartłomiej
+11-12 Renata, Witold, Jozafat
+11-13 Mikołaj, Stanisław, Arkadiusz
+11-14 Józef, Serafin, Emil
+11-15 Albert, Leopold, Artur
+11-16 Gertruda, Edmund, Marek
+11-17 Grzegorz, Dionizy
+11-18 Roman, Klaudyna, Otto
+11-19 Elżbieta, Seweryn, Paweł
+11-20 Feliks, Anatol, Edmund
+11-21 Maria, Janusz, Konrad
+11-22 Cecylia, Marek, Wszemiła
+11-23 Adela, Klemens, Felicyta
+11-24 Flora, Emma, Jan
+11-25 Katarzyna, Erazm
+11-26 Konrad, Sylwester, Jan
+11-27 Walery, Wirgiliusz, Dominik
+11-28 Lesław, Zdzisław, Grzegorz
+11-29 Błażej, Saturnin, Fryderyk
+11-30 Andrzej, Justyna
+12-01 Natalia, Eligiusz, Edmund
+12-02 Balbina, Paulina, Bibiana
+12-03 Franciszek, Ksawery, Kasjan
+12-04 Barbara, Krystian, Piotr
+12-05 Kryspina, Gerald, Krystyna
+12-06 Mikołaj, Dionizja, Emilian
+12-07 Ambroży, Marcin, Ninomysł
+12-08 Maria, Światozar, Boguwola
+12-09 Wiesław, Leokadia, Joachim
+12-10 Daniel, Julia, Judyta
+12-11 Damazy, Waldemar, Daniel
+12-12 Aleksander, Dagmara, Joanna
+12-13 Łucja, Otylia
+12-14 Alfred, Izydor, Sławobor
+12-15 Celina, Nina, Walerian
+12-16 Albina, Zdzisława, Adelajda
+12-17 Łazarz, Florian, Jolanta
+12-18 Gracjan, Bogusław, Laurencja
+12-19 Dariusz, Gabriela, Urban
+12-20 Bogumiła, Dominik, Zefiryn
+12-21 Tomasz, Tomisław
+12-22 Zenon, Honorata, Franciszka
+12-23 Wiktoria, Sławomira, Sławomir
+12-24 Adam, Ewa, Irmina
+12-25 Anastazja, Eugenia, Piotr
+12-26 Szczepan, Dionizy
+12-27 Jan, Fabiola, Żaneta
+12-28 Antoni, Godzisław, Emma
+12-29 Dawid, Tomasz, Dominik
+12-30 Eugeniusz, Irmina, Katarzyna
+12-31 Sylwester, Melania, Mariusz
+
+https://raw.githubusercontent.com/peterknezek/name-day-calendar/f80ce3caa19ef8b09a3780ecbec3cbd34dbcab17/data/countries/PL.yaml
+MIT License
+
+Copyright (c) 2021 Peter Knezek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

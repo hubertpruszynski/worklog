@@ -18,7 +18,7 @@ async function share(path = '', body) {
   return response.json()
 }
 
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.html': 'text/html', '.webmanifest': 'application/manifest+json' }
+const types = { '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.html': 'text/html', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 const paths = readdirSync('dist/assets').map(file => `assets/${file}`)
 // Publish dependencies before either entry point. Older tabs still need their hashed files.
 paths.push('co3.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'index.html', 'sw.js')

@@ -1,7 +1,9 @@
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
-import { calendarEdit, duration, elapsed, labels, monthName, rangePreview, shortDate } from './month.js'
+import { calendarEdit, duration, elapsed, isSaturdayOff, labels, markLabel, monthName, rangePreview, shortDate } from './month.js'
 import { Amount, Dialog, Form, Icon, timestamp } from './ui.jsx'
 import { LeavePlanner } from './LeavePlanner.jsx'
+import { useHolidays } from './Holidays.jsx'
+import { DayCard } from './DayCard.jsx'
 import { analyze, balance, compact, matches, spaces, weeks as weekTotals } from './insights.js'
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -41,20 +43,20 @@ function dayCaption({ target, label, gap, holiday }, status) {
   if (status === 'On leave') return 'Work on leave'
   if (target || label === 'Weekend') return ''
   if (holiday || label === labels.holiday) return 'Holiday'
-  return label === labels.lieu ? 'Time off' : label
+  return label === labels.lieu || label.startsWith('Day off for ') ? 'Time off' : label
 }
 
-function Day({ day, known, today, selected, select, edit, dim }) {
+function Day({ day, known, today, selected, select, edit, dim, school }) {
   const { date, label, seconds, target, gap } = day
   const status = known ? day.status : 'Unavailable'
   const note = status === 'Short' ? `${compact(gap)} short` : status === 'On leave' ? 'Work on leave' : !target || !known || status === 'Today' ? label : status
   const warning = known && (gap || status === 'On leave')
-  const title = `${shortDate(date)}, ${label}, ${known ? elapsed(seconds) : 'No data'}${label === note ? '' : `, ${note}`}`
+  const title = `${shortDate(date)}, ${label}, ${known ? elapsed(seconds) : 'No data'}${label === note ? '' : `, ${note}`}${school ? `, ${school}` : ''}`
   return <button className={`day ${status.split(' ')[0]} ${target ? '' : 'off'} ${dim ? 'dim' : ''}`}
     data-date={date} aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
     title={`${title}. Double-click to edit.`} aria-label={title} aria-controls="details"
     onClick={event => select(day, event.shiftKey)} onDoubleClick={() => edit(date)}>
-    <span className="dayTop"><span>{Number(date.slice(-2))}{date === today && <em>Today</em>}</span>
+    <span className="dayTop"><span className={school ? 'schoolDay' : ''}>{Number(date.slice(-2))}{date === today && <em>Today</em>}</span>
       {warning ? <Icon name="alert" /> : (status === 'Complete' || status === 'Extra') && <Icon name="check" />}
       {!target && !warning && status !== 'Extra' && label !== 'Weekend' && <Icon name="calendar" />}
     </span>
@@ -65,7 +67,7 @@ function Day({ day, known, today, selected, select, edit, dim }) {
 
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' })
 
-function Issue({ log }) {
+function Issue({ log, write }) {
   const [message, setMessage] = useState('')
   async function copy() {
     try { await navigator.clipboard.writeText(log.key); setMessage('Copied') }
@@ -76,17 +78,19 @@ function Issue({ log }) {
     <a target="_blank" rel="noopener" href={`https://cococo.atlassian.net/browse/${encodeURIComponent(log.key)}`}>{log.key}</a>
     <button className="plain" aria-label={`Copy ${log.key}`} title="Copy issue key" onClick={copy}><Icon name="duplicate" /></button>
     <small>{clock.format(log.time)}</small>
+    {write && <button className="plain" aria-label={`Edit ${log.key} worklog at ${clock.format(log.time)}`} title="Edit worklog"
+      onClick={() => write(log.date, log)}><Icon name="edit" /></button>}
     {message && <small role="status">{message}</small>}
   </div>
 }
 
-function Space({ group, expanded }) {
+function Space({ group, expanded, write }) {
   const { name, total, logs } = group
   const [limit, setLimit] = useState(20)
   return <details open={expanded}>
     <summary><Icon name="right" /><span>{name}</span><b>{compact(total)}</b></summary>
     {logs.slice(0, limit).map((log, i) => <div className="entry" key={log.id ?? i}>
-      <Issue log={log} />
+      <Issue log={log} write={write} />
       <b>{compact(log.seconds)}</b><span>{log.summary}</span>
       {log.comment && <span className="comment" dir="auto">{log.comment}</span>}
     </div>)}
@@ -94,7 +98,7 @@ function Space({ group, expanded }) {
   </details>
 }
 
-function Entries({ logs, expandAll }) {
+function Entries({ logs, expandAll, write }) {
   const groups = spaces(logs)
   const [all, setAll] = useState(!!expandAll)
   const list = useRef(null)
@@ -106,7 +110,7 @@ function Entries({ logs, expandAll }) {
     if (list.current) setAll(!list.current.querySelector('details:not([open])'))
   }}>
     {groups.length > 1 && <button className="plain toggleSpaces" onClick={toggle}>{all ? 'Collapse all' : 'Expand all'}</button>}
-    {groups.map(group => <Space key={group.name} group={group} expanded={expandAll || groups.length === 1} />)}
+    {groups.map(group => <Space key={group.name} group={group} expanded={expandAll || groups.length === 1} write={write} />)}
   </div>
 }
 
@@ -120,7 +124,7 @@ function WeeklyBalance({ week }) {
   </td>
 }
 
-function Details({ day, known, edit, sync, move, last, note, expanded, setExpanded, full }) {
+function Details({ day, known, edit, sync, move, last, note, expanded, setExpanded, full, write, school }) {
   const { date, seconds, logs, label, status, target, gap } = day
   const panel = useRef(null)
   const pending = useDeferredValue(date) !== date || (!known && sync === 'loading')
@@ -128,7 +132,7 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
   useEffect(() => {
     if (!expanded) return
     function keys(e) {
-      if (document.querySelector('[data-view=mark]') || e.altKey || e.ctrlKey || e.metaKey) return
+      if (document.querySelector('[data-view=mark], [data-view=worklog]') || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
         move(e.key === 'ArrowLeft' ? -1 : 1)
@@ -142,12 +146,14 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
     {label} · {known ? duration(seconds) : '—'}{target && ' / 08:00'}
     {known && gap > 0 && <b className={status}>{compact(gap)} {status === 'Missing' ? 'missing' : 'short'}</b>}
     {known && status === 'On leave' && <b className="On">Work logged on leave</b>}
+    {school && <span> · {school}</span>}
   </div>
   const empty = pending ? <p className="pending" role="status"><span className="spinner" />Loading entries…</p>
     : !known ? <p>Worklogs unavailable.</p> : !logs.length ? <p>No time logged.</p> : null
   const content = expandAll => <div className="dayScroll">
+    {write && <button className="logTime" onClick={() => write(date)}>Log time</button>}
     {note && <p className="privateNote"><b>Private note</b> {note}</p>}
-    {empty || <Entries key={date} logs={logs} expandAll={expandAll} />}
+    {empty || <Entries key={date} logs={logs} expandAll={expandAll} write={write} />}
   </div>
   return <>
     {!full && <section id="details" ref={panel} className="paper" aria-labelledby="selectedDay">
@@ -171,8 +177,9 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
   </>
 }
 
-export function Days({ result, known, today, period, edit, sync, children, data, choose, search, closeSearch, jump, full, moveMonth }) {
+export function Days({ result, known, today, period, edit, sync, children, data, choose, search, searchYear, closeSearch, jump, full, moveMonth, write, save }) {
   const { days } = result
+  const { school } = useHolidays(data, data.month.slice(0, 4))
   const [date, setDate] = useState(data.selected?.[data.month] || '')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -226,7 +233,8 @@ export function Days({ result, known, today, period, edit, sync, children, data,
   const total = found.reduce((sum, n) => sum + n, 0)
   const offset = (days[0].weekday + 6) % 7
   const weeks = Math.ceil((offset + days.length) / 7)
-  const totals = known ? weekTotals(days, today) : []
+  const weekly = !data.display?.hideWeekly
+  const totals = weekly && known ? weekTotals(days, today) : []
   return <div className="layout">
     <section className="monthSheet" aria-label="Daily worklogs">
       {search ? <div className="row finder" onKeyDown={e => {
@@ -239,24 +247,27 @@ export function Days({ result, known, today, period, edit, sync, children, data,
           {['Missing hours', 'Overtime', 'Leave', 'Weekend work', 'Potential duplicates'].map(name => <option key={name}>{name}</option>)}
         </select></label>
         <small role="status">{!known ? 'No data' : count ? `${count} day${count === 1 ? '' : 's'} · ${compact(total)}` : 'No matches'}</small>
+        <button className="yearSearch" onClick={() => searchYear(query)}>Search year</button>
         <button className="plain" aria-label="Close search" onClick={closeSearch}><Icon name="cross" /></button>
       </div> : <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} />}
       <table id="days" className={`weeks${weeks}`} aria-label="Monthly calendar" aria-busy={sync === 'loading'}
         onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}
         onTouchCancel={() => { start.current = null }} onTouchEnd={swipe}>
-        <thead><tr>{weekdays.map(name => <th key={name} scope="col">{name}</th>)}<th className="weekly" scope="col" title="Weekly balance through yesterday">Balance</th></tr></thead>
+        <thead><tr>{weekdays.map(name => <th key={name} scope="col">{name}</th>)}{weekly && <th className="weekly" scope="col" title="Weekly balance through yesterday">Balance</th>}</tr></thead>
         <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>
           {weekdays.map((name, i) => {
             const day = days[week * 7 + i - offset]
             return <td key={name}>{day && <Day day={day} known={known} today={today} selected={selected === day} select={select} edit={edit}
-              dim={search && known && found[days.indexOf(day)] == null} />}</td>
+              school={school(day.date)} dim={search && known && found[days.indexOf(day)] == null} />}</td>
           })}
-          <WeeklyBalance week={totals[week]} />
+          {weekly && <WeeklyBalance week={totals[week]} />}
         </tr>)}</tbody>
       </table>
     </section>
+    {!full && !data.display?.hideDayCard && <DayCard date={selected.date} today={today} city={data.city} save={save}
+      showFun={!data.display?.hideFunDays} />}
     <Details day={selected} known={known} edit={edit} sync={sync} move={move} last={selected === days.at(-1)} note={data.notes?.[selected.date]}
-      {...{ full, expanded, setExpanded }} />
+      school={school(selected.date)} {...{ full, expanded, setExpanded, write }} />
     {!full && children}
   </div>
 }
@@ -269,7 +280,7 @@ export function CalendarHistory({ edits, undo, close }) {
       <div className="editList">
         {edits.map(({ time, changes }, index) => {
           const first = changes[0], last = changes.at(-1)
-          const label = first.mark !== first.next ? labels[first.next || 'auto'] : 'Private note'
+          const label = first.mark !== first.next ? markLabel(first.next || 'auto') : 'Private note'
           return <label key={time} className={index < count ? 'included' : ''}>
             <input type="radio" name="undo" checked={count === index + 1} onChange={() => setCount(index + 1)} />
             <span>{first.date}{changes.length > 1 && ` – ${last.date}`} · {label}
@@ -311,11 +322,12 @@ export function MarkDays({ data, date, end, today, commit, close, history }) {
     {planning && <LeavePlanner data={data} today={today} commit={commit} close={() => setPlanning(false)} done={close} />}
     <Form submit={apply} action="Save days">
       <div className="pair">
-        <label>From<input type="date" required min="2000-01-01" max="2099-12-31" value={from} onChange={changeStart} /></label>
-        <label>Through<input type="date" required min={from} max="2099-12-31" value={to} onChange={event => setTo(event.target.value)} /></label>
+        <label>From<input type="date" required min="2000-01-01" max="2099-12-31" disabled={isSaturdayOff(schedule)} value={from} onChange={changeStart} /></label>
+        <label>Through<input type="date" required min={from} max="2099-12-31" disabled={isSaturdayOff(schedule)} value={to} onChange={event => setTo(event.target.value)} /></label>
       </div>
       <label>Schedule
         <select name="kind" value={schedule} onChange={event => setSchedule(event.target.value)}>
+          {isSaturdayOff(schedule) && <option value={schedule}>{markLabel(schedule)}</option>}
           {Object.entries(labels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select>
       </label>

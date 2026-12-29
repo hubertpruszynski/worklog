@@ -1,12 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyze, annualLeave, billingKey, cacheMonth, changedDates, compareEntries, fingerprints,
+import { analyze, annualLeave, billingKey, cacheMonth, changedDates, compareEntries, fingerprints, compareProjects, frequentIssues, matchesEntry, missingMonths,
   closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, yearReport, yearTsv } from '../src/insights.js'
 import { calendarEdit, hoursCheckDue, rangePreview, report, undoCalendar, unpaidScenario } from '../src/month.js'
 
 const today = '2026-12-29'
 const entry = { id: 'a', time: 1, date: '2026-12-05', key: 'ABC-1', seconds: 3600 }
 const profile = { name: 'Alex', contracts: { initial: { type: 'B2B', base: 2100000 } }, marks: {} }
+
+test('automatic history sync covers only elapsed months of this year and last, resuming incomplete months', () => {
+  const data = { month: '2026-03', history: { '2026-01': { hashes: {} }, '2026-02': { stale: true, hashes: {} } } }
+  const pending = missingMonths(data, '2026-04-10')
+  assert.equal(pending.length, 14)
+  assert.deepEqual(pending.slice(0, 3), ['2026-04', '2026-02', '2025-12'])
+  assert.equal(pending.at(-1), '2025-01')
+})
+
+test('year search includes comments and ranks frequency before duration; comparison crosses New Year', () => {
+  const logs = [entry, { ...entry, comment: 'Test in Safari' }, { ...entry, key: 'B-3', seconds: 9000 }]
+  assert.equal(logs.filter(e => matchesEntry(e, 'safari')).length, 1)
+  assert.equal(frequentIssues(logs)[0].seconds, 7200)
+  const history = { '2026-12': { projects: { A: 90, B: 12 } }, '2027-01': { projects: { A: 30, C: 300 } } }
+  assert.deepEqual(compareProjects(history, '2027-01').map(r => [r.key, r.change]), [['C', 300], ['A', -60], ['B', -12]])
+  assert.equal(compareProjects(history, '2026-12'), null)
+})
 
 test('only the immediately preceding sent and closed report adjusts plans across New Year', () => {
   const record = { submitted: { total: 157 * 3600, required: 160 } }
@@ -231,9 +248,9 @@ test('project totals retain potential duplicates; changes match by Jira ID', () 
 
 test('annual leave and Warsaw reminder window respect marked days and year boundaries', () => {
   const marks = { '2026-12-04': 'paid', '2026-12-31': 'paid', '2026-12-30': 'lieu',
-    '2026-12-02': 'unpaid', '2027-01-04': 'paid' }
+    '2026-12-02': 'unpaid', '2027-01-04': 'paid', '2026-12-18': 'sat:2026-12-26' }
   assert.deepEqual(annualLeave(marks, 2026, today), {
-    used: ['2026-12-04'], planned: ['2026-12-31'], unpaid: ['2026-12-02'], lieu: ['2026-12-30']
+    used: ['2026-12-04'], planned: ['2026-12-31'], unpaid: ['2026-12-02'], lieu: ['2026-12-30'], saturday: ['2026-12-18']
   })
   const profile = { hoursReminders: true, marks }
   assert.equal(hoursCheckDue(profile, Date.parse('2026-12-22T13:00Z')), false)

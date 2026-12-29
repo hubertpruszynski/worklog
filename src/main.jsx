@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Gate, Settings } from './Account.jsx'
 import { CalendarHistory, Days, MarkDays } from './Days.jsx'
+import { WorklogEditor } from './WorklogEditor.jsx'
 import { LeavePlanner } from './LeavePlanner.jsx'
+import { carriedLeave } from './planner.js'
 import { Simulator, Summary, Totals } from './Summary.jsx'
 import { Forecast, Overview } from './Overview.jsx'
 import { useInvoices } from './Invoices.jsx'
@@ -11,6 +13,7 @@ import { monthName, shift, contractAt, report, undoCalendar } from './month.js'
 import { locks, profiles, remember, touchSession } from './vault.js'
 import { previousBalance, snapshotFor, submissionChanged } from './insights.js'
 import { useWorklog } from './useWorklog.js'
+import { useShare } from './useShare.js'
 import { useUpdates } from './useUpdates.js'
 import { releases, since } from './releases.js'
 import './style.css'
@@ -128,8 +131,9 @@ function useIdleLock(minutes, vault, lock) {
 }
 
 function Workspace({ session, updates, reset }) {
-  const { data, sync, available, refresh, commit, stop, cancel } = useWorklog(session)
+  const { data, sync, available, refresh, refreshWritten, commit, stop, cancel } = useWorklog(session)
   const [dialog, setDialog] = useState(null)
+  const cloud = useShare(data, commit, !!dialog, available)
   const [error, setError] = useState('')
   const [jump, setJump] = useState(null)
   const [search, setSearch] = useState(false)
@@ -173,12 +177,14 @@ function Workspace({ session, updates, reset }) {
   function toggle() {
     commit({ hideAmounts: !data.hideAmounts }).catch(e => setError(e.message))
   }
-  const { month, marks, name } = data
+  const { month, marks, name, display = {} } = data
   const snapshot = snapshotFor(data)
   const known = !!snapshot
   const entries = known ? snapshot.entries : []
   const { today, due, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
   const currentMonth = today.slice(0, 7)
+  const carry = carriedLeave(data, today)
+  const searchYear = (term = '') => setDialog({ view: 'year', term })
   const contract = contractAt(data.contracts, month)
   const invoiced = contract.type === 'B2B' && data.issued?.[month]
   const period = month < currentMonth ? (invoiced ? 'Past month · Invoiced' : 'Past month')
@@ -186,6 +192,17 @@ function Workspace({ session, updates, reset }) {
   const result = report(month, entries, marks, contract, today, previousBalance(data, month))
   const close = () => setDialog(null)
   const edit = (date, end) => setDialog({ view: 'mark', date, end })
+  const write = data.writeWorklogs && available && ((date, log) => setDialog({ view: 'worklog', date, log }))
+  function written(draft, id) {
+    close()
+    refreshWritten(draft.key)
+    if (id) {
+      setError('')
+      setToast({ text: `${draft.key} · Worklog ${draft.log ? 'updated' : 'added'}` })
+    } else {
+      setError(`Jira did not confirm the change. Check ${draft.key} in Jira before trying again.`)
+    }
+  }
   const choose = date => commit(current => ({ selected: { ...current.selected, [date.slice(0, 7)]: date } })).catch(e => setError(e.message))
   function go(date) {
     close()
@@ -226,6 +243,7 @@ function Workspace({ session, updates, reset }) {
   }
   const actions = [
     ['Find worklogs and filter days', () => setSearch(true), '/'],
+    ['Search worklogs across the year', () => searchYear(), 'Y'],
     ['Go to today', () => go(today), 'T'],
     ...(sync.state === 'loading' ? [['Cancel sync', cancel]] : data.token ? [['Refresh Jira', refresh, 'R']] : []),
     ['Monthly summary', () => setDialog({ view: 'summary' })],
@@ -253,15 +271,21 @@ function Workspace({ session, updates, reset }) {
   const record = data.closing?.[month]
   const changed = submissionChanged(data, month)
   const alerts = <>
+    {carry?.soon && <button className="plain Short" onClick={() => setDialog({ view: 'planner', tab: 'Year plan', year: +today.slice(0, 4) })}>
+      {carry.left} carried leave {carry.left === 1 ? 'day' : 'days'} · {carry.deadline < today ? 'deadline passed' : `use by ${carry.deadline}`}</button>}
     {changed ? <button className="plain Short" onClick={() => setDialog({ view: 'summary' })}>Changed after submission</button> : null}
     {data.token && data.expires && data.expires <= shift(today, 14) && <button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Jira' })}>
       Token {data.expires < today ? 'expired' : 'expires'} {data.expires}</button>}
-    {data.backupReminder && (!data.lastBackup || Date.now() - data.lastBackup >= 30 * 86400000) &&
-      <button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'App' })}>Backup due</button>}
+    {data.share ?
+      <button className={`plain ${cloud.conflict || cloud.error || cloud.warning ? 'Short' : ''}`} title={`Last Share sync: ${timestamp(data.share.lastSync)}`}
+        onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>{cloud.conflict ? 'Compare backups' : cloud.error || cloud.warning ? 'Check Share sync'
+          : cloud.filling ? `Loading ${cloud.filling}` : cloud.busy ? 'Syncing Share…' : !navigator.onLine ? 'Share offline' : 'Share synced'}</button>
+      : data.backupReminder && Date.now() - Math.max(data.lastBackup || 0, data.share?.lastSync || 0) >= 30 * 86400000 &&
+        <button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>Backup due</button>}
   </>
   return <AmountVisibility value={{ hidden: !!data.hideAmounts, toggle }}>
     <Header name={name} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setDialog({ view: 'commands' })} full={full} toggleFull={() => setFull(!full)} />
-    <main className={`wrap${full ? ' full' : ''}`} id="workspace">
+    <main className={`wrap${full ? ' full' : ''}${display.compact ? ' compact' : ''}${display.hideComments ? ' noComments' : ''}`} id="workspace">
       <p role="alert">{error || reminderError}</p>
       <div className="toolbar">
         <div className="row month periodNav">
@@ -277,29 +301,30 @@ function Workspace({ session, updates, reset }) {
           </button>}
           <button aria-label="Find worklogs" title="Find worklogs (/)" aria-pressed={search} onClick={() => setSearch(!search)}><Icon name="search" /></button>
           <button id="refresh" title={sync.state === 'loading' ? 'Cancel' : 'Refresh'} disabled={!data.token} onClick={sync.state === 'loading' ? cancel : refresh}><Icon name="sync" />{sync.state === 'loading' ? 'Cancel' : <span>Refresh</span>}</button>
-          <button id="planLeave" title="Plan leave (P)" onClick={() => setDialog({ view: 'planner' })}>Plan leave</button>
+          {!display.hidePlanner && <button id="planLeave" title="Plan leave (P)" onClick={() => setDialog({ view: 'planner' })}>Plan leave</button>}
           <button id="mark" onClick={() => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))}><Icon name="calendar" />Mark days</button>
         </div>
       </div>
       <SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} />
-      <Days key={month} result={result} known={known} today={today} period={period} edit={edit} sync={sync.state}
-        data={data} jump={jump} choose={choose} search={search} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
+      <Days key={month} result={result} known={known} today={today} period={period} edit={edit} sync={sync.state} write={write} save={commit}
+        data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
         <aside className="paper">
           <div className="row headingTotals"><h2>Month totals</h2><small>{record?.closed ? 'Closed' : record?.sent ? 'Submitted' : ''}</small></div>
-          <Totals result={result} contract={contract} known={known} simulate={simulate}>
-            {known && <Forecast result={result} today={today} />}
+          <Totals result={result} contract={contract} known={known} simulate={simulate} display={display}>
+            {known && !display.hideForecast && <Forecast result={result} today={today} />}
           </Totals>
           <button className="primary" id="summary" onClick={() => setDialog({ view: 'summary' })}>{record?.closed ? 'Month archive' : 'Monthly summary'} <Icon name="right" /></button>
         </aside>
       </Days>
     </main>
-    {dialog?.view === 'year' && <Overview data={data} today={today} available={available} refresh={refresh} sync={sync} commit={commit} close={close} select={next => { close(); select(next) }} plan={year => setDialog({ view: 'planner', year })} />}
-    {dialog?.view === 'planner' && <LeavePlanner data={data} today={today} year={dialog.year} commit={save} close={close} />}
+    {dialog?.view === 'year' && <Overview data={data} today={today} available={available} refresh={refresh} sync={sync} commit={commit} close={close} go={go} term={dialog.term} select={next => { close(); select(next) }} plan={year => setDialog({ view: 'planner', year })} />}
+    {dialog?.view === 'planner' && <LeavePlanner data={data} today={today} year={dialog.year} initialTab={dialog.tab} commit={save} close={close} />}
     {dialog?.view === 'commands' && <Commands actions={actions} close={close} />}
-    {dialog?.view === 'settings' && <Settings key={month} initialTab={dialog.tab} data={data} contract={contract} session={session} commit={save} stop={stop} close={close} updates={updates} updateApp={update} showNews={() => setNews(releases)} reset={reset} />}
+    {dialog?.view === 'settings' && <Settings key={month} initialTab={dialog.tab} data={data} cloud={cloud} contract={contract} session={session} commit={save} stop={stop} close={close} updates={updates} updateApp={update} showNews={() => setNews(releases)} reset={reset} />}
     {dialog?.view === 'history' && <CalendarHistory edits={data.edits} undo={undo} close={close} />}
     {dialog?.view === 'simulator' && result.invoice != null && <Simulator key={month} contract={contract} result={result} close={close} />}
     {dialog?.view === 'mark' && <MarkDays data={data} date={dialog.date} end={dialog.end} today={today} commit={save} close={close} history={history} />}
+    {dialog?.view === 'worklog' && <WorklogEditor key={month} data={data} date={dialog.date} log={dialog.log} available={available} close={close} done={written} />}
     {dialog?.view === 'summary' && <Summary key={month} data={data} snapshot={snapshot} go={go} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
     {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
     {toast && !dialog && <div role="status" className="toast">{toast.text}{toast.undo && <button onClick={undoLast}>Undo</button>}</div>}

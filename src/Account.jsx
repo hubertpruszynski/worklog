@@ -5,8 +5,10 @@ import { jira, identity } from './jira.js'
 import { createVault, unlock, save, change, remember, locks, changePassword } from './vault.js'
 import { Amount, AmountVisibility, Form, Dialog, Icon, Panel, Tabs, timestamp, downloadFile } from './ui.jsx'
 import { backup, restore } from './backup.js'
+import { ShareBackup } from './ShareBackup.jsx'
 import { ReminderSettings } from './Invoices.jsx'
 import { invoiceLink } from './insights.js'
+import { Holidays } from './Holidays.jsx'
 
 const tokens = 'https://id.atlassian.com/manage-profile/security/api-tokens'
 
@@ -127,9 +129,10 @@ export function Gate({ records, open, reset }) {
       <h1>{setup ? 'Connect to Jira' : 'Unlock worklog'}</h1>
       <p>Review your hours, record leave and prepare your monthly timesheet for CO3 Accounting.</p>
       {setup && <div id="guide">
-        <h2>Get a read-only token</h2>
+        <h2>Get a scoped token</h2>
         <p>In Atlassian, choose <b>Create API token with scopes</b>. Select Jira and add both scopes:</p>
         <p><code>read:jira-user</code> <code>read:jira-work</code></p>
+        <p>Optional: add <code>write:jira-work</code> to the same token if you plan to log time. Editing is off by default.</p>
         <a target="_blank" rel="noopener" href={tokens}>Open Atlassian tokens <Icon name="external" /></a>
       </div>}
     </div>
@@ -179,7 +182,7 @@ function AppUpdates({ updates, updateApp, trusted, dirty, showNews }) {
   </section>
 }
 
-function Backup({ data, commit, dirty, close }) {
+function Backup({ data, commit, close }) {
   const [importing, setImporting] = useState(false)
   const [preview, setPreview] = useState(null)
   async function submit({ file, password, repeat }) {
@@ -197,28 +200,86 @@ function Backup({ data, commit, dirty, close }) {
     close()
   }
   return <details>
-    <summary>Encrypted backup <Icon name="right" /></summary>
-    <small>Last download: {data.lastBackup ? timestamp(data.lastBackup) : 'Never'}. Includes settings, private notes, leave, invoices and monthly totals. Excludes credentials, individual entries and permissions.</small>
-    {dirty ? <small>Save changes in Profile or Jira first.</small> : <>
-      <label className="issued"><input type="checkbox" checked={importing} onChange={e => { setImporting(e.target.checked); setPreview(null) }} />Restore from a file instead</label>
+    <summary>Encrypted file <Icon name="right" /></summary>
+    <small>Last download: {data.lastBackup ? timestamp(data.lastBackup) : 'Never'}. Use a separate password to export or restore a .backup file.</small>
+    <label className="issued"><input type="checkbox" checked={importing} onChange={e => { setImporting(e.target.checked); setPreview(null) }} />Restore from a file instead</label>
       {preview ? <Form id="restore" submit={replace} action="Replace local data" secondary={<button type="button" onClick={() => setPreview(null)}>Cancel</button>}>
         <p><b>{preview.name}</b> · {monthName(preview.month)}</p>
         <p>{Object.keys(preview.history).length} months of totals · {Object.keys(preview.marks).length} marked days · {Object.keys(preview.notes).length} notes · {Object.values(preview.issued).filter(Boolean).length} invoices</p>
-        <small>Replaces your settings, notes, calendar and history. Cached worklogs will refresh from Jira. Your password and Jira credentials stay on this device.</small>
+        <small>{preview.reports ? `Archived reports: ${Object.keys(preview.reports).length}.` : 'Older backup. Existing reports stay on this device.'} Replaces settings, notes, calendar and history. Jira credentials stay local. {data.share && 'Changes will sync to Share.'}</small>
       </Form> : <Form key={String(importing)} id="backup" submit={submit} action={importing ? 'Preview backup' : 'Download backup'}>
         {importing && <label>Backup for this Jira account<input type="file" name="file" required /></label>}
         <label>{importing ? 'Backup password' : 'New backup password'}<input type="password" name="password" minLength={10} required autoComplete="off" placeholder="At least 10 characters" /></label>
         {!importing && <label>Confirm backup password<input type="password" name="repeat" required autoComplete="off" /></label>}
       </Form>}
-    </>}
   </details>
 }
 
-export function Settings({ data, contract, session, commit, stop, close, updates, updateApp, showNews, reset, initialTab }) {
+const settingsIndex = [
+  ['Profile', 'Name, contract & invoice app', '[name=type]', 'timesheet b2b uop salary net ifirma'],
+  ['Profile', 'Paid leave allowance', '[name=allowance]', 'days vacation holiday'],
+  ['Profile', 'Carried leave & deadline', '[name=carried]', 'carryover days vacation holiday expiry'],
+  ['Jira', 'Email, API token & expiry', '[name=address]', 'atlassian credentials disconnect'],
+  ['Jira', 'Extra issue keys', '[name=keys]', 'worklogs'],
+  ['Jira', 'Add and edit worklogs', '[name=writeWorklogs]', 'write permissions log time'],
+  ['Reminders', 'Invoice, hours & backup reminders', '.preference', 'notifications'],
+  ['Backup & sync', 'Share sync & version history', '.shareBackup', 'cloud project'],
+  ['Backup & sync', 'Encrypted file', '.shareBackup + details', 'restore export import password'],
+  ['App', 'Theme', 'select', 'dark light system'],
+  ['App', 'Calendar & side panel', '#appearance', 'compact comfortable forecast weekly invoice leave comments hide planner density sidebar'],
+  ['App', 'Day card', '#showDayCard', 'city weather air quality name days calendar hide'],
+  ['App', 'Fun holidays', '#showFunDays', 'day card unusual funny celebrations'],
+  ['App', 'School breaks & holidays', '#region', 'winter region province leave summer calendar public OpenHolidays MEN'],
+  ['App', 'Updates & what’s new', '#checkUpdates', 'version'],
+  ['App', 'Local security', '#security', 'password idle lock inactivity'],
+  ['App', 'Delete local profile', '#delete'],
+  ['Help', 'Keyboard shortcuts', 'h2', 'keys navigation']
+]
+
+function Display({ data, change }) {
+  const display = data.display ?? {}
+  function set(key, value) {
+    change(current => ({ display: { ...current.display, [key]: value } }))
+  }
+  return <details id="appearance">
+    <summary>Calendar & side panel <Icon name="right" /></summary>
+    <small>Changes apply immediately on this device.</small>
+    <label className="theme">Calendar density
+      <select value={display.compact ? 'compact' : 'comfortable'} onChange={e => set('compact', e.target.value === 'compact')}>
+        <option value="comfortable">Comfortable</option><option value="compact">Compact</option>
+      </select>
+    </label>
+    <div className="displayOptions">
+      <label className="issued"><input id="showDayCard" type="checkbox" checked={!display.hideDayCard}
+          onChange={e => set('hideDayCard', !e.target.checked)} />Day card</label>
+      <label className="issued"><input id="showFunDays" type="checkbox" checked={!display.hideFunDays && !display.hideDayCard}
+        disabled={!!display.hideDayCard} onChange={e => set('hideFunDays', !e.target.checked)} />Fun holidays</label>
+      {Object.entries({ hideWeekly: 'Weekly balances', hidePlanner: 'Plan leave button', hideComments: 'Day comments',
+        hideForecast: 'Hours forecast', hideLeave: 'Leave totals', hideInvoice: 'Net invoice' }).map(([key, text]) =>
+        <label key={key} className="issued"><input type="checkbox" checked={!display[key]}
+          onChange={e => set(key, !e.target.checked)} />{text}</label>)}
+    </div>
+  </details>
+}
+
+export function Settings({ data, cloud, contract, session, commit, stop, close, updates, updateApp, showNews, reset, initialTab }) {
   const { vault, trusted } = session
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
   const [tab, setTab] = useState(initialTab || (data.token ? 'Profile' : 'Jira'))
+  const [query, setQuery] = useState('')
+  const year = data.month.slice(0, 4)
+  const matches = settingsIndex.filter(item => query.toLowerCase().trim().split(/\s+/).every(word => item.join(' ').toLowerCase().includes(word)))
+  function reveal([name, , selector]) {
+    flushSync(() => { setTab(name); setQuery('') })
+    const panel = document.getElementById(`panel-${name.replaceAll(' ', '-')}`)
+    const target = panel.querySelector(selector) ?? panel
+    const details = target.closest('details')
+    if (details) details.open = true
+    const control = target.matches('button,input,select') ? target : target.querySelector('summary, button, input, select')
+    control?.focus({ preventScroll: true })
+    target.scrollIntoView({ block: 'center' })
+  }
   async function password({ current, password, repeat }) {
     if (password !== repeat) throw new Error('The local passwords do not match.')
     await stop()
@@ -248,9 +309,16 @@ export function Settings({ data, contract, session, commit, stop, close, updates
     const next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields)
     const contracts = { ...data.contracts }
     const allowances = { ...data.allowances }
-    const year = data.month.slice(0, 4)
+    const carryover = { ...data.carryover }
     if (fields.allowance === '') delete allowances[year]
     else allowances[year] = Number(fields.allowance)
+    if (+fields.carried > 0) {
+      if (!fields.deadline || +fields.carried > +fields.allowance) {
+        setTab('Profile')
+        throw new Error('Include carried days in your total allowance and set their deadline.')
+      }
+      carryover[year] = { days: +fields.carried, deadline: fields.deadline }
+    } else delete carryover[year]
     if (next.base !== contract.base || next.type !== contract.type) contracts[data.month] = next
     const address = fields.address
     const token = fields.token.trim() || data.token
@@ -260,7 +328,8 @@ export function Settings({ data, contract, session, commit, stop, close, updates
     }
     const changedKeys = extra.join() !== data.extra.join()
     await commit(current => ({
-      name, contracts, allowances, address, token, expires: fields.expires, invoiceUrl: invoiceUrl ?? current.invoiceUrl,
+      name, contracts, allowances, carryover, address, token, writeWorklogs: !!fields.writeWorklogs,
+      expires: fields.expires, invoiceUrl: invoiceUrl ?? current.invoiceUrl,
       ...(changedKeys && { extra, history: Object.fromEntries(Object.entries(current.history ?? {})
         .map(([month, saved]) => [month, { ...saved, stale: true }])) })
     }))
@@ -269,26 +338,49 @@ export function Settings({ data, contract, session, commit, stop, close, updates
   async function disconnect() {
     if (!confirm('Remove this Jira token and cached worklogs? Archived reports, preferences and leave stay in this browser.')) return
     await stop()
-    await commit({ token: '', expires: '', snapshot: null, cache: [], history: {} })
+    await commit({ token: '', expires: '', writeWorklogs: false, snapshot: null, cache: [] })
     close()
   }
-  return <Dialog view="settings" title="Settings" close={close}>
-    <Tabs label="Settings" names={['Profile', 'Jira', 'Reminders', 'App', 'Help']} active={tab} select={setTab} />
+  return <Dialog view="settings" title="Settings" close={close} tools={
+    <input className="settingsSearch" aria-label="Search settings" type="search" placeholder="Search settings" value={query}
+      onChange={e => setQuery(e.target.value)} onKeyDown={e => {
+        if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
+        if (e.key === 'Escape' && query) { e.preventDefault(); setQuery('') }
+      }} />
+  }>
+    {query.trim() && <div className="settingResults">
+      {!matches.length && <small>No matching settings.</small>}
+      {matches.map(item => <button key={item[1]} className="command plain" onClick={() => reveal(item)}>{item[1]}<small>{item[0]}</small></button>)}
+    </div>}
+    <div hidden={!!query.trim()}>
+    <Tabs label="Settings" names={['Profile', 'Jira', 'Reminders', 'Backup & sync', 'App', 'Help']} active={tab} select={setTab} />
     <div hidden={tab !== 'Profile' && tab !== 'Jira'} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
-      <Form id="preferences" submit={update} action={dirty ? 'Save settings' : null}>
+      <Form key={data.share?.head} id="preferences" submit={update} action={dirty ? 'Save settings' : null}>
         <Panel name="Profile" active={tab}>
           <label>Name for timesheets and email<input name="name" required maxLength="120" defaultValue={data.name} /></label>
           <div>
             <Contract current={contract} month={data.month} invoiceUrl={data.invoiceUrl} onPreset={() => setDirty(true)} />
           </div>
-          <label>Paid leave allowance for {data.month.slice(0, 4)} (days)
+          <label>Paid leave allowance for {year} (days)
             <input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
-              defaultValue={data.allowances?.[data.month.slice(0, 4)]} />
+              defaultValue={data.allowances?.[year]} />
           </label>
+          <details className="carrySettings">
+            <summary>Carried leave{data.carryover?.[year] ? ` · ${data.carryover[year].days} days` : ''}<Icon name="right" /></summary>
+            <small>Include these days in your allowance above. Paid leave before or on the deadline uses them first.</small>
+            <div className="pair">
+              <label>Carried days<input type="number" min="0" max="366" name="carried" placeholder="0" defaultValue={data.carryover?.[year]?.days} /></label>
+              <label>Use by<input type="date" name="deadline" min={`${year}-01-01`} max={`${year}-12-31`} defaultValue={data.carryover?.[year]?.deadline ?? `${year}-09-30`} /></label>
+            </div>
+          </details>
         </Panel>
         <Panel name="Jira" active={tab}>
           <Credentials data={data} />
           <small><a target="_blank" rel="noopener" href={tokens}>Create a scoped Jira token</a> with read:jira-user and read:jira-work.</small>
+          <div>
+            <label className="issued"><input name="writeWorklogs" type="checkbox" defaultChecked={data.writeWorklogs} />Add and edit my worklogs</label>
+            <small>Requires write:jira-work on the same token. Worklog checks issue permissions and asks you to confirm each change. Only enabled on this device.</small>
+          </div>
           <label>Extra Jira issue keys<input name="keys" placeholder="ABC-12, DEF-34" defaultValue={data.extra.join(', ')} /></label>
           <small>Add issues with over 1,000 worklogs to include entries Jira search may miss.</small>
           {data.token && <button type="button" id="disconnect" disabled={dirty} onClick={() => disconnect().catch(e => setError(e.message))}>Disconnect Jira</button>}
@@ -302,6 +394,13 @@ export function Settings({ data, contract, session, commit, stop, close, updates
         onChange={e => commit({ backupReminder: e.target.checked }).catch(e => setError(e.message))} />Remind me in Worklog to back up every 30 days</label>
       <small>Reminders use Warsaw time. Keep Worklog open and unlocked. Changes apply immediately.</small>
     </Panel>
+    <Panel name="Backup & sync" active={tab}>
+      {dirty ? <small>Save changes in Profile or Jira first.</small> : <>
+        <ShareBackup data={data} cloud={cloud} />
+        <Backup data={data} commit={commit} close={close} />
+        <small>Both options encrypt your settings, leave, notes, monthly totals and original TSV reports before saving. Jira credentials, session keys and cached worklogs stay local.</small>
+      </>}
+    </Panel>
     <Panel name="App" active={tab}>
       <label className="theme">Theme
         <select value={data.theme ?? 'system'} onChange={event => commit({ theme: event.target.value }).catch(e => setError(e.message))}>
@@ -310,9 +409,10 @@ export function Settings({ data, contract, session, commit, stop, close, updates
           <option value="dark">Dark</option>
         </select>
       </label>
+      <Display data={data} change={patch => commit(patch).catch(e => setError(e.message))} />
+      <Holidays data={data} commit={commit} onError={e => setError(e.message)} />
       <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
-      <Backup data={data} commit={commit} dirty={dirty} close={close} />
-      <details>
+      <details id="security">
         <summary>Local security <Icon name="right" /></summary>
         <label className="theme">Lock after inactivity
           <select value={data.lockMinutes || 0} onChange={e => commit({ lockMinutes: Number(e.target.value) }).catch(e => setError(e.message))}>
@@ -338,6 +438,7 @@ export function Settings({ data, contract, session, commit, stop, close, updates
       <dl className="shortcuts">
         <div><dt>Open Quick actions</dt><dd><kbd>⌘ K</kbd> or <kbd>Ctrl K</kbd></dd></div>
         <div><dt>Find worklogs and filter days</dt><dd><kbd>/</kbd></dd></div>
+        <div><dt>Search worklogs across the year</dt><dd><kbd>Y</kbd></dd></div>
         <div><dt>Go to today</dt><dd><kbd>T</kbd></dd></div>
         <div><dt>Toggle full-screen calendar</dt><dd><kbd>F</kbd></dd></div>
         <div><dt>Plan leave</dt><dd><kbd>P</kbd></dd></div>
@@ -356,6 +457,7 @@ export function Settings({ data, contract, session, commit, stop, close, updates
         <div><dt>Close search or the current dialog</dt><dd><kbd>Esc</kbd></dd></div>
       </dl>
     </Panel>
+    </div>
     {error && <p role="alert">{error}</p>}
   </Dialog>
 }

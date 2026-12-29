@@ -51,7 +51,7 @@ function CopyField({ label, text }) {
   </>
 }
 
-export function Totals({ result, known, contract, children, showCalculation = false, simulate }) {
+export function Totals({ result, known, contract, children, showCalculation = false, simulate, display = {} }) {
   const [expanded, setExpanded] = useState(false)
   const calculation = showCalculation && contract.type === 'B2B' && result.working > 0
   return <>
@@ -65,10 +65,10 @@ export function Totals({ result, known, contract, children, showCalculation = fa
     </div>}
     {children}
     <dl className="amounts">
-      <div><dt>Leave</dt><dd>{result.paid.length} paid · {simulate && result.invoice != null
+      {!display.hideLeave && <div><dt>Leave</dt><dd>{result.paid.length} paid · {simulate && result.invoice != null
         ? <button className="plain simulate" title="Unpaid leave calculator" aria-label="Unpaid leave calculator" onClick={simulate}>{result.unpaid.length} unpaid <Icon name="right" /></button>
-        : `${result.unpaid.length} unpaid`}</dd></div>
-      {contract.type === 'B2B' && <div>
+        : `${result.unpaid.length} unpaid`}</dd></div>}
+      {!display.hideInvoice && contract.type === 'B2B' && <div>
         <dt>{calculation ? <button className="plain formula" aria-expanded={expanded} aria-controls="invoiceCalculation"
           onClick={() => setExpanded(!expanded)}>Net invoice <Icon name={expanded ? 'down' : 'right'} /></button> : 'Net invoice'}</dt>
         <dd>{result.invoice === null ? 'No working days' : <InvoiceAmount key={result.invoice} cents={result.invoice} />}</dd>

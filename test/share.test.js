@@ -1,0 +1,171 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+globalThis.window = {}
+globalThis.location = { href: 'https://share.co3.io/worklog/' }
+const { syncShare, versionPreview, versionList, expiredVersions, differences } = await import('../src/share.js')
+const { backup, restore } = await import('../src/backup.js')
+
+const config = { project: 'my-project', apiKey: 'example-api-key', password: 'a test password' }
+const profile = {
+  accountId: 'user', name: 'Test', month: '2026-12', invoiceStart: '2026-12', extra: [], marks: {},
+  contracts: { initial: { type: 'UoP' } }, reports: { '2026-11': { text: 'Date\tName\r\n2026-11-02\tTest', time: 12 } }
+}
+const signal = new AbortController().signal
+
+function mockShare(t) {
+  const files = new Map()
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const root = 'https://share.co3.io/api/v1/projects/my-project/files'
+    assert.equal(options.headers['X-Api-Key'], config.apiKey)
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.credentials, 'omit')
+    if (url === root) return Response.json([...files].map(([path, file]) => ({ path, size: file.size })))
+    assert(url.startsWith(`${root}/worklog-backups/`))
+    const path = url.slice(root.length + 1)
+    if (options.method === 'GET') return new Response(files.get(path))
+    if (options.method === 'DELETE') {
+      assert(files.delete(path))
+      return new Response(null, { status: 204 })
+    }
+    assert.equal(options.method, 'PUT')
+    assert(!files.has(path))
+    const file = options.body.get('file')
+    files.set(path, file)
+    return Response.json({ path, size: file.size })
+  })
+  return files
+}
+
+test('encrypted backups carry exact TSV files, never credentials, and reject other accounts and passwords', async () => {
+  const file = await backup({ ...profile, share: config, token: 'token', snapshot: { entries: [{}] } }, config.password)
+  assert(!(await file.text()).includes(profile.reports['2026-11'].text))
+  const saved = await restore(file, config.password, profile.accountId)
+  assert.deepEqual(saved.reports, profile.reports)
+  for (const key of ['share', 'token', 'snapshot']) assert(!Object.hasOwn(saved, key))
+  await assert.rejects(restore(file, config.password, 'other'), /another Jira account/)
+  await assert.rejects(restore(file, 'wrong password', profile.accountId), /Cannot open/)
+})
+
+test('linking, pulling, independent edits and restoring an older version never overwrite a file', async t => {
+  const files = mockShare(t)
+  const first = await syncShare(profile, config, signal)
+  const a = { ...profile, ...first.patch }
+  const b = { ...profile, month: '2027-01', reports: {} }
+  const link = await syncShare(b, config, signal)
+  assert(link.conflict)
+  assert.deepEqual(differences(b, link.saved), ['Archived reports: 2026-11'])
+  const accepted = await syncShare(b, config, signal, link)
+  Object.assign(b, accepted.patch)
+  assert.equal(b.month, '2027-01')
+  assert.deepEqual(b.reports, a.reports)
+  await syncShare(b, b.share, signal)
+  assert.equal(files.size, 1)
+  a.notes = { '2026-12-10': 'A' }
+  Object.assign(a, (await syncShare(a, a.share, signal)).patch)
+  Object.assign(b, (await syncShare(b, b.share, signal)).patch)
+  assert.deepEqual(b.notes, a.notes)
+  b.marks = { '2026-12-14': 'paid' }
+  a.notes = { '2026-12-10': 'B' }
+  Object.assign(a, (await syncShare(a, a.share, signal)).patch)
+  const updated = await syncShare(b, b.share, signal)
+  assert(!updated.conflict)
+  Object.assign(b, updated.patch)
+  assert.deepEqual(b.notes, a.notes)
+  assert.equal(b.marks['2026-12-14'], 'paid')
+  assert.equal(files.size, 4)
+  await assert.rejects(syncShare(b, b.share, signal, link), /Share changed/)
+  const old = await versionPreview(b, first.revision, signal)
+  const restored = await syncShare(b, b.share, signal, old)
+  assert.deepEqual(restored.patch.marks, {})
+  assert.deepEqual(restored.patch.notes, {})
+  assert.equal(files.size, 5)
+})
+
+test('only conflicting dates require a choice; distinct changes and deletions survive either choice', async t => {
+  mockShare(t)
+  const user = { ...profile, notes: { '2026-12-01': 'old' } }
+  const { patch } = await syncShare(user, config, signal)
+  await syncShare({ ...user, marks: { '2026-12-09': 'paid' }, notes: {} }, patch.share, signal)
+  const local = { ...user, marks: { '2026-12-09': 'work', '2026-12-11': 'paid' } }
+  const conflict = await syncShare(local, patch.share, signal)
+  assert.deepEqual(conflict.overlaps, ['marks: 2026-12-09'])
+  for (const version of [conflict.localChoice, conflict.remoteChoice]) {
+    assert.deepEqual(version.notes, {})
+    assert.equal(version.marks['2026-12-11'], 'paid')
+  }
+  assert.equal(conflict.remoteChoice.marks['2026-12-09'], 'paid')
+  assert.equal(conflict.localChoice.marks['2026-12-09'], 'work')
+})
+
+test('two devices cannot consume the same Saturday twice, including across New Year', async t => {
+  mockShare(t)
+  const { patch } = await syncShare(profile, config, signal)
+  const source = 'sat:2026-12-26'
+  const dec = { '2026-12-31': source }, jan = { '2027-01-04': source }
+  await syncShare({ ...profile, marks: dec }, patch.share, signal)
+  const conflict = await syncShare({ ...profile, marks: jan }, patch.share, signal)
+  assert.deepEqual(conflict.overlaps, ['Saturday holiday: 2026-12-26'])
+  assert.deepEqual(conflict.localChoice.marks, jan)
+  assert.deepEqual(conflict.remoteChoice.marks, dec)
+  for (const marks of [{ ...jan, ...dec }, { '2027-02-01': source }, { '2027-01-04': 'sat:2026-12-25' }]) {
+    const file = await backup({ ...profile, marks }, config.password)
+    await assert.rejects(restore(file, config.password, profile.accountId), /Invalid profile/)
+  }
+})
+
+test('a same-size corrupt upload never triggers pruning', async t => {
+  const files = mockShare(t)
+  const data = { ...profile }
+  for (let i = 0; i < 5; i++) {
+    data.name = `Name ${i}`
+    Object.assign(data, (await syncShare(data, data.share ?? config, signal)).patch)
+  }
+  t.mock.method(files, 'get', path => new Blob([new Uint8Array(Map.prototype.get.call(files, path).size)]))
+  data.name = 'Edited'
+  await assert.rejects(syncShare(data, data.share, signal), /Cannot open/)
+  assert.equal(files.size, 6)
+})
+
+test('simultaneous uploads produce two reviewable versions rather than a silent last writer', async t => {
+  const files = mockShare(t)
+  const { patch } = await syncShare(profile, config, signal)
+  const device = { ...profile, ...patch }
+  await Promise.all(['One', 'Two'].map(name => syncShare({ ...device, name }, device.share, signal)))
+  const next = await syncShare(device, device.share, signal)
+  assert.equal(next.heads.length, 2)
+  assert(next.conflict)
+  const merged = await syncShare(device, device.share, signal, next)
+  assert.equal(merged.heads.length, 1)
+  assert.equal(files.size, 4)
+})
+
+test('five full backups retain previous and current year data after pruning', async t => {
+  const files = mockShare(t)
+  const history = { '2025-12': { time: 1, total: 7200 }, '2026-01': { time: 2, total: 3600 } }
+  const data = { ...profile, history }
+  let latest
+  for (let i = 1; i <= 7; i++) {
+    data.name = `Revision ${i}`
+    latest = await syncShare(data, data.share ?? config, signal)
+    Object.assign(data, latest.patch)
+  }
+  assert.equal(files.size, 5)
+  assert.deepEqual(latest.versions.map(v => v.sequence), [7, 6, 5, 4, 3])
+  const { saved } = await versionPreview(data, latest.versions.at(-1).id, signal)
+  assert.equal(saved.name, 'Revision 3')
+  assert.deepEqual(saved.history, history)
+  assert.deepEqual(saved.reports, profile.reports)
+})
+
+test('cleanup skips unrelated files and waits for concurrent versions to be resolved', () => {
+  const id = n => String(n).padStart(24, '0')
+  const rows = Array.from({ length: 7 }, (_, n) => ({
+    path: `own/${n + 1}-1770000000000-${id(n + 1)}_${id(n)}.backup`
+  }))
+  const index = versionList([...rows, { path: 'own/note' }, { path: 'other/file.backup' }], 'own/')
+  assert.equal(index.versions.length, 7)
+  assert.deepEqual(expiredVersions(index).map(v => v.id), [id(1), id(2)])
+  rows.push({ path: `own/7-1770000000000-${id(8)}_${id(6)}.backup` })
+  assert.deepEqual(expiredVersions(versionList(rows, 'own/')), [])
+})
