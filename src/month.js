@@ -55,7 +55,7 @@ export function markDays(marks, days, from, to, kind) {
   const result = { ...marks }
   for (const day of days) {
     if (day.date < from || day.date > to) continue
-    const working = marks[day.date] ? marks[day.date] !== 'holiday' : day.regular
+    const working = day.regular && marks[day.date] !== 'holiday'
     if (['paid', 'unpaid', 'lieu'].includes(kind) && !working) continue
     if (kind === 'auto') delete result[day.date]
     else result[day.date] = kind
@@ -63,9 +63,67 @@ export function markDays(marks, days, from, to, kind) {
   return result
 }
 
+export function calendarEdit(data, marks, notes = data.notes ?? {}) {
+  const changes = []
+  for (const date of new Set([...Object.keys(data.marks), ...Object.keys(marks), ...Object.keys(data.notes ?? {}), ...Object.keys(notes)])) {
+    const mark = data.marks[date], note = data.notes?.[date]
+    if (marks[date] !== mark || notes[date] !== note) changes.push({ date, mark, note, next: marks[date], noteChanged: notes[date] !== note })
+  }
+  if (!changes.length) return {}
+  changes.sort((a, b) => a.date.localeCompare(b.date))
+  const entry = { time: Date.now(), changes }
+  return { marks, notes, undo: null, edits: [entry, ...data.edits ?? []].slice(0, 20) }
+}
+
+export function undoCalendar(data, count = 1) {
+  if (!data.edits?.length) return { ...data.undo, undo: null }
+  const marks = { ...data.marks }, notes = { ...data.notes }
+  for (const { changes } of data.edits.slice(0, count)) {
+    for (const { date, mark, note } of changes) {
+      if (mark) marks[date] = mark
+      else delete marks[date]
+      if (note) notes[date] = note
+      else delete notes[date]
+    }
+  }
+  return { marks, notes, edits: data.edits.slice(count) }
+}
+
 export function contractAt(contracts, month) {
   const date = Object.keys(contracts).filter(d => d <= month).sort().at(-1)
   return contracts[date] ?? contracts.initial
+}
+
+export function rangeDays(from, to) {
+  const days = []
+  for (let first = `${from.slice(0, 7)}-01`; first <= to; first = shift(first, 0, 1)) {
+    days.push(...calendar(first.slice(0, 7)).filter(d => d.date >= from && d.date <= to))
+  }
+  return days
+}
+
+export function leaveBalance(marks, allowances, year) {
+  const used = Object.keys(marks).filter(d => d.startsWith(year) && marks[d] === 'paid').length
+  const limit = allowances?.[year]
+  return { year, used, left: limit == null ? null : limit - used }
+}
+
+export function rangePreview(data, from, to, kind) {
+  if (!/^20\d\d-\d\d-\d\d$/.test(from) || !/^20\d\d-\d\d-\d\d$/.test(to) || to < from) return null
+  const days = rangeDays(from, to)
+  const months = [...new Set(days.map(d => d.date.slice(0, 7)))]
+  const marks = markDays(data.marks, days, from, to, kind)
+  const skipped = ['paid', 'unpaid', 'lieu'].includes(kind)
+    ? days.filter(d => !d.regular || data.marks[d.date] === 'holiday').length : 0
+  const impacts = months.map(month => {
+    const contract = contractAt(data.contracts, month)
+    const before = report(month, [], data.marks, contract)
+    const after = report(month, [], marks, contract)
+    return { month, hours: after.required - before.required, b2b: contract.type === 'B2B',
+      amount: after.invoice, delta: (after.invoice ?? 0) - (before.invoice ?? 0) }
+  })
+  const allowances = [...new Set(months.map(m => m.slice(0, 4)))].map(year => leaveBalance(marks, data.allowances, year))
+  return { marks, impacts, allowances, skipped, count: days.length - skipped }
 }
 
 function needsHours(day, kind) {
@@ -98,7 +156,7 @@ export function hoursCheckDue({ hoursReminders, hoursNotified, marks }, now) {
   return !!start && today >= start.date
 }
 
-export function report(month, entries, marks, contract, today = localDay()) {
+export function report(month, entries, marks, contract, today = localDay(), { previous, carry } = {}) {
   const days = calendar(month)
   let total = 0, working = 0, required = 0, dueHours = 0
   const paid = [], unpaid = [], conflicts = []
@@ -129,14 +187,25 @@ export function report(month, entries, marks, contract, today = localDay()) {
     const gap = status === 'Short' || status === 'Missing' ? 28800 - seconds : 0
     Object.assign(day, { logs, seconds, status, label, target, gap })
   }
-  const deficit = Math.max(0, dueHours * 3600 - total)
+  const plan = Math.max(0, required * 3600 - (carry ?? 0))
+  const due = month > today.slice(0, 7) ? 0 : Math.max(0, dueHours * 3600 - (carry ?? 0))
+  const deficit = Math.max(0, due - total)
   const issues = days.filter(d => d.status === 'On leave' || (deficit && d.gap && d.date < today))
   const missing = issues.filter(d => d.status === 'Missing').map(d => d.date)
   const short = issues.filter(d => d.status === 'Short').map(d => d.date)
   // Time off for extra work removes the hours target, not a day of pay.
-  const invoice = contract.type === 'B2B' && working
-    ? Math.round(contract.base * (working - unpaid.length) / working) : null
-  return { today, days, total, required, dueHours, working, paid, unpaid, conflicts, missing, short, invoice, deficit, issues }
+  const invoice = contract.type === 'B2B' && working ? netPay(contract.base, working, unpaid.length) : null
+  return { today, days, total, required, dueHours, working, paid, unpaid, conflicts, missing, short, invoice, deficit, issues,
+    previous, carry, plan, due }
+}
+
+const netPay = (base, working, unpaid) => Math.round(base * (working - unpaid) / working)
+
+export function unpaidScenario(result, contract, extra) {
+  const limit = result.days.filter(day => day.target && day.regular).length
+  if (result.invoice == null || !Number.isInteger(extra) || extra < 0 || extra > limit) return null
+  const net = netPay(contract.base, result.working, result.unpaid.length + extra)
+  return { net, loss: result.invoice - net, hours: result.required - 8 * extra }
 }
 
 const pad = n => String(n).padStart(2, '0')
@@ -146,7 +215,7 @@ export function elapsed(seconds) {
     (seconds % 60 ? ` ${seconds % 60} s` : '')
 }
 
-function cell(value) {
+export function cell(value) {
   const text = value.replace(/[\x00-\x1f]+/g, ' ').trim()
   return /^[=+@\-"]/.test(text) ? `'${text}` : text
 }

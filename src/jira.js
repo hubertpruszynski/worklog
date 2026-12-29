@@ -53,7 +53,8 @@ export function jira({ address, token }, signal, onRetry) {
       const errors = {
         401: 'Jira rejected the credentials. Check the email and replace an expired token.',
         403: `Access denied. Check Jira access and the ${scope} scope.`,
-        404: 'Resource not found. Check issue access and extra keys.',
+        404: 'Issue unavailable. Check access and Settings → Jira → Extra Jira issue keys.',
+        400: 'Jira rejected this search. Check the month and extra issue keys, then refresh.',
         429: 'Jira’s request limit was reached. Wait a minute before refreshing.'
       }
       throw new Error(`Jira ${endpoint} (${response.status}): ${errors[response.status] || 'Request failed. Try again.'}`)
@@ -83,7 +84,7 @@ function commentText(node) {
   return typeof text === 'string' ? text : ''
 }
 
-export async function worklogs(request, accountId, month, extra) {
+export async function worklogs(request, accountId, month, extra, progress) {
   const first = `${month}-01`
   // Jira's JQL timezone can differ from Warsaw. Filter the padded window locally.
   const from = shift(first, -2), until = shift(first, 2, 1)
@@ -112,6 +113,8 @@ export async function worklogs(request, accountId, month, extra) {
   }
 
   const entries = new Map()
+  let completed = 0
+  progress?.(completed, issues.size)
   const queue = issues.entries()
   async function worker() {
     for (const [key, summary] of queue) {
@@ -138,6 +141,7 @@ export async function worklogs(request, accountId, month, extra) {
         if (startAt >= page.total) break
         if (!page.worklogs.length) throw new Error(incomplete)
       }
+      progress?.(++completed, issues.size)
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, issues.size) }, worker))

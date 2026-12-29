@@ -1,10 +1,192 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyze, annualLeave, compareEntries, forecast, spaces, weeks } from '../src/insights.js'
-import { hoursCheckDue, report } from '../src/month.js'
+import { analyze, annualLeave, billingKey, cacheMonth, changedDates, compareEntries, fingerprints,
+  closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, yearReport, yearTsv } from '../src/insights.js'
+import { calendarEdit, hoursCheckDue, rangePreview, report, undoCalendar, unpaidScenario } from '../src/month.js'
 
 const today = '2026-12-29'
 const entry = { id: 'a', time: 1, date: '2026-12-05', key: 'ABC-1', seconds: 3600 }
+const profile = { name: 'Alex', contracts: { initial: { type: 'B2B', base: 2100000 } }, marks: {} }
+
+test('only the immediately preceding sent and closed report adjusts plans across New Year', () => {
+  const record = { submitted: { total: 157 * 3600, required: 160 } }
+  const data = { ...profile, closing: { '2026-12': record }, history: { '2026-12': { total: 170 * 3600 } } }
+  const previous = () => previousBalance(data, '2027-01')
+  const result = () => report('2027-01', [], {}, profile.contracts.initial, '2027-01-05', previous())
+  record.closed = 2
+  assert.equal(previous(), undefined)
+  record.sent = 1
+  assert.equal(previousBalance(data, '2027-02'), undefined)
+  assert.equal(result().carry, -3 * 3600)
+  assert.equal(result().required, 152)
+  assert.equal(result().plan, 155 * 3600)
+  assert.equal(result().deficit, 11 * 3600)
+  assert.equal(result().invoice, profile.contracts.initial.base)
+  record.submitted.total = 169 * 3600
+  assert.equal(result().plan, 143 * 3600)
+  assert.equal(result().deficit, 0)
+  record.closed = null
+  assert.equal(previous(), undefined)
+  assert.equal(result().plan, 152 * 3600)
+})
+
+test('a legacy balance needs unchanged, verified worklogs and billing', () => {
+  const month = '2026-12'
+  const record = { sent: 1, closed: 2, baseline: { [entry.date]: 'original' }, billing: billingKey(profile, month) }
+  const saved = { hashes: record.baseline, total: 169 * 3600 }
+  const data = { ...profile, closing: { [month]: record }, history: { [month]: saved } }
+  assert.equal(previousBalance(data, '2027-01').carry, 3600)
+  saved.hashes = { [entry.date]: 'updated' }
+  assert.equal(previousBalance(data, '2027-01').carry, null)
+  saved.hashes = record.baseline
+  data.marks = { '2026-12-01': 'paid' }
+  assert.equal(previousBalance(data, '2027-01').carry, null)
+})
+
+test('pace uses finished days, and today can be shorter without double-counting today’s logs', () => {
+  const logs = [{ date: '2026-12-01', seconds: 8.75 * 3600 }, { date: '2026-12-02', seconds: 2 * 3600 }]
+  const day = '2026-12-02'
+  const result = report('2026-12', logs, {}, profile.contracts.initial, day)
+  assert.deepEqual(paceHints(result, day), [
+    'Today can be 45 min shorter if you log 8 h on later workdays.', 'At your current pace: Dec 30'
+  ])
+})
+
+test('an unpaid scenario subtracts additional days without touching the actual invoice or calendar', () => {
+  const contract = profile.contracts.initial
+  const result = report('2026-12', [], { '2026-12-01': 'unpaid', '2026-12-02': 'lieu' }, contract)
+  assert.deepEqual(unpaidScenario(result, contract, 3), { net: 1700000, loss: 300000, hours: 128 })
+  assert.equal(unpaidScenario(result, contract, 20), null)
+  assert.equal(unpaidScenario(result, contract, 1.5), null)
+  assert.equal(result.invoice, 2000000)
+  assert.equal(result.required, 152)
+})
+
+test('undoing overlapping edits restores both marks and notes, leaving older edits intact', () => {
+  const date = '2026-12-31'
+  const initial = { marks: {}, notes: {} }
+  const first = calendarEdit(initial, { [date]: 'paid' }, { [date]: 'original' })
+  const second = calendarEdit(first, { [date]: 'unpaid', '2027-01-04': 'paid' }, {})
+  const third = calendarEdit(second, {}, { [date]: 'new note' })
+  const reverted = undoCalendar(third, 2)
+  assert.deepEqual(reverted.marks, first.marks)
+  assert.deepEqual(reverted.notes, first.notes)
+  assert.deepEqual(reverted.edits, first.edits)
+})
+
+test('closing resumes from a verified report, handles corrections and skips invoices for UoP', () => {
+  const month = '2026-12'
+  const record = {}
+  const hashes = { [entry.date]: 'first' }
+  const data = { ...profile, month, closing: { [month]: record }, history: { [month]: { hashes } } }
+  const progress = () => closingProgress(data, report(month, [entry], data.marks, data.contracts.initial))
+  assert.equal(progress().next, 'Review')
+  Object.assign(record, { confirmed: 1, confirmHashes: hashes, confirmBilling: progress().billing })
+  assert.equal(progress().next, 'Report')
+  Object.assign(record, { downloaded: 2, downloadHashes: hashes, downloadBilling: progress().billing })
+  assert.equal(progress().next, 'Invoice')
+  data.issued = { [month]: true }
+  record.issuedNet = 2100000
+  assert.equal(progress().next, 'Email')
+  data.history[month].hashes = { [entry.date]: 'second' }
+  assert.equal(progress().next, 'Review')
+  record.confirmHashes = data.history[month].hashes
+  assert.equal(progress().next, 'Report')
+  data.marks = { '2026-12-01': 'unpaid' }
+  assert.equal(progress().next, 'Review')
+  assert.equal(progress().changedInvoice, true)
+  record.confirmBilling = record.downloadBilling = progress().billing
+  record.downloadHashes = record.confirmHashes
+  assert.equal(progress().next, 'Invoice')
+  assert.equal(progress().issued, false)
+  record.issuedNet = 2000000
+  assert.equal(progress().next, 'Email')
+  data.contracts = { initial: { type: 'UoP' } }
+  data.issued = {}
+  record.confirmBilling = record.downloadBilling = progress().billing
+  assert.deepEqual(progress().steps, ['Review', 'Report', 'Email'])
+  assert.equal(progress().changedInvoice, false)
+  assert.equal(progress().next, 'Email')
+  data.closing[month] = { sent: 3, closed: 4 }
+  assert.equal(progress().next, 'Done')
+})
+
+test('invoice shortcuts accept only HTTPS links without credentials', () => {
+  assert.equal(invoiceLink('https://www.ifirma.pl/app').hostname, 'www.ifirma.pl')
+  for (const url of ['', undefined, 'javascript:alert(1)', 'http://example.test', 'https://user:pass@example.test']) {
+    assert.equal(invoiceLink(url), null)
+  }
+})
+
+test('leave preview crosses New Year, skips holidays and weekends and uses each year’s allowance and rate', () => {
+  const data = { ...profile, allowances: { 2026: 4, 2027: 2 },
+    contracts: { ...profile.contracts, '2027-01': { type: 'UoP' } }, marks: { '2026-12-30': 'holiday' } }
+  const paid = rangePreview(data, '2026-12-23', '2027-01-06', 'paid')
+  assert.deepEqual(Object.keys(paid.marks).filter(d => paid.marks[d] === 'paid'),
+    ['2026-12-23', '2026-12-28', '2026-12-29', '2026-12-31', '2027-01-04', '2027-01-05'])
+  assert.deepEqual(paid.allowances.map(a => a.left), [0, 0])
+  assert.equal(paid.skipped, 9)
+  assert.deepEqual(paid.impacts.map(i => i.hours), [-32, -16])
+  const unpaid = rangePreview(data, '2026-12-31', '2027-01-04', 'unpaid')
+  assert.equal(unpaid.impacts[0].delta, -105000)
+  assert.equal(unpaid.impacts[1].amount, null)
+  assert.deepEqual(data.marks, { '2026-12-30': 'holiday' })
+})
+
+test('submission comparison survives reordering and detects edits, additions and removals on the affected dates', async () => {
+  const next = { ...entry, id: 'b', date: '2026-12-06' }
+  const list = [entry, next, { ...entry, id: 'c' }]
+  const baseline = await fingerprints(list)
+  assert.deepEqual(changedDates(baseline, await fingerprints(list.toReversed())), [])
+  const hashes = await fingerprints([{ ...entry, comment: 'Changed' }, list[2], { ...next, date: '2026-12-07' }])
+  assert.deepEqual(changedDates(baseline, hashes), ['2026-12-05', '2026-12-06', '2026-12-07'])
+  const month = '2026-12'
+  const data = { ...profile, closing: { [month]: { sent: 1, closed: 2, baseline, billing: billingKey(profile, month) } },
+    history: { [month]: { hashes: baseline } } }
+  assert.equal(submissionChanged(data, month), false)
+  assert.equal(submissionChanged({ ...data, marks: { '2026-12-10': 'paid' } }, month), true)
+  assert.equal(submissionChanged({ ...data, history: { [month]: { hashes } } }, month), true)
+})
+
+test('health review and worklog search retain each distinct log, even on leave', async () => {
+  const long = { ...entry, seconds: 46800, date: '2026-12-30', comment: 'Team meeting' }
+  const entries = [long, { ...long, id: 'b', comment: 'Review' }]
+  const result = report('2026-12', entries, { [long.date]: 'paid' }, { type: 'UoP' }, today)
+  const { duplicates } = analyze(entries)
+  const flags = health(result, duplicates, await fingerprints(entries))
+  assert.deepEqual(flags.map(f => f.label.split(' (')[0]), ['Work on leave', 'Over 24 h in one day',
+    'Long entry', 'Future worklog', 'Long entry', 'Future worklog', 'Possible duplicates'])
+  assert.equal(new Set(flags.map(f => f.id)).size, flags.length)
+  const day = result.days[29]
+  assert.equal(matches(day, 'MEETING', 'Leave', duplicates), long.seconds)
+  assert.equal(matches(day, 'abc', 'Potential duplicates', duplicates), long.seconds * 2)
+  assert.equal(matches(day, '', 'Weekend work', duplicates), null)
+})
+
+test('year stats count a worked weekend once, keep issued amounts and omit them from hidden exports', async () => {
+  const logs = [entry, { ...entry, id: 'b', date: '2026-12-06', key: 'XYZ-1' }]
+  const month = '2026-12'
+  const data = { ...profile, issued: { [month]: true }, closing: { [month]: { issuedNet: 2012345 } },
+    history: { [month]: await savedTotal(logs, month, profile, today) } }
+  const year = yearReport(data, 2026, today)
+  assert.equal(year.totals.net, 2012345)
+  assert.equal(year.totals.worked, 2)
+  assert.equal(year.weekends, 1)
+  assert.deepEqual(year.projects, [['ABC', 3600], ['XYZ', 3600]])
+  assert.match(yearTsv(year, false), /20123\.45/)
+  assert.doesNotMatch(yearTsv(year, true), /20123\.45|PLN/)
+})
+
+test('revisiting a cached month replaces its snapshot without evicting another month', () => {
+  let data = {}
+  for (const month of ['01', '02', '03', '04', '05', '06', '02', '07']) {
+    const snapshot = { month, time: 1, entries: [], changes: ['temporary'] }
+    data = { snapshot, cache: cacheMonth(data, snapshot) }
+  }
+  assert.equal(snapshotFor(data, '01'), undefined)
+  assert.deepEqual(data.cache.map(s => s.month), ['02', '06', '05', '04', '03'])
+  assert.equal(snapshotFor(data, '02').changes, undefined)
+})
 
 test('weekly targets clip at month boundaries; forecast credits weekends and excludes leave', () => {
   const result = report('2026-12', [entry], { '2026-12-31': 'paid' }, { type: 'UoP' }, today)

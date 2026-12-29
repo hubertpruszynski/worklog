@@ -1,27 +1,34 @@
 import { useContext, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { localDay, monthName } from './month.js'
+import { localDay, monthName, shift } from './month.js'
 import { jira, identity } from './jira.js'
-import { createVault, unlock, save, change, remember, locks } from './vault.js'
+import { createVault, unlock, save, change, remember, locks, changePassword } from './vault.js'
 import { Amount, AmountVisibility, Form, Dialog, Icon, Panel, Tabs, timestamp, downloadFile } from './ui.jsx'
 import { backup, restore } from './backup.js'
 import { ReminderSettings } from './Invoices.jsx'
+import { invoiceLink } from './insights.js'
 
 const tokens = 'https://id.atlassian.com/manage-profile/security/api-tokens'
 
 function Credentials({ data }) {
+  const estimate = shift(localDay(), 365)
+  const [expires, setExpires] = useState(data?.expires ?? (data?.token ? '' : estimate))
   const label = !data ? 'Jira API token' : data.token ? 'Replace Jira token (optional)' : 'Reconnect with a Jira token'
   return <>
     <label>Atlassian email<input name="address" type="email" required autoComplete="username" maxLength="254" defaultValue={data?.address} /></label>
-    <label>{label}<input name="token" type="password" required={!data} autoComplete="off" maxLength="4096" /></label>
+    <label>{label}<input name="token" type="password" required={!data} autoComplete="off" maxLength="4096"
+      onChange={e => setExpires(e.target.value.trim() ? estimate : data?.expires ?? '')} /></label>
+    <label>Token expiry date<input type="date" name="expires" value={expires} onChange={e => setExpires(e.target.value)} /></label>
+    <small>New tokens default to 365 days from today. Check the date in Atlassian. Worklog warns you 14 days before expiry.</small>
   </>
 }
 
-function Contract({ current }) {
+function Contract({ current, month, invoiceUrl, onPreset }) {
   const [type, setType] = useState(current?.type ?? '')
   const [editing, setEditing] = useState(false)
+  const [url, setUrl] = useState(invoiceUrl ?? '')
   const visibility = useContext(AmountVisibility)
-  return <div className="pair">
+  return <><div className="pair">
     <label>Contract
       <select name="type" required value={type} onChange={event => setType(event.target.value)}>
         <option value="">Select type</option><option>B2B</option><option>UoP</option>
@@ -39,6 +46,21 @@ function Contract({ current }) {
         defaultValue={current?.base ? (current.base / 100).toFixed(2) : ''} />
     </label>)}
   </div>
+    {current && <small>Changes apply from {monthName(month)} until the next contract change.</small>}
+    {current && type === 'B2B' && <div className="invoiceLink">
+      <label>Invoicing app URL (optional)
+        <input type="url" name="invoiceUrl" maxLength={2048} value={url} placeholder="https://"
+          onChange={event => setUrl(event.target.value)} />
+      </label>
+      <div className="row"><small>Opens in a new tab during month closing.</small>
+        <button type="button" className="plain" onClick={event => {
+          setUrl('https://www.ifirma.pl/app')
+          onPreset()
+          event.currentTarget.form.elements.invoiceUrl.focus()
+        }}>Use iFirma</button>
+      </div>
+    </div>}
+  </>
 }
 
 function parseContract({ type, base }) {
@@ -87,7 +109,7 @@ export function Gate({ records, open, reset }) {
     const month = localDay().slice(0, 7)
     const data = {
       accountId: me.accountId, address, token, name: me.displayName, month, invoiceStart: month,
-      contracts: { initial: contract }, marks: {}, extra: [], snapshot: null, seenRelease: __RELEASE__
+      contracts: { initial: contract }, marks: {}, extra: [], snapshot: null, seenRelease: __RELEASE__, expires: fields.expires
     }
     await save(vault, data)
     await enter({ vault, data }, fields.trusted)
@@ -159,42 +181,61 @@ function AppUpdates({ updates, updateApp, trusted, dirty, showNews }) {
 
 function Backup({ data, commit, dirty, close }) {
   const [importing, setImporting] = useState(false)
+  const [preview, setPreview] = useState(null)
   async function submit({ file, password, repeat }) {
     if (!importing) {
       if (password !== repeat) throw new Error('The backup passwords do not match.')
       downloadFile(`worklog-${localDay()}.backup`, await backup(data, password))
+      await commit({ lastBackup: Date.now() })
       return
     }
     const saved = await restore(file, password, data.accountId)
-    if (!confirm('Replace your saved settings, leave, invoices and monthly history with this backup?')) return
-    await commit(saved)
+    setPreview(saved)
+  }
+  async function replace() {
+    await commit({ ...preview, snapshot: null, cache: [], undo: null, edits: [] })
     close()
   }
   return <details>
     <summary>Encrypted backup <Icon name="right" /></summary>
-    <small>Includes settings, leave, invoices and monthly totals. Excludes the Jira token, individual entries and browser permissions.</small>
+    <small>Last download: {data.lastBackup ? timestamp(data.lastBackup) : 'Never'}. Includes settings, private notes, leave, invoices and monthly totals. Excludes credentials, individual entries and permissions.</small>
     {dirty ? <small>Save changes in Profile or Jira first.</small> : <>
-      <label className="issued"><input type="checkbox" checked={importing} onChange={e => setImporting(e.target.checked)} />Restore from a file instead</label>
-      <Form key={String(importing)} id="backup" submit={submit} action={importing ? 'Restore backup' : 'Download backup'}>
+      <label className="issued"><input type="checkbox" checked={importing} onChange={e => { setImporting(e.target.checked); setPreview(null) }} />Restore from a file instead</label>
+      {preview ? <Form id="restore" submit={replace} action="Replace local data" secondary={<button type="button" onClick={() => setPreview(null)}>Cancel</button>}>
+        <p><b>{preview.name}</b> · {monthName(preview.month)}</p>
+        <p>{Object.keys(preview.history).length} months of totals · {Object.keys(preview.marks).length} marked days · {Object.keys(preview.notes).length} notes · {Object.values(preview.issued).filter(Boolean).length} invoices</p>
+        <small>Replaces your settings, notes, calendar and history. Cached worklogs will refresh from Jira. Your password and Jira credentials stay on this device.</small>
+      </Form> : <Form key={String(importing)} id="backup" submit={submit} action={importing ? 'Preview backup' : 'Download backup'}>
         {importing && <label>Backup for this Jira account<input type="file" name="file" required /></label>}
         <label>{importing ? 'Backup password' : 'New backup password'}<input type="password" name="password" minLength={10} required autoComplete="off" placeholder="At least 10 characters" /></label>
         {!importing && <label>Confirm backup password<input type="password" name="repeat" required autoComplete="off" /></label>}
-      </Form>
+      </Form>}
     </>}
   </details>
 }
 
-export function Settings({ data, contract, session, commit, stop, close, updates, updateApp, showNews, reset }) {
+export function Settings({ data, contract, session, commit, stop, close, updates, updateApp, showNews, reset, initialTab }) {
   const { vault, trusted } = session
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
-  const [tab, setTab] = useState(data.token ? 'Profile' : 'Jira')
+  const [tab, setTab] = useState(initialTab || (data.token ? 'Profile' : 'Jira'))
+  async function password({ current, password, repeat }) {
+    if (password !== repeat) throw new Error('The local passwords do not match.')
+    await stop()
+    await changePassword(vault, current, password)
+    reset()
+  }
   function showInvalid(event) {
     const first = event.target.form.querySelector(':invalid')
     if (first === event.target) flushSync(() => setTab(first.closest('[role=tabpanel]').id.slice(6)))
   }
   async function update(fields) {
     const name = fields.name.trim()
+    const invoiceUrl = fields.invoiceUrl?.trim()
+    if (invoiceUrl && !invoiceLink(invoiceUrl)) {
+      setTab('Profile')
+      throw new Error('Use an HTTPS address without a username or password.')
+    }
     if (!name) {
       setTab('Profile')
       throw new Error('Enter your name.')
@@ -217,24 +258,28 @@ export function Settings({ data, contract, session, commit, stop, close, updates
       try { await identity(jira({ address, token }, new AbortController().signal), data.accountId) }
       catch (e) { setTab('Jira'); throw e }
     }
-    await commit({ name, contracts, allowances, extra: extra.join() === data.extra.join() ? data.extra : extra, address, token })
+    const changedKeys = extra.join() !== data.extra.join()
+    await commit(current => ({
+      name, contracts, allowances, address, token, expires: fields.expires, invoiceUrl: invoiceUrl ?? current.invoiceUrl,
+      ...(changedKeys && { extra, history: Object.fromEntries(Object.entries(current.history ?? {})
+        .map(([month, saved]) => [month, { ...saved, stale: true }])) })
+    }))
     close()
   }
   async function disconnect() {
-    if (!confirm('Remove this Jira token and saved worklogs? Your preferences and leave will stay in this browser.')) return
+    if (!confirm('Remove this Jira token and cached worklogs? Archived reports, preferences and leave stay in this browser.')) return
     await stop()
-    await commit({ token: '', snapshot: null, history: {} })
+    await commit({ token: '', expires: '', snapshot: null, cache: [], history: {} })
     close()
   }
   return <Dialog view="settings" title="Settings" close={close}>
-    <Tabs label="Settings" names={['Profile', 'Jira', 'Reminders', 'App']} active={tab} select={setTab} />
+    <Tabs label="Settings" names={['Profile', 'Jira', 'Reminders', 'App', 'Help']} active={tab} select={setTab} />
     <div hidden={tab !== 'Profile' && tab !== 'Jira'} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
       <Form id="preferences" submit={update} action={dirty ? 'Save settings' : null}>
         <Panel name="Profile" active={tab}>
           <label>Name for timesheets and email<input name="name" required maxLength="120" defaultValue={data.name} /></label>
           <div>
-            <Contract current={contract} />
-            <small>Changes apply from {monthName(data.month)} until the next contract change.</small>
+            <Contract current={contract} month={data.month} invoiceUrl={data.invoiceUrl} onPreset={() => setDirty(true)} />
           </div>
           <label>Paid leave allowance for {data.month.slice(0, 4)} (days)
             <input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
@@ -253,6 +298,8 @@ export function Settings({ data, contract, session, commit, stop, close, updates
     <Panel name="Reminders" active={tab}>
       {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
       <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
+      <label className="issued"><input type="checkbox" checked={!!data.backupReminder}
+        onChange={e => commit({ backupReminder: e.target.checked }).catch(e => setError(e.message))} />Remind me in Worklog to back up every 30 days</label>
       <small>Reminders use Warsaw time. Keep Worklog open and unlocked. Changes apply immediately.</small>
     </Panel>
     <Panel name="App" active={tab}>
@@ -265,10 +312,49 @@ export function Settings({ data, contract, session, commit, stop, close, updates
       </label>
       <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
       <Backup data={data} commit={commit} dirty={dirty} close={close} />
+      <details>
+        <summary>Local security <Icon name="right" /></summary>
+        <label className="theme">Lock after inactivity
+          <select value={data.lockMinutes || 0} onChange={e => commit({ lockMinutes: Number(e.target.value) }).catch(e => setError(e.message))}>
+            <option value="0">Off</option>
+            {[5, 15, 30, 60].map(n => <option key={n} value={n}>{n} minutes</option>)}
+          </select>
+        </label>
+        <small>Auto-lock also ends Keep me signed in. Changing your password locks all tabs.</small>
+        {dirty ? <small>Save settings first.</small> : <Form id="passwordChange" submit={password} action="Change password and lock">
+          <label>Current password<input name="current" type="password" required autoComplete="current-password" /></label>
+          <label>New local password<input name="password" type="password" required minLength="10" autoComplete="new-password" /></label>
+          <label>Confirm new password<input name="repeat" type="password" required autoComplete="new-password" /></label>
+        </Form>}
+      </details>
       <div className="preference">
         <small>Profile {vault.number} · {trusted ? 'Signed in until you click Lock' : 'This tab only'}</small>
         <button type="button" className="plain danger" id="delete" onClick={() => forget(vault, reset).catch(e => setError(e.message))}>Delete local profile</button>
       </div>
+    </Panel>
+    <Panel name="Help" active={tab}>
+      <h2>Keyboard shortcuts</h2>
+      <small>Use these on the calendar when you’re not typing in a field.</small>
+      <dl className="shortcuts">
+        <div><dt>Open Quick actions</dt><dd><kbd>⌘ K</kbd> or <kbd>Ctrl K</kbd></dd></div>
+        <div><dt>Find worklogs and filter days</dt><dd><kbd>/</kbd></dd></div>
+        <div><dt>Go to today</dt><dd><kbd>T</kbd></dd></div>
+        <div><dt>Toggle full-screen calendar</dt><dd><kbd>F</kbd></dd></div>
+        <div><dt>Plan leave</dt><dd><kbd>P</kbd></dd></div>
+        <div><dt>Change month on touchscreens</dt><dd>Swipe left or right</dd></div>
+        <div><dt>Refresh Jira</dt><dd><kbd>R</kbd></dd></div>
+        <div><dt>Move one day</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+        <div><dt>Move one week</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+        <div><dt>Mark a range from the selected day</dt><dd><kbd>Shift</kbd> + click</dd></div>
+      </dl>
+      <h3>Search and dialogs</h3>
+      <dl className="shortcuts">
+        <div><dt>Choose the first matching day or action</dt><dd><kbd>Enter</kbd></dd></div>
+        <div><dt>Change days in expanded view</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+        <div><dt>Switch tabs when a tab has focus</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+        <div><dt>Go to the first or last tab</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd></div>
+        <div><dt>Close search or the current dialog</dt><dd><kbd>Esc</kbd></dd></div>
+      </dl>
     </Panel>
     {error && <p role="alert">{error}</p>}
   </Dialog>

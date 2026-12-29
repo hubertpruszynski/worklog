@@ -38,14 +38,15 @@ export function Tabs({ label, names, active, select }) {
     event.currentTarget.children[next].focus()
   }
   return <div role="tablist" aria-label={label} onKeyDown={navigate}>
-    {names.map(name => <button type="button" className="plain" key={name} id={`tab-${name}`} role="tab"
+    {names.map(name => <button type="button" className="plain" key={name} id={`tab-${name.replaceAll(' ', '-')}`} role="tab"
       tabIndex={active === name ? 0 : -1} aria-selected={active === name}
-      aria-controls={`panel-${name}`} onClick={() => select(name)}>{name}</button>)}
+      aria-controls={`panel-${name.replaceAll(' ', '-')}`} onClick={() => select(name)}>{name}</button>)}
   </div>
 }
 
 export function Panel({ name, active, children }) {
-  return <section role="tabpanel" hidden={name !== active} id={`panel-${name}`} aria-labelledby={`tab-${name}`}>
+  const id = name.replaceAll(' ', '-')
+  return <section role="tabpanel" hidden={name !== active} id={`panel-${id}`} aria-labelledby={`tab-${id}`}>
     {children}
   </section>
 }
@@ -69,10 +70,11 @@ function expandFrom(dialog, origin) {
 export function Dialog({ view, title, close, children, origin }) {
   const ref = useRef(null)
   const motion = useRef(null)
-  const prefix = view === 'news' ? 'news-' : ''
+  const prefix = ['news', 'day', 'planner'].includes(view) ? `${view}-` : ''
   useLayoutEffect(() => {
     const dialog = ref.current
     dialog.showModal()
+    dialog.querySelector('[data-focus]')?.focus()
     if (origin) motion.current = expandFrom(dialog, origin.current)
     return () => dialog.close()
   }, [origin])

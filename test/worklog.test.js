@@ -87,7 +87,8 @@ test('Polish holidays, calendar overrides and range reset', () => {
   const work = markDays({}, days, '2026-04-06', '2026-04-06', 'work')
   const off = markDays(work, days, '2026-04-07', '2026-04-07', 'holiday')
   const paid = markDays(off, days, '2026-04-05', '2026-04-08', 'paid')
-  assert.deepEqual(report('2026-04', [], paid, b2b).paid, ['2026-04-06', '2026-04-08'])
+  assert.deepEqual(report('2026-04', [], paid, b2b).paid, ['2026-04-08'])
+  assert.equal(paid['2026-04-06'], 'work')
   assert.deepEqual(markDays(paid, days, '2026-04-06', '2026-04-08', 'auto'), {})
 })
 

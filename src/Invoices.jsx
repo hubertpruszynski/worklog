@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { dueInvoices, hoursCheckDue, localDay, monthName, reminderDue, report } from './month.js'
-import { compact } from './insights.js'
+import { contractAt, dueInvoices, hoursCheckDue, localDay, monthName, reminderDue, report } from './month.js'
+import { compact, previousBalance } from './insights.js'
 import { identity, jira, worklogs } from './jira.js'
 
 async function notify(tag, body) {
@@ -35,7 +35,7 @@ function useHoursReminder(data, today, tag, commit, available) {
         entries = await worklogs(request, data.accountId, month, data.extra)
       }
       signal.throwIfAborted()
-      const { deficit } = report(month, entries, data.marks, { type: 'UoP' }, today)
+      const { deficit } = report(month, entries, data.marks, { type: 'UoP' }, today, previousBalance(data, month))
       setError('')
       if (!deficit) return
       await commit({ hoursNotified: today })
@@ -61,7 +61,7 @@ function useHoursReminder(data, today, tag, commit, available) {
       clearInterval(timer)
       window.removeEventListener('focus', run)
     }
-  }, [today, data.hoursReminders, data.token, data.marks, data.extra, data.month, available])
+  }, [today, data.hoursReminders, data.token, data.marks, data.extra, data.month, data.closing, available])
   return data.hoursReminders && error
 }
 
@@ -123,21 +123,29 @@ export function useInvoices(data, profile, commit, available) {
   return { today, due, error: hoursError || (active ? error : '') }
 }
 
-export function InvoiceIssued({ data, commit }) {
+export function InvoiceIssued({ data, commit, issueDate, changedInvoice = false }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const { month, issued = {} } = data
   async function toggle(event) {
     setBusy(true)
     setError('')
-    try { await commit({ issued: { ...issued, [month]: event.target.checked } }) }
+    const checked = event.target.checked
+    try {
+      await commit(current => ({
+        issued: { ...current.issued, [month]: checked },
+        closing: { ...current.closing, [month]: { ...current.closing?.[month], issuedAt: checked ? Date.now() : null,
+          issueDate: checked ? issueDate : null,
+          issuedNet: checked ? report(month, [], current.marks, contractAt(current.contracts, month)).invoice : null } }
+      }))
+    }
     catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
   return <>
     <label className="issued">
-      <input type="checkbox" checked={!!issued[month]} disabled={busy} onChange={toggle} />
-      Invoice issued<span className="sr"> for {monthName(month)}</span>
+      <input type="checkbox" checked={!!issued[month] && !changedInvoice} disabled={busy || !/^20\d\d-\d\d-\d\d$/.test(issueDate)} onChange={toggle} />
+      {changedInvoice ? 'Corrected invoice issued' : 'Invoice issued'}<span className="sr"> for {monthName(month)}</span>
     </label>
     <p role="alert">{error}</p>
   </>

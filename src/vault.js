@@ -23,7 +23,11 @@ export async function profiles(restore = false) {
   const saved = rows.find(row => row.id === sessionId)
   const record = records.find(row => row.id === saved?.profile)
   if (restore && record) {
-    try { return { records, session: await decrypt(record, saved.key) } }
+    try {
+      const session = await decrypt(record, saved.key)
+      if (!session.data.lockMinutes || Date.now() - saved.active < session.data.lockMinutes * 60000) return { records, session }
+      await remember(null)
+    }
     catch { await remember(null) }
   }
   return { records, session: null }
@@ -34,7 +38,7 @@ export function remember(vault) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, 'readwrite')
     const table = tx.objectStore(store)
-    if (vault) table.put({ id: sessionId, profile: vault.id, key: vault.key })
+    if (vault) table.put({ id: sessionId, profile: vault.id, key: vault.key, active: Date.now() })
     else table.delete(sessionId)
     tx.oncomplete = resolve
     tx.onabort = () => reject(new Error('Could not update the saved session. Check browser storage.'))
@@ -61,7 +65,7 @@ async function decrypt({ iv, ciphertext, ...record }, key, opening = true) {
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext)
     .catch(() => { throw new Error('Cannot unlock this profile. Check the password and selected profile.') })
   const data = JSON.parse(new TextDecoder().decode(plain))
-  if (opening && !navigator.onLine && data.snapshot) data.month = data.snapshot.month
+  if (opening && !navigator.onLine && data.snapshot && !data.cache?.some(item => item.month === data.month)) data.month = data.snapshot.month
   return { vault: { ...record, key }, data }
 }
 
@@ -78,7 +82,7 @@ export async function latest(vault) {
 }
 
 // Compare revisions in the same transaction so a stale tab cannot overwrite edits.
-export function change(record, replacement) {
+export function change(record, replacement, revoke = false) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, 'readwrite')
     const table = tx.objectStore(store)
@@ -87,9 +91,11 @@ export function change(record, replacement) {
       if ((req.result?.revision ?? 0) !== record.revision) {
         reject(new Error(record.revision ? 'Profile changed in another tab. Reload before editing.' : 'Account already saved. Unlock its existing profile.'))
         tx.abort()
-      } else if (replacement) table.put(replacement)
-      else {
-        table.delete(record.id)
+        return
+      }
+      if (replacement) table.put(replacement)
+      else table.delete(record.id)
+      if (!replacement || revoke) {
         const session = table.get(sessionId)
         session.onsuccess = () => {
           if (session.result?.profile === record.id) table.delete(sessionId)
@@ -101,12 +107,30 @@ export function change(record, replacement) {
   })
 }
 
-export async function save(vault, data) {
+export async function save(vault, data, revoke = false) {
   const { id, number, salt, key } = vault
   const iv = random(12)
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes.encode(JSON.stringify(data)))
   const revision = vault.revision + 1
-  await change(vault, { id, number, salt, iv, ciphertext, revision, updated: Date.now() })
+  await change(vault, { id, number, salt, iv, ciphertext, revision, updated: Date.now() }, revoke)
   vault.revision = revision
-  locks?.postMessage({ id, revision })
+  locks?.postMessage(revoke ? id : { id, revision })
+}
+
+export async function changePassword(vault, current, password) {
+  const { records } = await profiles()
+  const record = records.find(r => r.id === vault.id)
+  if (!record || record.revision !== vault.revision) throw new Error('Profile changed. Reload and try again.')
+  const { data } = await unlock(record, current)
+  const replacement = await createVault(data.accountId, password, vault.number)
+  replacement.revision = record.revision
+  await save(replacement, data, true)
+}
+
+export function touchSession(vault) {
+  const table = db.transaction(store, 'readwrite').objectStore(store)
+  const req = table.get(sessionId)
+  req.onsuccess = () => {
+    if (req.result?.profile === vault.id) table.put({ ...req.result, active: Date.now() })
+  }
 }

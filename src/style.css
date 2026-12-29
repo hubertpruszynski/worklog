@@ -122,8 +122,9 @@ button.plain.amount { font: inherit; gap: 6px; padding: 0 4px; min-height: 28px;
 [role=alert] { font-weight: 500; font-size: .92rem }
 #fatal, #cacheState { padding: 16px 0 }
 .toolbar, .heading { justify-content: space-between }
-.month { gap: 6px; flex-wrap: nowrap }
-.month h1 { margin-right: 12px; font-size: 2rem }
+.periodNav { gap: 6px; flex-wrap: nowrap }
+.periodNav > :first-child { margin-right: 12px }
+.month h1 { font-size: 2rem }
 #title button { padding: 0; font: inherit; letter-spacing: inherit; min-width: 0; text-align: left }
 #title svg { color: var(--muted) }
 .forecast { font-size: .9rem; line-height: 1.4 }
@@ -159,7 +160,6 @@ aside .amounts { font-size: .94rem }
 .issued { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer }
 .issued input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #14613d; cursor: pointer }
 .issued:has(:checked) { color: var(--success) }
-aside .issued { margin: 2px 0 6px }
 .invoiceDue { background: var(--amber); color: var(--warning); border-color: var(--warning) }
 .preference { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding: 12px 0 }
 .preference:last-of-type:not(section) { padding-bottom: 0 }
@@ -172,7 +172,12 @@ button.newsLink { margin-left: -10px; text-decoration: underline; text-underline
 #news-modal[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden }
 #news-modal .heading { flex-wrap: nowrap; position: static }
 #news-content { display: contents }
-.releaseNotes { overflow-y: auto; overscroll-behavior: contain }
+.releaseNotes { overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none }
+.releaseNotes > details > summary { color: var(--focus) }
+.releaseNotes details details { margin-left: 16px; border-bottom: 0 }
+.releaseNotes details details + details { border-top: 1px solid var(--line) }
+.releaseNotes details details summary { font-size: .94rem }
+.releaseNotes p { color: var(--muted); font-size: .94rem }
 .releaseNotes summary:focus-visible { outline-offset: -3px }
 #news-content p { margin-bottom: 16px }
 #news-content button { width: 100%; margin-top: 16px }
@@ -194,24 +199,26 @@ button.newsLink { margin-left: -10px; text-decoration: underline; text-underline
 .Short, .On { color: var(--warning); --tint: var(--amber) }
 .Missing { color: var(--red); --tint: var(--missing) }
 .reviewLine:is(.Missing,.Short) { background: var(--tint) }
-#days { --weeks: 5; --size: clamp(8px, 1vw, 16px); table-layout: fixed; border-spacing: 0; width: 100%; background: var(--calendar); border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
+#days { --weeks: 5; --size: clamp(8px, 1vw, 16px); table-layout: fixed; border-spacing: 0; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
 #days.weeks6 { --weeks: 6 }
 #days.weeks4 { --weeks: 4 }
-#days th { font-size: .86rem; padding: 8px var(--size); text-align: left; color: var(--muted) }
+#days th { font-size: .86rem; padding: 8px calc(var(--size) + 2px); text-align: left; color: var(--muted) }
 #days td { padding: 0; border-top: 1px solid var(--line); vertical-align: top }
-#days td + td { border-left: 1px solid var(--line) }
-#days .weekly { width: 10%; text-align: center; vertical-align: middle; font-weight: 600; font-size: .82rem; padding-inline: 4px; color: var(--muted) }
+#days td:empty { background: var(--off) }
+#days .weekly { width: 10%; text-align: center; vertical-align: middle; font-weight: 600; font-size: .82rem; padding-inline: 4px; color: var(--muted); background: var(--off); border-left: 1px solid var(--line) }
 .weekly span { display: flex; justify-content: center; align-items: center; gap: 4px }
 .weekly svg { width: 15px; height: 15px }
 .met { color: var(--success) }
 button.day {
-  display: flex; align-items: stretch; justify-content: flex-start; flex-direction: column; gap: 2px;
-  padding: 8px var(--size); text-align: left; width: 100%; border: 0; border-radius: 0;
+  display: flex; align-items: stretch; justify-content: flex-start; flex-direction: column; gap: 1px;
+  padding: 10px var(--size); text-align: left; width: 100%; border: 2px solid var(--surface); border-radius: 10px;
   background: var(--tint, var(--surface)); min-height: clamp(80px, (100dvh - 306px) / var(--weeks), 148px); transition: none;
 }
 .dayTop { display: flex; align-items: center; justify-content: space-between; margin-bottom: auto }
-.dayTop svg:has(use[href="#calendar"]) { display: none }
-.dayTop span { min-width: 22px; line-height: 22px }
+.dayTop svg { width: 18px; height: 18px }
+.Complete .dayTop svg, .Extra .dayTop svg { padding: 2px; background: var(--clear); color: var(--success); border-radius: 50%; stroke-width: 2.4 }
+.dayTop span { color: var(--muted); min-width: 22px; line-height: 22px }
+.day:is(.Missing,.Short,.On):not([aria-current]) .dayTop span { color: inherit }
 .day[aria-current]:where(:not(.Short,.On)) { background: var(--lime); color: var(--ink) }
 .day[aria-current] :where(.dayTop) span { background: var(--ink); color: var(--lime); font-weight: 700; text-align: center; border-radius: 5px }
 .dayTop em { display: none; font-style: normal; font-size: .79rem; margin-left: 5px }
@@ -219,14 +226,18 @@ button.day {
   .day[aria-current] .dayTop span { padding-inline: 5px }
   .dayTop em { display: inline }
 }
-.day strong { font-size: 1.12rem; letter-spacing: -.025em }
-.dayNote { font-size: .82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.Complete :is(.dayNote,svg) { color: var(--success) }
+.day strong { font-size: 1.3rem; line-height: 1.12; letter-spacing: -.03em }
+.dayNote { font-size: .79rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .Extra { color: var(--success); --tint: var(--clear) }
 .off:not(.On,.Extra), .Upcoming, .Unavailable { color: var(--muted); font-weight: 400 }
-.off:not(.On,.Extra) { background: var(--off) }
-button.day[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: -2px }
-button.day:hover:enabled:not([aria-pressed=true]) { background: var(--tint, var(--hover)); outline: 1px solid var(--muted); outline-offset: -1px }
+.off:not(.On,.Extra) { --tint: var(--off) }
+.off:not(.On,.Extra) strong, .Upcoming strong, .Unavailable strong { font-weight: 400 }
+@media (min-width: 731px) {
+  #days td + td:not(.weekly) { border-left: 1px solid var(--off) }
+}
+button.day[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: -3px }
+button.day:hover:enabled { border-color: var(--surface); background: var(--tint, var(--hover)) }
+button.day:hover:enabled:not([aria-pressed=true]) { outline: 1px solid var(--muted); outline-offset: -2px }
 button.day:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px }
 button.day:active:enabled { background: var(--clear); transition: none }
 #details { display: flex; flex-direction: column; min-width: 0; min-height: 0; align-self: stretch }
@@ -277,7 +288,9 @@ dialog[data-view=day] { width: min(800px, 94vw); padding-block: 16px 24px }
 body:has(dialog[open]) { overflow: hidden }
 .heading { margin-bottom: 18px }
 .heading h2 { font-size: 1.5rem }
-dialog:is([data-view=settings],[data-view=summary]) { width: min(576px, 94vw); padding-block: 16px }
+dialog[data-view=settings] { width: min(576px, 94vw); padding-block: 16px }
+dialog[data-view=settings] input { scroll-margin-block: 88px }
+dialog[data-view=summary] { width: min(640px, 94vw); padding-block: 16px; scroll-padding-block: 72px 120px }
 dialog, dialog .heading, .send { background: var(--surface) }
 dialog .heading { position: sticky; top: -16px; margin: -16px 0 12px; z-index: 1; padding-top: 16px; padding-bottom: 4px }
 dialog[data-view=mark] .heading { position: static; margin-top: 0; padding-top: 0 }
@@ -287,6 +300,13 @@ dialog[data-view=mark] .heading { position: static; margin-top: 0; padding-top: 
 [role=tab][aria-selected=true]::after { content: ""; position: absolute; inset: auto -1px -2px; height: 3px; background: var(--focus); border-radius: 2px }
 [role=tabpanel] { min-width: 0 }
 [data-view=settings] #content { min-height: min(440px, 65dvh) }
+#panel-Help h3 { margin: 20px 0 0; font-size: 1rem }
+#panel-Help small { margin-top: 4px }
+.shortcuts { font-size: .9rem; margin-top: 8px }
+.shortcuts div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: clamp(3px, 1.5dvh - 7px, 6px) 0 }
+.shortcuts div + div { border-top: 1px solid var(--line) }
+.shortcuts dd { white-space: nowrap; font-size: .82rem; font-weight: 400; margin: 0 }
+kbd { display: inline-block; font: 600 .82rem/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; min-width: 26px; padding-inline: 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--off); text-align: center }
 #preferences [role=tabpanel] { display: grid; gap: 18px }
 #preferences > button { position: sticky; bottom: 0; z-index: 1 }
 #panel-Jira small { margin-top: -12px }
@@ -307,8 +327,14 @@ details[open] > summary svg:last-child { transform: rotate(90deg) }
 #disconnect { justify-self: start }
 #delete { margin-right: -10px }
 #panel-Summary, #panel-Breakdown { min-height: min(260px, 30dvh) }
-#panel-Summary .amounts { margin-bottom: 8px; gap: 12px; font-size: 1.12rem }
-#panel-Summary .amounts dt { font-size: 1rem }
+#panel-Summary .amounts { margin: 20px 0 12px; padding-top: 16px; gap: 8px; font-size: 1.12rem }
+#panel-Summary .amounts > div { align-items: center }
+#panel-Summary .amounts dt { font-size: .96rem }
+#panel-Summary .amount, #panel-Summary .copyAmount { min-height: 44px; margin-block: 0 }
+#panel-Summary .copyAmount { min-width: 44px; margin-inline: 0 -12px }
+button.formula { margin-left: -10px; font: inherit; gap: 4px }
+.formula svg { width: 15px }
+#invoiceCalculation { margin: -4px 0 20px }
 #panel-Summary .hours dd { font-size: 1.5rem }
 #panel-Breakdown > details:first-child { border-top: 0 }
 .review, .notice, pre { margin: 12px 0; background: var(--paper); padding: 12px; border-radius: 8px }
@@ -316,27 +342,103 @@ details[open] > summary svg:last-child { transform: rotate(90deg) }
 .review { border: 0; padding: 0 12px }
 .review summary { color: var(--warning) }
 .review > div { padding-bottom: 10px; font-size: .9rem }
-.mail { margin-top: 12px }
+.mail { margin-block: 16px }
 pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size: .9rem }
-.send { position: sticky; bottom: -16px; padding: 14px 0 16px; margin-bottom: -16px }
-.send .row { align-items: stretch }
-.send .row button { flex: 1 0 auto }
-.send .row .primary { flex-grow: 2 }
-.send :is(small,p) { margin-bottom: 10px }
-dialog[data-view=year] { width: min(680px, 94vw); padding-block: 16px }
-.scroll { overflow-x: auto }
+.send { position: sticky; bottom: -16px; padding: 16px 0 18px; margin-bottom: -16px; border-top: 1px solid var(--line) }
+.send .row { justify-content: space-between }
+.send button.primary { margin-left: auto }
+.send .issued { flex: 1 1 145px; justify-content: flex-end; line-height: 1.3 }
+.send .issued input { flex: none }
+.send .row p { flex-basis: 100% }
+.send p { margin-bottom: 10px }
+.closingSteps { display: flex; justify-content: space-between; gap: 4px; margin: -8px -6px 16px }
+.closingSteps button { color: var(--muted); font-weight: 500; padding-inline: 6px }
+.closingSteps button:disabled { opacity: 1 }
+.closingSteps button > span { display: grid; place-items: center; width: 24px; height: 24px; font-size: .82rem; background: var(--hover); border-radius: 50% }
+.closingSteps button:has(svg) { color: var(--success) }
+.closingSteps button:has(svg) > span { background: var(--clear) }
+.closingSteps [aria-current] { color: var(--ink); font-weight: 700 }
+.closingSteps [aria-current] > span { background: var(--ink); color: var(--surface) }
+.closingHeading { justify-content: space-between; margin-bottom: 16px }
+.closingHeading h3 { margin: 0; font-size: 1.12rem; letter-spacing: -.02em; outline: 0 }
+.closingHeading small { font-size: .84rem }
+#panel-Summary { padding-bottom: 16px }
+.invoiceLink { margin-top: 16px }
+.invoiceLink .row { justify-content: space-between; gap: 0 }
+.invoiceApp { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; overflow-wrap: anywhere; max-width: 100% }
+.invoiceFields dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end }
+.checklist.invoiceFields { gap: 0 }
+.checklist.invoiceFields > div { align-items: center }
+.invoiceFields > div + div { border-top: 1px solid var(--line) }
+.checklist.reportInfo { margin-block: 16px }
+.reportInfo dd { text-align: right }
+.reportInfo svg { color: var(--success) }
+.compose { margin-block: 16px 8px }
+.compose button { flex: 1 0 auto }
+@media (max-width: 560px) {
+  .closingSteps button.plain { flex: 1; flex-direction: column; font-size: .8rem; gap: 4px; padding: 4px 0 }
+  .closingHeading { gap: 2px 6px }
+  .closingHeading h3 { font-size: 1rem }
+  .closingHeading small { white-space: nowrap }
+  .closingHeading h3:has(+ small) { max-width: 67% }
+  .checklist.reportInfo > div { gap: 0 6px }
+  .checklist.reportInfo dd { margin-left: auto }
+  .checklist.invoiceFields > div { gap: 0 }
+  .invoiceFields dd { margin-left: auto }
+  .send button.primary { flex-grow: 1 }
+  .send .row .issued { order: 1 }
+  .mail summary { flex-wrap: wrap; gap: 0 6px }
+  .mail summary small { order: 2; width: 100%; margin-top: -6px }
+  .mail summary small + svg { margin-left: auto }
+}
+dialog[data-view=year] { width: min(820px, 94vw); padding-block: 16px }
+.yearTools { margin-bottom: 16px }
+.yearTools .row { margin-right: auto }
+.yearTools > button { gap: .25em }
+.yearHeading { justify-content: space-between; margin-bottom: 16px }
+#panel-Overview .amount { margin-inline: 0; padding-inline-end: 0; outline-offset: 1px }
+#panel-Overview .yearHeading { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px }
+.yearStats { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px }
+@media (min-height: 620px) {
+  dialog[data-view=year][open] { display: flex; flex-direction: column; height: min(800px, 94dvh); max-height: 94dvh }
+  [data-view=year] #content { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+  [data-view=year] [role=tabpanel] { flex: 1 0 160px; overflow: auto; margin: -4px; padding: 4px }
+  #panel-Months { display: flex; flex-direction: column; gap: 8px }
+  #panel-Months .scroll { flex: 1; max-height: none }
+  .scroll .ledger { height: 100% }
+}
+@media (max-height: 850px) {
+  [data-view=year] .heading { margin-bottom: 4px }
+  [data-view=year] [role=tablist] { margin-bottom: 12px }
+  .yearStats { padding-top: 8px; margin-top: 8px }
+  #panel-Overview .checklist { gap: 8px }
+}
+@media (max-width: 630px) {
+  .yearTools > button span { display: none }
+  .yearTools > button { padding-inline: 10px }
+}
+.scroll { overflow: auto; max-height: 60dvh; scroll-padding-top: 40px }
+.scroll .ledger { min-width: 540px; margin: 0; border-collapse: separate; border-spacing: 0 }
+.scroll th { position: sticky; background: var(--surface) }
+.scroll th:first-child { left: 0 }
+.scroll .viewed th { background: var(--paper) }
+.scroll thead th { top: 0; z-index: 1 }
+.scroll thead th:first-child { z-index: 2 }
+.scroll button:focus-visible { outline-offset: -3px }
 .ledger { width: 100%; border-collapse: collapse; font-size: .9rem; margin-block: 8px }
-.ledger :is(th,td) { text-align: right; padding: 8px 4px; border-bottom: 1px solid var(--line) }
+.ledger :is(th,td) { text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--line) }
+.scroll button.plain { width: 100%; justify-content: start; padding: 2px 6px; min-height: 28px }
+.scroll .Short { display: inline; margin-left: 6px }
+.scroll :is(td,th) { white-space: nowrap }
 .ledger th:first-child { text-align: left }
 .ledger thead { color: var(--muted) }
 .ledger th:has(button) { padding: 0 }
 .ledger button { text-decoration: underline; text-underline-offset: 3px }
 .ledger .viewed { background: var(--paper) }
-.leave { margin-top: 12px }
+.leave .planLink { margin: 16px 0 20px }
 .leave p, .changes p, details > small, .project .row { font-size: .9rem; margin: 0 0 10px }
 .project { margin-left: 16px; font-size: .92rem; overflow-wrap: anywhere }
 details + details { border-top: 0 }
-.review + .mail { border-top: 1px solid var(--line) }
 #backup { grid-template-columns: minmax(0, 1fr) }
 @media (max-width: 1080px) {
   #days .weekly { display: none }
@@ -362,12 +464,12 @@ details + details { border-top: 0 }
   .reviewLine { margin-bottom: 8px }
   #days th { padding-block: 4px }
   button.day { min-height: clamp(72px, (100dvh - 270px) / var(--weeks), 112px); padding-block: 4px }
-  .day strong { font-size: 1rem }
-  .dayNote { font-size: .78rem }
+  #days:not(.weeks6) button.day { padding-block: 8px }
+  .day strong { font-size: 1.15rem }
+  .dayNote { font-size: .76rem }
   .forecast small { font-size: .81rem }
   .forecast { line-height: 1.35 }
   .entries { margin-top: 6px }
-  aside .issued { min-height: 36px }
   #summary { min-height: 44px }
   .layout { grid-template-rows: auto minmax(146px, 1fr) }
 }
@@ -408,8 +510,8 @@ details + details { border-top: 0 }
   #days th { text-align: center; font-size: .78rem }
   button.day { min-height: 64px; text-align: center; padding: 6px 2px; font-size: .82rem }
   .dayTop { justify-content: center }
+  .dayTop span { min-width: 18px }
   .dayTop svg { width: 14px; height: 14px }
-  .dayTop svg:has(use[href="#calendar"]) { display: block }
   .day strong { font-size: .87rem }
   .dayNote { display: none }
   #details { height: 220px }
@@ -418,14 +520,21 @@ details + details { border-top: 0 }
   .bar:has(nav:not([hidden])) strong { display: none }
   nav button { padding: 8px; gap: 4px }
   [role=tablist] button.plain { flex: auto; padding-inline: 4px; font-size: .85rem }
+  [data-view=settings] [role=tablist] button.plain { font-size: .81rem; padding-inline: 2px }
   .pair { flex-direction: column }
   .month h1 { font-size: 1.45rem }
   .heading h2 { font-size: 1.3rem }
   #panel-Summary .amounts, #panel-Summary .amounts dt { font-size: .94rem }
   #panel-Summary .hours dd { font-size: 1.25rem }
+  [data-view=year] [role=tablist] button.plain { padding-inline: 2px }
+  .yearTools { gap: 8px; margin-bottom: 12px }
+  .yearTools .row { width: 100% }
+  .yearTools h2 { flex: 1 }
+  .yearTools > button { flex: auto }
+  .yearHeading { gap: 4px 10px }
+  dialog[data-view=summary] { scroll-padding-bottom: 180px }
   .send .row { gap: 8px }
   .send .row button { padding-inline: 8px }
-  .send .primary { flex-basis: 100% }
   .preference { flex-wrap: wrap; gap: 6px }
   .reminders div { flex-basis: 160px }
   .preference:last-of-type { padding-top: 12px }
@@ -435,21 +544,213 @@ details + details { border-top: 0 }
   summary small + svg:last-child { grid-column: 2; grid-row: 1 / 3 }
   .ledger { font-size: .81rem }
   .ledger :is(td,th) { padding-inline: 2px }
-  .scroll .ledger { min-width: 390px }
   .month h1 button { gap: 4px }
 }
 @media (max-height: 540px) {
   dialog .heading, .send { position: static }
 }
 @media (max-width: 380px) {
+  #panel-Summary .amounts > div { flex-wrap: wrap; gap: 0 8px }
+  #panel-Summary .amounts dd { margin-left: auto }
   .wrap, #workspace { width: calc(100% - 16px) }
   .bar { gap: 6px }
   .bar img { margin-right: 18px }
-  nav button svg { display: none }
+  nav button:not([aria-label]) svg { display: none }
   .month h1 { font-size: 1.25rem }
-  .actions:has(#thisMonth) button:not(.invoiceDue) svg { display: none }
+  .actions:has(#thisMonth) :is(#mark,#refresh) svg { display: none }
   .day strong { font-size: .78rem }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important }
+}
+
+.actions button[aria-pressed], nav [aria-label] { width: 44px; padding: 0; flex: none }
+.actions [aria-pressed=true] { border-color: var(--focus); background: var(--clear) }
+#syncState button.plain { min-height: 24px; padding: 0 6px; text-decoration: underline }
+.headingTotals, .command, .checklist > div { justify-content: space-between }
+.finder { flex-wrap: nowrap; min-height: 48px; margin-bottom: 12px }
+.finder input { flex: 1 }
+.finder label { gap: 0 }
+.finder small { min-width: 9em; text-align: right }
+.finder button { width: 44px; padding: 0 }
+.day.dim:not(:focus,:hover) { opacity: .38 }
+#details .dayScroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain }
+.dayScroll .entries { margin-inline: 0; padding: 0; overflow: visible }
+.entries .toggleSpaces { display: flex; margin-left: auto; font-size: .88rem; padding: 0 4px }
+.dayTools { margin-bottom: 12px }
+.dayTools button:last-child { margin-left: auto }
+.issue { display: flex; flex-wrap: wrap; gap: 4px; align-items: center }
+.issue button.plain { min-height: 32px; width: 32px; padding: 0; color: var(--muted) }
+.issue svg { width: 16px }
+.privateNote { overflow-wrap: anywhere; margin: 0 0 12px }
+.privateNote b { display: block; color: var(--ink) }
+.impact { background: var(--paper); padding: 12px; border-radius: 8px; font-size: .9rem }
+.impact p { margin: 8px 0 0 }
+.planLink { width: 100%; margin-bottom: 16px }
+.planLink svg:last-child { margin-left: auto }
+dialog[data-view=planner] { width: min(920px, 96vw); padding-block: 16px; scroll-padding-top: 74px }
+#planner-content { min-height: min(500px, 70dvh) }
+#planner-content [role=tablist] { margin-bottom: 16px }
+.planFields { display: grid; grid-template-columns: 1.4fr 1fr 2.2fr; gap: 16px; align-items: start; margin-bottom: 8px }
+.planDates { border: 0; min-width: 0 }
+@media (min-width: 821px) {
+  .planDates[open] summary { display: none }
+  dialog[data-view=planner] { max-height: 96dvh }
+  #planner-modal .heading { margin-bottom: 4px }
+}
+.planDates > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.planDates:not([open]) > div { display: none }
+.weekendFilter { justify-content: space-between; font-size: .94rem }
+.weekendFilter label, .editList label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer }
+.weekendFilter input, .editList input { width: 18px; height: 18px; min-height: 0; accent-color: var(--focus); flex: none }
+.planOptions { margin-top: 16px; display: grid; grid-template-columns: 46% minmax(0,1fr); align-items: start }
+.breakList { max-height: min(48dvh, 470px); overflow: auto; padding: 0 18px 4px 4px; margin-left: -4px; scroll-padding-top: 36px }
+.breakRow { display: grid; grid-template-columns: 1fr 64px 48px; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; text-align: center }
+.breakRow > :first-child { text-align: left }
+div.breakRow { font-size: .84rem; color: var(--muted); position: sticky; top: 0; background: var(--surface); padding-block: 5px }
+button.breakRow { min-height: 62px; border-color: transparent; margin-bottom: 3px; font-size: .94rem }
+button.breakRow small { font-size: .82rem; font-weight: 400; margin-top: 3px }
+button.breakRow b { font-size: 1.2rem }
+button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var(--clear) }
+.breakDetail { padding-left: 24px; border-left: 1px solid var(--line); font-size: .94rem }
+.breakDetail h3 { font-size: 1.3rem; line-height: 1.25; margin: 0 0 3px; letter-spacing: -.02em }
+.breakDetail > p:first-of-type { color: var(--success); font-weight: 600 }
+.breakGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 16px 0 8px; max-height: 200px; overflow: auto; text-align: center }
+.breakGrid span { color: var(--muted); font-size: .82rem }
+.breakGrid b { background: var(--calendar); border-radius: 6px; min-height: 36px; display: grid; place-items: center; font-size: .87rem }
+.breakGrid .book, .breakKey span:first-child::before { background: var(--ink); color: var(--surface) }
+.dark .breakGrid .book, .dark .breakKey span:first-child::before { background: var(--lime); color: var(--brand) }
+.breakKey { display: flex; gap: 16px; margin-bottom: 12px; font-size: .81rem; color: var(--muted) }
+.breakKey span::before { content: ""; display: inline-block; vertical-align: middle; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; background: var(--calendar); outline: 1px solid var(--line) }
+.breakDetail form { margin-top: 12px; gap: 10px }
+.planActions { margin-top: 10px; gap: 4px }
+.planActions button { flex: auto; padding-inline: 8px }
+.nextWeekend { margin: 6px 0 0; color: var(--focus); font-size: .9rem }
+@media (max-width: 820px) {
+  .planFields { grid-template-columns: 1.5fr 1fr; gap: 6px 12px }
+  .planDates { grid-column: 1/-1 }
+  .planDates > summary { display: flex; flex-wrap: wrap; font-size: .87rem; gap: 4px; min-height: 44px }
+  .planDates summary small { margin-left: auto }
+  .nextWeekend { display: none }
+  .planDates[open] summary svg { transform: rotate(180deg) }
+  .planOptions { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 6px }
+  .breakList { max-height: 201px; padding-right: 4px; margin-right: -4px }
+  .breakDetail { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0 }
+  .breakDetail h3 { font-size: 1.1rem }
+  button.breakRow { min-height: 50px }
+  #planner-content [role=tablist] { margin-bottom: 12px }
+}
+@media (max-width: 480px) {
+  dialog[data-view=planner] { padding-inline: 12px; max-height: 96dvh }
+  .planFields { grid-template-columns: minmax(0, 1fr) 100px; gap: 4px 8px }
+  .planFields label, .planDates summary, .planDates small { font-size: .8rem }
+  .planFields :is(input, select) { padding-left: 6px; font-size: .9rem }
+  .planDates > div { grid-template-columns: 1fr }
+  .breakRow { grid-template-columns: 1fr 54px 38px; padding-inline: 5px }
+  div.breakRow, button.breakRow small { font-size: .76rem }
+  button.breakRow { font-size: .85rem }
+  .breakGrid { gap: 2px }
+  .breakGrid b { font-size: .77rem }
+  .planActions button { font-size: .82rem }
+}
+.simDays { margin-block: 20px }
+button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
+.simDays + .checklist > div, .carry { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px }
+.simDays + .checklist > div:nth-child(3) { border-top: 1px solid var(--line); padding-top: 12px }
+.carry { margin-top: 6px; color: var(--muted); font-size: .88rem }
+.carry b { color: var(--ink) }
+.comparison { border-block: 1px solid var(--line); margin-block: 20px 10px; padding-block: 16px }
+.comparison h3 { font-size: 1rem; margin: 0 0 6px }
+.comparison .command { justify-content: space-between }
+.editList { overflow: auto; max-height: 48dvh }
+.editList label { padding: 10px; border-radius: 8px }
+.editList label.included { background: var(--clear) }
+.historyLink { margin: -8px 0 12px }
+#workspace.full { width: calc(100% - 32px) }
+.full .layout { display: block }
+#days { touch-action: pan-y pinch-zoom }
+@media (min-width: 961px) and (min-height: 821px) {
+  .full button.day { min-height: calc((100dvh - 306px) / var(--weeks)) }
+}
+@media (max-width: 1190px) {
+  .actions { gap: 5px }
+  .actions button { padding-inline: 8px }
+  .actions:has(#thisMonth) :is(#mark,#refresh) svg { display: none }
+}
+@media (min-width: 961px) and (max-width: 1110px) {
+  .actions:has(.invoiceDue) button.invoiceDue { max-width: 160px; padding-block: 2px }
+}
+@media (max-width: 730px) {
+  .actions:has(#thisMonth) #thisMonth { flex-basis: 100% }
+  .actions :is(#mark,#refresh) svg { display: none }
+}
+@media (max-width: 400px) {
+  .actions button { padding-inline: 5px; font-size: .84rem }
+  .actions #refresh:has(span), nav :is(#settings,#lock) { flex: none; width: 44px; padding: 0 }
+  .actions #refresh:has(span) svg, nav :is(#settings,#lock) svg { display: block }
+  .actions #refresh span, nav button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  #workspace.full { width: calc(100% - 16px) }
+  .bar:has(nav) .spacer { display: none }
+  .bar:has(nav) { justify-content: space-between; column-gap: 24px }
+  .bar:has(nav) img { margin-right: 0 }
+}
+.toast { display: flex; align-items: center; gap: 16px; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 10px; padding: 10px 16px; width: max-content; max-width: 95vw }
+.toast button { color: var(--ink) }
+.command { width: 100%; margin-top: 4px; text-align: left }
+.flag { border-top: 1px solid var(--line); font-size: .9rem; gap: 6px }
+.flag span { flex: 1 1 140px }
+.flag button.plain { text-decoration: underline; padding-left: 0 }
+.checklist { display: grid; gap: 12px; margin: 4px 0 16px }
+.checklist > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px }
+.checklist dd { font-size: .92rem }
+#panel-App details[open] { padding-bottom: 14px }
+.yearBars { display: grid; grid-template-columns: repeat(12, 1fr); margin: 10px 0; font-size: clamp(.65rem, 3vw, .8rem); text-align: center }
+.yearBars svg { display: block; width: 100%; height: 92px; fill: var(--focus); stroke: none; border-bottom: 1px solid var(--line) }
+.yearBars rect + rect { fill: var(--muted) }
+.barKey::before, .barKey span::before { content: ''; display: inline-block; width: 10px; height: 10px; background: var(--focus); margin-right: 5px }
+.barKey span::before { background: var(--muted); margin-left: 12px }
+.leave progress { width: 100%; accent-color: var(--focus) }
+.projectTotals { display: grid; grid-template-columns: minmax(60px, 1fr) minmax(0, 2fr) max-content; gap: 12px; font-size: .9rem; text-align: right }
+.projectTotals > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center }
+.projectTotals b { text-align: left; overflow-wrap: anywhere }
+.projectTotals progress { width: 100%; accent-color: var(--success) }
+@media (max-width: 520px) {
+  .yearBars svg { height: 64px }
+  .yearBars { margin-bottom: 0 }
+  #panel-Overview .yearHeading { margin-block: 14px 8px; padding-top: 12px }
+  .scroll .ledger { min-width: 470px }
+  .scroll button.plain { padding-inline: 5px }
+}
+@media (max-height: 735px) {
+  dialog[data-view=year] { padding-block: 8px }
+  [data-view=year] .heading { padding-top: 8px; margin-top: -8px; top: -8px }
+  [data-view=year] [role=tablist] { margin-bottom: 8px }
+  [data-view=year] small { font-size: .81rem; line-height: 1.35 }
+  .scroll button.plain { min-height: 25px }
+  .yearStats { margin-top: 6px; padding-top: 6px }
+}
+@media (min-width: 961px) and (max-width: 1190px) {
+  .actions:has(.invoiceDue) { gap: 5px }
+  .actions:has(.invoiceDue) button { font-size: .86rem; padding-inline: 8px }
+  .actions:has(.invoiceDue) :is(#mark,#refresh) svg { display: none }
+}
+@media (min-width: 961px) and (max-height: 820px) {
+  .finder { margin-bottom: 8px }
+}
+@media (max-width: 730px) {
+  .finder { display: grid; grid-template-columns: 1fr auto }
+  .finder button { grid-column: 2; grid-row: 1 }
+  .finder small { min-width: 0; max-width: 110px }
+  .finder label { min-width: 0 }
+  .finder select { font-size: .87rem }
+}
+@media (max-width: 470px) {
+  .wrap.bar { width: calc(100% - 16px) }
+  nav button { font-size: .86rem }
+  nav { gap: 4px }
+  .actions:has(#thisMonth) { gap: 4px }
+  .actions:has(#thisMonth) button { font-size: .84rem; padding-inline: 5px }
+}
+@media (min-width: 401px) and (max-width: 470px) {
+  nav :is(#settings,#lock) svg { display: none }
 }

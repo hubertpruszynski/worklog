@@ -57,7 +57,7 @@ Open the deployed site online. In Safari on macOS Sonoma or newer, choose **File
 
 An open tab checks for updates every four hours. If the browser suspends the tab, Worklog catches up on missed checks when you return. **Settings → App** shows the release number and an eight-character build fingerprint. Choose **Check for updates** to check manually.
 
-After an upgrade, **What’s new** shows all releases since the last one you acknowledged, newest first. For example, going from v1.1.0 to v1.3.0 shows v1.3.0 and v1.2.0. Open **Settings → App → What’s new** for the full history. New profiles and rebuilds of the same version skip the popup.
+After an upgrade, **What’s new** shows all releases since the last one you acknowledged, newest first. For example, going from v1.1.0 to v1.3.0 shows v1.3.0 and v1.2.0. Expand a version, then a feature, to read its notes. Open **Settings → App → What’s new** for the full history. New profiles and rebuilds of the same version skip the popup.
 
 When an update is ready, **Update to new version** appears in Settings and in the header, even when your profile is locked. Save your changes in all tabs before clicking it. The app activates the new version and reloads.
 
@@ -80,7 +80,8 @@ When changing updates, caching, or profile storage, test two different productio
 
 1. In your [Atlassian account settings](https://id.atlassian.com/manage-profile/security/api-tokens), select **Create API token with scopes**, choose Jira, and grant `read:jira-user` and `read:jira-work`.
 2. Enter your Atlassian email address and token in Worklog. Choose **B2B** and enter your monthly net rate in PLN, or choose **UoP** for an employment contract. Create a separate local password of at least 10 characters.
-3. In **Settings → Profile**, edit the name used in reports. Switch to **Jira** to replace an expired token or add issues under **Extra Jira issue keys**. JQL searches only the latest 1,000 worklogs per issue. Worklog fetches the listed issues directly and counts duplicate entries only once. **Save settings** applies edits from both tabs.
+3. Check **Token expiry date** against Atlassian. For a new token, Worklog suggests 365 days from today. This is an estimate, not a date returned by Jira. For an existing token, enter the actual expiry in **Settings → Jira**. Worklog shows an in-app warning starting 14 days before that date.
+4. In **Settings → Profile**, edit the name used in reports. Switch to **Jira** to replace an expired token or add issues under **Extra Jira issue keys**. JQL searches only the latest 1,000 worklogs per issue. Worklog fetches the listed issues directly and counts duplicate entries only once. **Save settings** applies edits from both tabs.
 
 Your browser must allow IndexedDB and connections to `https://api.atlassian.com`. If sync fails, check the token's expiry date and scopes, your access to the issues, and any CORS or CSP errors in the browser. After correcting the settings, click **Refresh**.
 
@@ -94,11 +95,17 @@ Network errors, timeouts, rate limits and temporary server failures trigger up t
 
 The first time you open Worklog, it shows the current month in Warsaw. After that, it restores the last month you selected for that profile. Each entry counts toward the day it started in `Europe/Warsaw`, even if it ended after midnight.
 
-Click a date to see totals by Jira space, using the prefix of each issue key. Expand a space for issue titles, durations and individual worklog comments. Click **Expand day** next to **Edit day** for a larger view with all spaces open. Press Escape to return. Comments are stored in the encrypted snapshot and excluded from the TSV, email and portable backup.
+Click a date to see totals by Jira space, using the prefix of each issue key. Worklog remembers the selected date for each month. Expand a space for issue titles, Warsaw start times, durations and worklog comments. Use the copy icon beside an issue key to copy it. **Expand day** opens a larger view where you can move between days, edit the schedule and expand or collapse all spaces. Press Escape to return. Comments are stored in the encrypted cache and excluded from the TSV, email and portable backup.
 
-A highlighted day number marks today. An outline around the whole cell marks the selected day. Click **This month** to return to the current month. The status bar above the calendar identifies a **Past month** or **Future month**. For a past B2B month, **Invoiced** means you checked **Invoice issued**. Any missing hours remain visible.
+Press `/` to find worklogs by issue key, space, title or comment. Combine the text with a filter for missing hours, overtime, leave, weekend work or potential duplicates. Non-matching days dim. The search bar counts matching days and hours; billing and exports still cover the whole month. Press Enter in the search field to select the first match.
 
-The status bar compares all hours logged in the month against a target of eight hours per scheduled workday. For the current month, the target covers workdays through yesterday in Warsaw. For past months, it covers the entire month. **Required** in the summary always shows the full monthly target. Overtime and work on weekends or public holidays offset shortfalls. At 152 of 152 hours, for example, there is no missing-hours alert.
+Open **Settings → Help** for keyboard shortcuts. Use **Cmd+K** or **Ctrl+K** for Quick actions. Outside dialogs and text fields, `T` goes to today, `R` refreshes Jira and the arrow keys move by day or week. Left and right also work in the expanded day view.
+
+A highlighted day number marks today. An outline marks the selected day. Swipe across the calendar on a touch screen to change months. Click **Current month** to return. Press `F` or use the expand icon in the header to hide the side panel and open selected days in a dialog. Press Escape to return. The status bar identifies a **Past month** or **Future month**. For a past B2B month, **Invoiced** means you checked **Invoice issued**.
+
+**Required** is eight hours per scheduled workday for the full month. The status bar counts all logged time, including overtime and work on days off. It checks hours due through yesterday in Warsaw for the current month, the full target for past months and zero for future months.
+
+**Plan** adjusts that target only if the immediately preceding calendar month was submitted and closed. A 3 h shortfall adds 3 h to the plan; a 3 h surplus subtracts 3 h. The balance uses submitted hours minus that month's unadjusted requirement. It affects progress, alerts and forecasts, never Jira entries, invoices or the annual total. Reopening the previous month removes the adjustment. For older reports, Worklog shows **unavailable** if it cannot verify the original totals.
 
 Day colors show individual results regardless of the monthly balance:
 
@@ -108,17 +115,36 @@ Day colors show individual results regardless of the monthly balance:
 
 All entries count toward the total and appear in the TSV. A separate warning about work logged on leave does not block the export.
 
-Double-click a date or select **Edit day** in the details panel. Use **Mark days** for a range within the displayed month. Choose **Time off for extra work** for a day off such as a Monday after working on Saturday. Leave and time off skip non-working days. You can manually mark a date as a working day or public holiday. **Use calendar** restores the default Polish work calendar.
+Double-click a date or select **Edit day** to change the schedule or add a private note. Notes stay out of reports and email. To select a range, click the first day and Shift-click the last, or use **Mark days** and set both dates, even across months or years.
 
-**Month totals** shows the hours still needed for the full month and the daily average needed over the remaining scheduled days, including today. Once you reach the target, it shows your surplus.
+Paid leave, unpaid leave and **Time off for extra work** skip Saturdays, Sundays, Polish public holidays and manually marked holidays. A working-day override does not turn a weekend or Polish holiday into a leave day. Use time off for extra work for a day such as a Monday after working on Saturday. **Use calendar** restores the default Polish work calendar.
+
+Before saving, review the skipped days, hours and B2B invoice changes by month and the paid leave balance for each year. Exceeding an allowance shows a warning. Choose **Undo** after saving or **Undo last calendar change** in Quick actions. To undo several edits, open **Mark days → Calendar history** and select the oldest change to reverse. Worklog retains the last 20 edits to marks and notes.
+
+**Month totals** shows the hours left and the average needed over the remaining scheduled days, including today. Based on completed days, it estimates the date you will meet the plan or the shortfall at month-end. If you are ahead, it shows how much shorter today can be if you log eight hours on each later workday.
 
 **Balance** on desktop and **Monthly summary → Breakdown → Weekly balance** compare logged hours with scheduled hours for completed days only. Each Monday–Sunday week starts no earlier than the first of the month and ends no later than yesterday in Warsaw. Today’s hours and target are both excluded. **OK** means the weekly target so far is met, **Short** shows a deficit, and a dash means there are no completed days or no data.
 
 ### Year overview and leave
 
-Click the month name to open **Year overview**. Select a month to open its calendar. The table shows saved hours, full targets, balances and invoice status. **Sync other months** reads past and current months for the displayed year, skipping the open calendar month. It saves totals only after all requested months succeed. A dash in **Logged** means the month has not been synced.
+Click the month name to open **Year overview**. Switch tabs with a click or the left and right arrow keys. Changing the year keeps the current tab.
 
-To set your annual allowance, open a month in that year and enter **Paid leave allowance** in **Settings → Profile**. Expand **Paid leave** in the year overview for dates. Paid days through today count as used; future paid days count as planned. Both reduce the remaining allowance. Unpaid leave and time off for extra work are listed separately.
+- **Overview** shows the average per worked day, weekends worked, issued B2B net amounts and a monthly chart. The year-to-date balance uses the target through yesterday for months with daily totals. The chart and table use full monthly targets.
+- **Months** shows hours, balances, invoices and closing statuses. Click a month to open its calendar. A dash in **Logged** means no saved data.
+- **Leave** shows your remaining allowance, dates and the leave planner.
+- **Projects** shows time by Jira space.
+
+**Sync other months** loads missing or outdated months through the current month, skipping the open calendar month, which refreshes separately. Each completed month is saved immediately. After cancellation or a failure, try again to resume, skipping still-fresh results. **Download year TSV** requires all elapsed months in that year to have synced within five minutes. It includes monthly totals, statuses and time by space. Hiding amounts also removes the net column from the file.
+
+To set your annual allowance, open a month in that year and enter **Paid leave allowance** in **Settings → Profile**. Paid days through today count as used; future paid days count as planned. Both reduce the remaining allowance. Unpaid leave and time off for extra work are listed separately.
+
+### Plan leave
+
+Click **Plan leave** above the calendar or press `P`. Search up to two years at a time. Choose **Longest break** to set a paid leave budget or **Fewest leave days** to set a minimum trip length, such as 14 consecutive days.
+
+Compare up to five non-overlapping alternatives. For example, in Poland, 30 October–14 November 2027 gives 16 days off for 8 paid days with a standard schedule. Select a row to see the dates, hours and remaining allowance. **Long weekends** lists breaks over the next 12 months, including those that need just one day to bridge a gap. Select **No extra leave only** for free breaks.
+
+**Save plan** keeps an alternative in **Saved** without changing your allowance. **Calendar (.ics)** downloads a private all-day event for the entire break to import into Apple Calendar or Google Calendar. Only **Add paid leave** marks new paid days in Worklog. It does not submit a leave request. Use **Undo** to reverse the change.
 
 ### Contracts and invoice amounts
 
@@ -128,6 +154,8 @@ Contract and rate changes in **Settings → Profile** apply from the selected mo
 
 Worklog rounds only the final amount to the nearest 0.01 PLN. Time off for extra work reduces required hours but does not change the daily rate. For example, with 21 working days, one day off for extra work, and one day of unpaid leave, the invoice amount is 20/21 of the monthly rate. UoP contracts have no invoice.
 
+For B2B, click the unpaid count in **Month totals** or open **Unpaid leave calculator** in Quick actions. Enter additional unpaid days to compare the current net amount, reduction, new net amount and required hours without editing the calendar.
+
 Click any displayed amount to replace all amounts with **Hidden**. Click **Hidden** to show them again. Your profile remembers this choice. To edit the rate, show the amount in **Settings → Profile** and click the pencil icon.
 
 The copy button next to a visible **Net invoice** copies a plain number with two decimal places, such as `12345.67`.
@@ -136,17 +164,30 @@ The copy button next to a visible **Net invoice** copies a plain number with two
 
 **Monthly summary** refreshes Jira when the saved data reaches five minutes old, including while the dialog is open. Wait for the refresh before exporting. If it fails, choose **Retry**.
 
-Check totals, invoice status, warnings and the email preview under **Summary**. **Possible duplicates** flags distinct entries with the same issue, start and duration. Review them in Jira; they still count in the totals and export.
+Open **Monthly summary → Summary** to resume the first unfinished step for this month. Select any completed step to revisit it.
+
+1. **Review** the hours and leave. For B2B, expand **Net invoice** to check the calculation. Confirm the hours and, if applicable, the net amount. Shortfalls and warnings are advisory.
+2. **Report** shows the file name, your name and the worklog count. Choose **Download TSV**. Worklog records the download time. Each row contains `Date`, `Name`, `Issue key`, `Issue summary` and `Duration` (`HH:MM`, with seconds when needed). Format the spreadsheet total as `[h]:mm:ss`.
+3. **Invoice** (B2B only) lets you copy the net amount, billing month, period end and today's Warsaw date. Issue the invoice in your own app, check the issue date and select **Invoice issued**. The wizard skips this step if the same amount was already confirmed.
+4. **Email** shows a preview. Choose **Copy email** or **Open in Gmail**, attach the TSV and any B2B invoice, then send the message yourself. Check the confirmation only after sending. Opening a draft does not mark the month as submitted.
+
+For an optional shortcut, go to **Settings → Profile**, choose **Use iFirma** or enter an HTTPS address, then **Save settings**. The Invoice step opens that address in a new tab without sending billing details. In iFirma, you can choose **Wystaw podobną** on a previous invoice and update the dates and amount. Leave the address blank to use just the copy buttons.
+
+**Worklog health** flags entries over 12 hours, days over 24 hours, future entries, work on leave, possible duplicates with the same issue, start and duration, and changes since submission. Click a date or Jira key to investigate, then mark the warning **Reviewed**. All distinct entries still count in the totals and export.
 
 Under **Breakdown**, expand **Jira projects** for time by project and issue. **Changes since previous sync** compares two consecutive successful reads of the same month by Jira worklog ID.
 
-Download the TSV, then choose **Copy email** or **Open in Gmail**. The TSV contains one row per entry with `Date`, `Name`, `Issue key`, `Issue summary` and `Duration` (`HH:MM`, with seconds when needed). To sum durations in a spreadsheet, format the total as `[h]:mm:ss`. Attach the TSV manually and, for B2B, include your invoice. Send the message from your email client.
+### Close a month
+
+After email confirmation, review the timestamps and choose **Close month**. **Month archive** shows submitted hours, leave, the B2B invoice amount and issue date, and any differences from current Jira data. **Download original TSV** retrieves the exact file saved by this browser, even after Jira changes. Reports downloaded before v1.7 have no archived file. If the report changes before submission, confirm the new totals and download a fresh TSV. If the issued amount changes, check the invoice and confirm **Corrected invoice issued** after correcting it.
+
+Later syncs compare each day's worklogs with the submitted report. Changes to your name, contract or calendar also trigger a warning. To correct a closed report, choose **Reopen month**, then **Undo email confirmation** and follow the steps again. Reopening alone keeps the submitted reference.
 
 ## B2B invoice reminders
 
 1. In **Settings → Reminders**, switch **Invoice reminders** to **On** and allow browser notifications for the site. The switch takes effect immediately for your profile. You can turn it on or off without clicking **Save settings**.
 2. Starting on your last scheduled workday of the month, Worklog sends one reminder a day at or after 09:00 Warsaw time, including weekends. It accounts for Polish public holidays, manual calendar changes, leave, and time off for extra work. If you have the entire month off, the invoice becomes due at the start of the next month.
-3. Click **Invoice due** to open the oldest outstanding month. Check **Invoice issued** next to the amount or in the summary to confirm that month's invoice. Uncheck it to resume reminders. Downloading the TSV or opening Gmail does not mark the invoice as issued.
+3. Click **Invoice due** to open the oldest outstanding month's summary. Check **Invoice issued** in the **Invoice** step. Before confirming the email, you can revisit that step and uncheck it to resume reminders. Downloading the TSV or opening Gmail does not mark the invoice as issued.
 
 Tracking starts with the current Warsaw month when you first unlock the profile with this feature, regardless of which month you are viewing. Unconfirmed B2B invoices carry over into later months. One notification covers all outstanding invoices. Worklog encrypts their status in your local profile.
 
@@ -158,29 +199,30 @@ Turn on **Settings → Reminders → Missing hours reminders** separately for ei
 
 ## Local data and offline use
 
-Worklog encrypts each profile's token, settings, calendar changes, monthly totals and most recent fully synced month in IndexedDB. Other unlocked tabs with the same profile pick up saved changes automatically via `BroadcastChannel`. You cannot recover a forgotten local password. Clearing site data removes all local profiles, including settings and calendar changes.
+Worklog encrypts each profile's token, settings, calendar changes, notes, reconciliation history and up to six recently viewed months of worklogs in IndexedDB. Other unlocked tabs with the same profile pick up saved changes automatically via `BroadcastChannel`. You cannot recover a forgotten local password. Clearing site data removes all local profiles, including settings and calendar changes.
 
 - **Lock** locks the profile and removes any saved session key. It also locks the same profile in other open tabs that support `BroadcastChannel`. Your Share hosting session stays active.
-- **Disconnect Jira** removes the local token and saved worklogs. You can revoke the token in Atlassian.
+- **Disconnect Jira** removes the token and cached worklogs. Encrypted reports, leave and settings stay in this browser. You can revoke the token in Atlassian.
 - **Delete local profile** removes the entire profile from this browser.
 
-By default, Worklog asks for your password after each reload. On a trusted device, select **Keep me signed in** when creating or unlocking a profile. The browser remembers one profile across reloads, app updates, and browser restarts until you click **Lock**.
+By default, Worklog asks for your password after each reload. On a trusted device, select **Keep me signed in** when creating or unlocking a profile. The browser remembers one profile across reloads, app updates and browser restarts until it locks. **Settings → App → Local security** lets you change your password or enable automatic locking after 5, 15, 30 or 60 minutes of inactivity. Both a password change and an idle lock end the remembered session and lock that profile across tabs.
 
 For a remembered session, IndexedDB stores a non-exportable Web Crypto key instead of your password. Anyone with access to that browser can open the profile. Other scripts on the same origin as `share.co3.io` (same protocol, host, and port) can use the key to read the data. A separate URL path does not isolate storage.
 
-Worklog syncs when you unlock a profile, switch months, reconnect to the internet, return to the tab after at least five minutes away, or click **Refresh**. Sync stops when you close the tab. Offline, you can review the saved month, edit leave, and calculate the invoice amount. Exporting a TSV and preparing an email require a successful online refresh.
+Worklog syncs when you unlock a profile, switch months, reconnect to the internet, return to the tab after at least five minutes away, or click **Refresh**. Cached entries stay visible while the issue counter advances. **Cancel** stops the refresh without replacing the last complete result. Sync stops when you close the tab. Offline, you can review cached months, edit leave, and calculate invoice amounts. Exporting a TSV and preparing an email require a successful online refresh.
 
 ### Encrypted backups
 
-Save any pending settings, then open **Settings → App → Encrypted backup**. Choose a backup password of at least 10 characters and download the `.backup` file. Keep the password separately. The file includes contract history, rates, name, extra issue keys, selected month, leave and allowances, invoice status and monthly totals. It excludes Jira credentials, session keys, reminder permissions and individual worklogs.
+Save any pending settings, then open **Settings → App → Encrypted backup**. Choose a backup password of at least 10 characters and download the `.backup` file. Keep the password separately. The file includes contract history, rates, name, extra issue keys, selected dates, private notes, leave, saved plans, allowances, invoice and closing history, daily fingerprints and totals. It excludes Jira credentials, session keys, reminder permissions, undo history, archived TSV files and individual worklogs. Check the last download time here or enable a 30-day in-app backup reminder in **Settings → Reminders**.
 
-To restore, connect or unlock the same Jira account, choose **Restore from a file instead**, select the file and enter its backup password. Confirm replacement of the saved settings and history. The current browser's Jira credentials and local password stay in use.
+To restore, connect or unlock the same Jira account, choose **Restore from a file instead**, select the file and enter its backup password. Choose **Preview backup**, check the profile and counts, then **Replace local data**. The current browser's Jira credentials and local password stay in use. The detailed cache refills from Jira.
 
 ## Project structure
 
 - `src/main.jsx`, `src/Account.jsx`, `src/Days.jsx`, `src/Summary.jsx`, and `src/ui.jsx`: React views and forms. `src/Invoices.jsx` handles invoice confirmations and notifications.
 - `src/month.js`: calendar, hour targets, invoice calculations, TSV export, and email text. `test/worklog.test.js` covers the business rules and Jira responses.
 - `src/Overview.jsx` and `src/insights.js`: yearly history, leave, forecasts, weekly balances, project totals, duplicate checks and change comparisons. See `test/insights.test.js`.
+- `src/LeavePlanner.jsx` and `src/planner.js`: comparing breaks and adding paid leave. See `test/planner.test.js`.
 - `src/backup.js`: encrypted profile export and validation on restore.
 - `src/jira.js`: REST requests, pagination, and filtering. `src/useWorklog.js` manages sync and queues writes. `src/vault.js` handles encryption and IndexedDB storage.
 - `src/style.css` and `DESIGN.md`: styles and design guidelines.

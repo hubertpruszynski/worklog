@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { jira, identity, worklogs } from './jira.js'
 import { latest, locks, save } from './vault.js'
-import { compareEntries, monthTotal } from './insights.js'
+import { cacheMonth, compareEntries, monthTotal, savedTotal, snapshotFor } from './insights.js'
 
 export function useWorklog({ vault, data: initial }) {
   const [data, setData] = useState(initial)
@@ -51,6 +51,7 @@ export function useWorklog({ vault, data: initial }) {
 
   function stop() {
     controller.current?.abort()
+    if (sync.state === 'loading') setSync({ state: 'cancelled', message: 'Sync cancelled. Refresh to enable exports.' })
     return pending.current
   }
   const refresh = useCallback(() => {
@@ -58,6 +59,10 @@ export function useWorklog({ vault, data: initial }) {
     setSync({ state: 'loading' })
     setAttempt(n => n + 1)
   }, [])
+  function cancel() {
+    controller.current?.abort()
+    setSync({ state: 'cancelled', message: 'Sync cancelled. Refresh to enable exports.' })
+  }
 
   useEffect(() => {
     let hiddenAt
@@ -89,17 +94,21 @@ export function useWorklog({ vault, data: initial }) {
         if (!signal.aborted) setSync({ state: 'loading', message: `Retry ${attempt} of 2 in ${Math.ceil(delay / 1000)} s…` })
       })
       await identity(request, accountId)
-      const entries = await worklogs(request, accountId, month, extra)
+      const entries = await worklogs(request, accountId, month, extra, (done, count) => {
+        if (!signal.aborted && count) setSync({ state: 'loading', message: `Fetching worklogs · ${done}/${count} issues` })
+      })
+      const saved = await savedTotal(entries, month, data)
       if (signal.aborted) return
-      const snapshot = { month, entries, time: Date.now() }
+      const snapshot = { month, entries, time: saved.time }
       await commit(current => {
         if (current.month !== month || signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-        const previous = current.snapshot
-        if (previous?.month === month) snapshot.changes = compareEntries(previous.entries, entries)
+        const previous = snapshotFor(current, month)
+        if (previous) snapshot.changes = compareEntries(previous.entries, entries)
         const history = { ...current.history }
-        if (previous) history[previous.month] = monthTotal(previous.entries, previous.time)
-        history[month] = monthTotal(entries, snapshot.time)
-        return { snapshot, history }
+        const last = current.snapshot
+        if (last && !history[last.month]) history[last.month] = monthTotal(last.entries, last.time)
+        history[month] = saved
+        return { snapshot, cache: cacheMonth(current, snapshot), history }
       })
       if (!signal.aborted) setSync({ state: 'ready', snapshot })
     }
@@ -113,5 +122,5 @@ export function useWorklog({ vault, data: initial }) {
 
   const available = sync.state === 'ready' && sync.snapshot === data.snapshot &&
     data.snapshot?.month === month && navigator.onLine
-  return { data, sync, available, refresh, commit, stop }
+  return { data, sync, available, refresh, commit, stop, cancel }
 }
