@@ -1,0 +1,16 @@
+# CO3 Worklog
+
+Keep the React app deployable as static Vite files under a dedicated HTTPS path. The browser talks directly to Jira. Use the [project map](README.md#project-structure) to locate the relevant modules.
+
+## Before changing behavior
+
+- **Calendar, billing, or reminders:** read [PRODUCT.md](PRODUCT.md). Use `Europe/Warsaw` for dates. Keep daily status, monthly hours, and B2B proration separate. Check the [invoice example](README.md#contracts-and-invoice-amounts) when changing how days off count.
+- **Jira sync:** follow [Connect Jira](README.md#connect-jira). Use paginated `GET /search/jql` because browser POSTs can fail Jira's XSRF check. Preserve direct issue lookup for the 1,000-worklog search limit. Count each of the signed-in user's worklogs once.
+- **Storage or sessions:** preserve [encrypted profiles and offline access](README.md#local-data-and-offline-use). Keep persistent sign-in opt-in. A failed sync must leave the last complete snapshot intact and exports disabled.
+- **Interface:** follow [DESIGN.md](DESIGN.md) for CO3 styling, layout, and status cues. Keep the UI, TSV headers, email template, and project documentation in English.
+
+## Verify changes
+
+- For code changes, run `npm test` and `npm run build`. Use the [production preview](README.md#run-locally) for browser checks.
+- For calendar layout changes, check a six-week month on desktop and a narrow screen. On desktop, the full month must fit without scrolling. Selecting a day must not move the dates.
+- For changes to updates, caching, or profile storage, [verify an upgrade](README.md#verify-an-upgrade) with an existing profile.
