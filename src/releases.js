@@ -1,22 +1,93 @@
 // Newest first. Profiles created before What's new have no seenRelease.
 export const releases = [
   {
+    version: 'v2.2.2',
+    changes: [
+      ['See what changed', 'Monthly summary now shows which worklog dates, calendar marks or billing details changed since confirmation, download or submission. Jira changes between syncs are listed separately.'],
+      ['Mobile header', 'The CO3 logo and Worklog name stay visible on small screens, even if the logo file is unavailable.']
+    ]
+  },
+  {
+    version: 'v2.2.1',
+    changes: [
+      ['Continue setup after sign-in', 'If Share drops the setup link during sign-in, scan the same QR code inside Worklog or paste the link. No need to enter your Jira credentials again.']
+    ]
+  },
+  {
+    version: 'v2.2.0',
+    changes: [
+      ['Plan a whole year', 'Drag across dates or use Range on your phone. Drafts stay on this device. Check work conflicts, try an extra day off and export every break in one calendar file.'],
+      ['Your day at a glance', 'Open the forecast for a finish time and a seven-day average. Choose the order of the side panel in Settings → Calendar.'],
+      ['Explore your year', 'Year overview → Patterns shows daily hours, streaks and overtime. Finance shows the B2B forecast, rate history and effective hourly rates.'],
+      ['Share across devices', 'Scan a private setup QR code, see which devices sync, review changes by device and check backup integrity in Backup & sync.']
+    ]
+  },
+  {
+    version: 'v2.1.1',
+    changes: [
+      ['School holidays come first', 'Year plan now looks for the full minimum break within both your winter and summer dates before maximizing total time off. Choose No preference to leave a season open.']
+    ]
+  },
+  {
+    version: 'v2.1.0',
+    changes: [
+      ['One plan per year', 'Open Year plan and choose a year to view or edit saved dates. The calendar marks holidays, long weekends and school breaks.'],
+      ['Suggestions that keep your dates', 'Select Suggest to explore breaks within your remaining budget. Hover, focus or tap a break to preview it. Apply adds dates to your draft without booking leave.'],
+      ['One date picker', 'Click or tap anywhere in a date field to choose a day. Use the month and year menus to jump to a different date.']
+    ]
+  },
+  {
+    version: 'v2.0.0',
+    changes: [
+      ['Consistent controls', 'Forms, dialogs and settings now share shadcn/ui controls and the CO3 light and dark themes.'],
+      ['Quick actions', 'Press Ctrl K or ⌘ K to search. Use the arrow keys to pick an action and Enter to run it. On phones, the actions open in a bottom sheet.'],
+      ['Date fields', 'Added a calendar button for selecting dates on desktop.']
+    ]
+  },
+  {
+    version: 'v1.15.0',
+    changes: [
+      ['One leave plan per year', 'Add dates from any planner tab or choose Planned leave in Mark days. Dashed dates on the calendar are tentative. They do not affect your hours, allowance or pay.'],
+      ['Confirm only the dates you need', 'Choose Confirm leave on a planned day or in the planner. Adjust the range and select paid or unpaid leave. Undo returns those dates to the plan.'],
+      ['Private mode', 'Use the eye in the top bar to hide amounts everywhere. Turn it off to edit your monthly net directly in Settings → Invoicing.'],
+      ['Reorganized settings', 'Invoicing holds the contract, rate and invoicing app. Profile has the theme and local security. Version and updates are at the bottom of the sidebar. Find data sources under Help.']
+    ]
+  },
+  {
+    version: 'v1.14.0',
+    changes: [
+      ['Make the year plan yours', 'In Plan leave → Year plan, pick a summer month or use school holidays. Suggestions favor Christmas and school breaks. Select dates to change them, then choose Save plan to keep the year without booking leave.'],
+      ['Find settings faster', 'Use the sidebar or the section menu on your phone. Calendar and Day card now have their own sections.'],
+      ['A quieter day card', 'Switch between Day, Weather and Explore without losing the date. Set your city, private dates and visible sections in Settings → Day card.']
+    ]
+  },
+  {
+    version: 'v1.13.0',
+    changes: [
+      ['Set up another device', 'In Settings → Backup & sync, create a private setup link. Open it on your phone with your local password to connect Jira and Share.'],
+      ['Your year in review', 'After New Year, open Year overview → Recap for highlights, comparisons, a PDF printout and leave carryover.'],
+      ['Plan your next break', 'See the countdown to booked leave and explore a full year of long weekends on one timeline.'],
+      ['More on the day card', 'See the week, day of year, daylight, moon and famous birthdays. Add personal dates under Settings → Day card and enable alerts in Reminders.'],
+      ['Correct Jira entries', 'When writing is enabled, open your worklog with the pencil to edit or delete it. Review the original before confirming deletion.']
+    ]
+  },
+  {
     version: 'v1.12.0',
     changes: [
-      ['Just for fun', 'The day card now picks an unusual celebration for the selected date. Open it for more, or hide Fun holidays under Settings → App → Calendar & side panel.'],
+      ['Just for fun', 'The day card now picks an unusual celebration for the selected date. Open it for more, or hide Fun holidays under Settings → Day card.'],
       ['On this day', 'Open the day card for a random event from Wikipedia. Choose Another event to explore the date without repeats, even offline.']
     ]
   },
   {
     version: 'v1.11.0',
     changes: [
-      ['A page from the calendar', 'Select a day to see Polish name days. Open the day card to add a city for weather and air quality. Hide the card under Settings → App → Calendar & side panel.']
+      ['A page from the calendar', 'Select a day to see Polish name days. Open Settings → Day card to add a city for weather and air quality or hide the card.']
     ]
   },
   {
     version: 'v1.10.0',
     changes: [
-      ['See school breaks', 'Turn on Settings → App → School breaks & holidays. Choose a province for winter break and see underlined dates in the calendar and leave planner.'],
+      ['See school breaks', 'Turn on Settings → Calendar → School breaks & holidays. Choose a province for winter break and see underlined dates in the calendar and leave planner.'],
       ['Check holiday dates', 'Review and correct school breaks by year. OpenHolidays fills gaps in published MEN dates and checks Polish public holidays without changing required hours or invoices.']
     ]
   },
@@ -28,7 +99,7 @@ export const releases = [
       ['Find worklogs across a year', 'Press Y to search issue keys, summaries and comments. Load missing entries for the full year, see frequent issues or compare months under Projects.'],
       ['Optional Jira editing', 'Enable Add and edit my worklogs in Settings → Jira with write:jira-work on your token. Select a day, choose Log time and search by issue key or title. Review each change before saving.'],
       ['Smarter Share sync', 'Linked devices merge independent edits. Worklog checks uploaded backups by decrypting them and fills missing monthly totals for this year and last year while the calendar is open.'],
-      ['Make the calendar yours', 'Search Settings or open App → Calendar & side panel to change density, hide unused controls and choose which totals you see.']
+      ['Make the calendar yours', 'Search Settings or open Calendar to change density, hide unused controls and choose which totals you see.']
     ]
   },
   {
@@ -52,7 +123,7 @@ export const releases = [
     version: 'v1.6.0',
     changes: [
       ['Month closing', 'Confirm your hours and any B2B net amount, download the timesheet, then prepare your email. Worklog remembers the next step for each month.'],
-      ['Invoice details', 'Copy the amount, month and dates from the Invoice step. Add your invoicing app in Settings → Profile or choose Use iFirma. Confirm after issuing the invoice yourself.'],
+      ['Invoice details', 'Copy the amount, month and dates from the Invoice step. Add your invoicing app in Settings → Invoicing or choose Use iFirma. Confirm after issuing the invoice yourself.'],
       ['Calendar navigation', 'Month and year controls now place both arrows to the right of the date.']
     ]
   },
@@ -91,7 +162,7 @@ export const releases = [
       ['Expand day', 'Open a day’s entries and comments in a larger view using the expand icon next to Edit day.'],
       ['Settings', 'Find your profile, Jira connection, reminders and app preferences in separate tabs.'],
       ['Monthly summary', 'Review your timesheet and invoice under Summary. Open Breakdown for weekly balances, projects and sync changes.'],
-      ['What’s new', 'Catch up on every release since your last update. Revisit the history in Settings → App.']
+      ['What’s new', 'Catch up on every release since your last update. Revisit the history in Settings → What’s new.']
     ]
   },
   {

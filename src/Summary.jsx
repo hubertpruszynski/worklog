@@ -1,8 +1,12 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DatePicker } from '@/components/ui/date-picker'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { accounting, email, monthName, shortDate, tsv, unpaidScenario } from './month.js'
 import { Amount, AmountVisibility, Dialog, Icon, Panel, Tabs, downloadFile, timestamp } from './ui.jsx'
 import { InvoiceIssued } from './Invoices.jsx'
-import { analyze, balance, billingKey, changedDates, closingProgress, compact, health, invoiceLink, submissionChanged, weeks } from './insights.js'
+import { analyze, balance, billingKey, changedDates, closingProgress, compact, health, invoiceLink, weeks } from './insights.js'
 
 export function Simulator({ result, contract, close }) {
   const max = result.days.filter(day => day.target && day.regular).length
@@ -11,7 +15,7 @@ export function Simulator({ result, contract, close }) {
   return <Dialog view="simulator" title="Unpaid leave calculator" close={close}>
     <p>{monthName(result.days[0].date.slice(0, 7))} · {result.unpaid.length} unpaid days already marked</p>
     <label className="simDays">Additional unpaid days
-      <input type="number" min="0" max={max} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
+      <Input type="number" min="0" max={max} inputMode="numeric" value={count} onChange={e => setCount(e.target.value)} />
     </label>
     {scenario ? <dl className="checklist" aria-live="polite">
       <div><dt>Current net</dt><dd><Amount cents={result.invoice} /></dd></div>
@@ -24,7 +28,7 @@ export function Simulator({ result, contract, close }) {
 }
 
 function InvoiceAmount({ cents }) {
-  const { hidden } = useContext(AmountVisibility)
+  const hidden = useContext(AmountVisibility)
   return <><Amount cents={cents} />
     {!hidden && <CopyField label="invoice amount" text={(cents / 100).toFixed(2)} />}
   </>
@@ -44,9 +48,9 @@ function CopyField({ label, text }) {
     } catch { setFeedback('Copy unavailable') }
   }
   return <>
-    <button className="plain copyAmount" aria-label={`Copy ${label}`} title={`Copy ${label}`} onClick={copy}>
+    <Button className="plain copyAmount" aria-label={`Copy ${label}`} title={`Copy ${label}`} onClick={copy}>
       <Icon name={feedback === 'Copied' ? 'check' : 'duplicate'} />
-    </button>
+    </Button>
     {feedback && <small role="status">{feedback}</small>}
   </>
 }
@@ -66,11 +70,11 @@ export function Totals({ result, known, contract, children, showCalculation = fa
     {children}
     <dl className="amounts">
       {!display.hideLeave && <div><dt>Leave</dt><dd>{result.paid.length} paid · {simulate && result.invoice != null
-        ? <button className="plain simulate" title="Unpaid leave calculator" aria-label="Unpaid leave calculator" onClick={simulate}>{result.unpaid.length} unpaid <Icon name="right" /></button>
+        ? <Button className="plain simulate" title="Unpaid leave calculator" aria-label="Unpaid leave calculator" onClick={simulate}>{result.unpaid.length} unpaid <Icon name="right" /></Button>
         : `${result.unpaid.length} unpaid`}</dd></div>}
       {!display.hideInvoice && contract.type === 'B2B' && <div>
-        <dt>{calculation ? <button className="plain formula" aria-expanded={expanded} aria-controls="invoiceCalculation"
-          onClick={() => setExpanded(!expanded)}>Net invoice <Icon name={expanded ? 'down' : 'right'} /></button> : 'Net invoice'}</dt>
+        <dt>{calculation ? <Button className="plain formula" aria-expanded={expanded} aria-controls="invoiceCalculation"
+          onClick={() => setExpanded(!expanded)}>Net invoice <Icon name={expanded ? 'down' : 'right'} /></Button> : 'Net invoice'}</dt>
         <dd>{result.invoice === null ? 'No working days' : <InvoiceAmount key={result.invoice} cents={result.invoice} />}</dd>
       </div>}
     </dl>
@@ -82,9 +86,22 @@ export function Totals({ result, known, contract, children, showCalculation = fa
 
 const describe = e => `${timestamp(e.time)} · ${e.key} · ${compact(e.seconds)}`
 
-function Insights({ result, projects, changes }) {
+function ReportChanges({ changes, go }) {
+  const { since, worklogs, fields, calendar } = changes
+  return <section className="notice reportChanges">
+    <b>Changes since {since === 'confirmation' ? 'report confirmation' : since}</b>
+    {fields.length > 0 && <div>{fields.join(' · ')}</div>}
+    {[['Jira worklogs', worklogs], ['Leave or calendar', calendar]].map(([label, dates]) =>
+      dates.length > 0 && <div key={label}>{label}:
+        {dates.map(date => <Button key={date} className="plain" onClick={() => go(date)}>{shortDate(date)}</Button>)}
+      </div>)}
+  </section>
+}
+
+function Insights({ result, projects, changes, reportChanges, go }) {
   const weekly = weeks(result.days, result.today)
   return <>
+    {reportChanges && <ReportChanges changes={reportChanges} go={go} />}
     <details open={weekly.length > 0}>
       <summary>Weekly balance <Icon name="right" /></summary>
       <small>{weekly.length ? 'Only completed days count, through yesterday in Warsaw.' : 'No completed days in this month yet.'}</small>
@@ -108,8 +125,8 @@ function Insights({ result, projects, changes }) {
       </details>)}
     </details>}
     <details className="changes">
-      <summary>Changes since previous sync <small>{changes?.length ?? 'No comparison'}</small><Icon name="right" /></summary>
-      {!changes ? <small>Sync this month again to compare its entries.</small> : !changes.length ? <small>No changes.</small>
+      <summary>Jira changes since previous sync <small>{changes?.length ?? 'No comparison'}</small><Icon name="right" /></summary>
+      {!changes ? <small>Sync this month again to compare its entries.</small> : !changes.length ? <small>No worklog changes between the last two Jira syncs.</small>
         : changes.map(({ kind, entry, before }) => <p key={entry.id}>
           <b>{kind}</b> {before && <del>{describe(before)}{before.summary !== entry.summary && ` · ${before.summary}`}</del>} {describe(entry)} · {entry.summary}
           {before?.comment !== undefined && before.comment !== entry.comment && ' · Comment changed'}
@@ -122,7 +139,7 @@ function Warnings({ result, go }) {
   const groups = [['No time logged', result.missing], ['Short days', result.short]]
   return groups.filter(([, dates]) => dates.length).map(([text, dates]) =>
     <div key={text}><b>{text}</b><div className="dates">
-      {dates.map(date => <button key={date} className="plain" onClick={() => go(date)}>{shortDate(date)}</button>)}
+      {dates.map(date => <Button key={date} className="plain" onClick={() => go(date)}>{shortDate(date)}</Button>)}
     </div></div>)
 }
 
@@ -133,10 +150,10 @@ function Health({ result, duplicates, update, go, record, hashes }) {
   return flags.length > 0 && <details className={pending.length ? 'review' : ''}>
       <summary>Worklog health <small>{pending.length ? `${pending.length} to review` : 'Reviewed'}</small><Icon name="right" /></summary>
       {flags.map(({ date, label, key, id }) => <div key={id} className="row flag">
-        <button className="plain" onClick={() => go(date)}>{shortDate(date)}</button>
+        <Button className="plain" onClick={() => go(date)}>{shortDate(date)}</Button>
         <span>{label} {key && <a target="_blank" rel="noopener" href={`https://cococo.atlassian.net/browse/${encodeURIComponent(key)}`}>{key}</a>}</span>
-        <label className="issued"><input type="checkbox" checked={reviewed.includes(id)}
-          onChange={e => update({ reviewed: e.target.checked ? [...reviewed, id] : reviewed.filter(value => value !== id) })} />Reviewed</label>
+        <label className="issued"><Checkbox checked={reviewed.includes(id)}
+          onCheckedChange={checked => update({ reviewed: checked ? [...reviewed, id] : reviewed.filter(value => value !== id) })} />Reviewed</label>
       </div>)}
       <small>All distinct Jira entries count. Review long entries over 12 h, totals over 24 h and possible duplicates with the same issue, start and duration.</small>
     </details>
@@ -153,10 +170,10 @@ function InvoiceDetails({ data, result, issueDate, setIssueDate }) {
         <dd>{text}<CopyField label={label.toLowerCase()} text={text} /></dd></div>)}
     </dl>
     {!data.closing?.[data.month]?.sent && <label className="theme">Issue date
-      <input type="date" min="2000-01-01" max="2099-12-31" value={issueDate} onChange={e => setIssueDate(e.target.value)} />
+      <DatePicker value={issueDate} onValueChange={setIssueDate} />
     </label>}
     {url ? <a className="invoiceApp" href={url.href} target="_blank" rel="noopener noreferrer">
-      Open {app} <Icon name="external" /></a> : <small>You can add a shortcut to your invoicing app in Settings → Profile.</small>}
+      Open {app} <Icon name="external" /></a> : <small>You can add a shortcut to your invoicing app in Settings → Invoicing.</small>}
     {app === 'iFirma' && <small>In iFirma, use “Wystaw podobną” on your previous invoice. Check the dates and net amount before issuing.</small>}
   </>
 }
@@ -192,20 +209,20 @@ function Archive({ data, result, record, available, ready, go, update, busy, err
       <div><dt>Email sent</dt><dd>{timestamp(record.sent)}</dd></div>
     </dl>
     {file && file.time === downloaded
-      ? <button disabled={!available} onClick={() => ready() && downloadReport(month, file.text)}>Download original TSV</button>
+      ? <Button disabled={!available} onClick={() => ready() && downloadReport(month, file.text)}>Download original TSV</Button>
       : <small>No original file was stored in this browser for this submission.</small>}
     {available && <section className="comparison">
       <h3>Current Jira · {compact(result.total)} {submitted && `(${balance(result.total - submitted.total)})`}</h3>
       {!baseline ? <small>No submission comparison available.</small> : dates.length ? <>
         <small>Changed since submission · submitted → current</small>
-        {dates.map(date => <button key={date} className="plain command" onClick={() => go(date)}>
+        {dates.map(date => <Button key={date} className="plain command" onClick={() => go(date)}>
           {shortDate(date)} <span>{submitted && `${compact(submitted.daily[date] || 0)} → `}{compact(data.history[month].daily[date] || 0)} <Icon name="right" /></span>
-        </button>)}
+        </Button>)}
       </> : <small>Worklogs match the submission.</small>}
       {record.billing && record.billing !== billingKey(data, month) && <p className="notice">Name, contract or calendar marks changed since submission.</p>}
     </section>}
     <p role="alert">{error}</p>
-    <button className="plain" disabled={busy} onClick={() => update({ closed: null }, true)}>Reopen month</button>
+    <Button className="plain" disabled={busy} onClick={() => update({ closed: null }, true)}>Reopen month</Button>
   </>
 }
 
@@ -222,10 +239,10 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
   const mail = email(month, name, contract.type, result)
   const text = `To: ${mail.to}\nSubject: ${mail.subject}\n\n${mail.body}`
   const saved = known && snapshot.time
-  const { record, steps, next, confirmed, downloaded, changedInvoice, hashes, billing } = closingProgress(data, result)
+  const { record, steps, next, confirmed, downloaded, changedInvoice, hashes, billing, reportChanges } = closingProgress(data, result)
   const { sent, closed } = record
   const [issueDate, setIssueDate] = useState(record.issueDate || result.today)
-  const changed = submissionChanged(data, month)
+  const changed = !!sent && !!reportChanges
   const index = sent ? steps.length : steps.indexOf(next)
   const step = selected && steps.includes(selected) && steps.indexOf(selected) < index ? selected : next
   const done = step === 'Done'
@@ -292,22 +309,26 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
   const times = [[b2b ? 'Hours & amount confirmed' : 'Hours confirmed', record.confirmed],
     ['TSV downloaded', record.downloaded], ['Invoice issued', b2b && (record.issuedAt || data.issued?.[month]), record.issuedNet],
     ['Email sent', sent]]
-  return <Dialog view="summary" title={monthName(month)} close={close}>
-    <Tabs label="Monthly summary" names={['Summary', 'Breakdown']} active={tab} select={setTab} />
+  return <Dialog view="summary" title={monthName(month)} close={close} tabs={[tab, setTab]}>
+    <Tabs label="Monthly summary" names={['Summary', 'Breakdown']} />
     <Panel name="Summary" active={tab}>
       {closed ? <Archive {...{ data, result, record, available, ready, go, update, busy, error }} /> : <>
       <div role="group" className="closingSteps" aria-label="Month closing">
-        {steps.map((label, i) => <button key={label} className="plain" disabled={i > index || busy}
+        {steps.map((label, i) => <Button key={label} className="plain" disabled={i > index || busy}
           aria-current={label === step ? 'step' : undefined} onClick={() => select(label)}>
           <span>{i < index ? <><Icon name="check" /><span className="sr">Completed: </span></> : i + 1}</span>{label}
-        </button>)}
+        </Button>)}
       </div>
       <div className="row closingHeading">
         <h3 ref={heading} tabIndex={-1} aria-live="polite">{title}</h3>
         <small>{done ? monthName(month) : `Step ${position + 1} of ${steps.length}`}</small>
       </div>
-      {changed && <p className="notice">Worklogs, billing or leave changed after submission. Check your report before correcting it.</p>}
-      {!sent && record.confirmed && !confirmed && known && <p className="notice">Your report changed. Confirm the new totals and download a fresh TSV.</p>}
+      {reportChanges && known && <div className="notice reportChanges">
+        {changed ? 'The month changed after submission. Review the differences before correcting it.'
+          : confirmed ? 'The previous download is out of date. Download a fresh TSV.'
+            : 'Details changed since you confirmed this month. Review the totals and download a fresh TSV.'}
+        <Button className="plain" onClick={() => setTab('Breakdown')}>View changes <Icon name="right" /></Button>
+      </div>}
       {changedInvoice && <p className="notice">{!done && <>Issued net: <Amount cents={record.issuedNet} />. </>}The amount has changed. Check the invoice and update its confirmation.</p>}
       {step === 'Review' && <>
         <Totals result={result} known={known} contract={contract} showCalculation />
@@ -327,7 +348,7 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
           <div><dt>Worklogs</dt><dd>{entries.length} · {compact(result.total)}</dd></div>
           {record.downloaded && <div><dt>Last download</dt><dd>{timestamp(record.downloaded)}</dd></div>}
         </dl>
-        {(downloaded || sent) && <button id="download" disabled={!available || busy || (sent && changed)} onClick={download}>Download again</button>}
+        {(downloaded || sent) && <Button id="download" disabled={!available || busy || (sent && changed)} onClick={download}>Download again</Button>}
       </>}
       {step === 'Invoice' && result.invoice != null && <InvoiceDetails {...{ data, result, issueDate, setIssueDate }} />}
       {step === 'Email' && <>
@@ -337,8 +358,8 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
           <pre>{text}</pre>
         </details>}
         <div className="row compose">
-          <button id="copy" disabled={!available || changed} onClick={copy}>{copied === text ? 'Copied' : 'Copy email'}</button>
-          <button id="gmail" className="primary" disabled={!available || changed} onClick={gmail}>Open in Gmail <Icon name="external" /></button>
+          <Button id="copy" disabled={!available || changed} onClick={copy}>{copied === text ? 'Copied' : 'Copy email'}</Button>
+          <Button id="gmail" className="primary" disabled={!available || changed} onClick={gmail}>Open in Gmail <Icon name="external" /></Button>
         </div>
       </>}
       {done && <dl className="checklist reportInfo">
@@ -352,32 +373,32 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
       </>}
     </Panel>
     <Panel name="Breakdown" active={tab}>
-      {known ? <Insights result={result} projects={projects} changes={snapshot.changes} />
+      {known ? <Insights result={result} projects={projects} changes={snapshot.changes} reportChanges={reportChanges} go={go} />
         : <small>No saved worklogs for this month.</small>}
     </Panel>
     {!available && <div role="status" className="notice">
       {sync.state === 'loading' || synced ? <><span className="spinner" />
         {stale() && `Data from ${timestamp(saved)} is out of date. `}Refreshing Jira, please wait… {sync.message}</>
         : <>{sync.message || 'Reconnect to Jira to download or prepare an email.'}
-          {['failed', 'cancelled'].includes(sync.state) && <button className="plain" onClick={refresh}>Retry</button>}</>}
+          {['failed', 'cancelled'].includes(sync.state) && <Button className="plain" onClick={refresh}>Retry</Button>}</>}
     </div>}
     {tab === 'Summary' && !closed && <div className="send">
       <p role="alert">{error}</p>
       <div className="row">
-        {position > 0 && <button className="plain" onClick={() => select(steps[position - 1])}>Back</button>}
-        {step !== next && <button className="primary" onClick={() => select(null)}>{sent ? 'View status' : `Continue to ${next}`}</button>}
-        {step === 'Review' && !sent && !confirmed && <button className="primary" disabled={!canConfirm}
+        {position > 0 && <Button className="plain" onClick={() => select(steps[position - 1])}>Back</Button>}
+        {step !== next && <Button className="primary" onClick={() => select(null)}>{sent ? 'View status' : `Continue to ${next}`}</Button>}
+        {step === 'Review' && !sent && !confirmed && <Button className="primary" disabled={!canConfirm}
           onClick={() => ready() && update({ confirmed: Date.now(), confirmHashes: hashes, confirmBilling: billing }, true)}>
           {b2b ? 'Confirm hours & net amount' : 'Confirm hours'} <Icon name="right" />
-        </button>}
-        {step === 'Report' && !downloaded && !sent && <button id="download" className="primary" disabled={!available || busy} onClick={download}>Download TSV</button>}
+        </Button>}
+        {step === 'Report' && !downloaded && !sent && <Button id="download" className="primary" disabled={!available || busy} onClick={download}>Download TSV</Button>}
         {step === 'Invoice' && !sent && <InvoiceIssued data={data} commit={commit} changedInvoice={changedInvoice} issueDate={issueDate} />}
-        {step === 'Email' && !sent && <label className="issued"><input type="checkbox" disabled={!available || busy} checked={false}
-          onChange={() => ready() && update({ sent: Date.now(), baseline: record.downloadHashes, billing: record.downloadBilling }, true)} />
+        {step === 'Email' && !sent && <label className="issued"><Checkbox disabled={!available || busy} checked={false}
+          onCheckedChange={() => ready() && update({ sent: Date.now(), baseline: record.downloadHashes, billing: record.downloadBilling }, true)} />
           I sent the email with {b2b ? 'both attachments' : 'the timesheet'}</label>}
-        {done && <button className="plain" disabled={busy} onClick={() => update({ sent: null, billing: null, baseline: null }, true)}>Undo email confirmation</button>}
-        {done && <button className="primary" disabled={busy || !available}
-          onClick={() => ready() && update({ closed: Date.now() }, true)}>Close month</button>}
+        {done && <Button className="plain" disabled={busy} onClick={() => update({ sent: null, billing: null, baseline: null }, true)}>Undo email confirmation</Button>}
+        {done && <Button className="primary" disabled={busy || !available}
+          onClick={() => ready() && update({ closed: Date.now() }, true)}>Close month</Button>}
       </div>
     </div>}
   </Dialog>

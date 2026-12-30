@@ -1,5 +1,8 @@
-import { differences, versionLimit } from './share.js'
-import { Form, Icon, timestamp } from './ui.jsx'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useEffect, useState } from 'react'
+import { differences, listDevices, versionLimit } from './share.js'
+import { Confirm, Form, Icon, timestamp } from './ui.jsx'
 
 function Connect({ cloud }) {
   function connect({ project, apiKey, password, repeat }) {
@@ -10,10 +13,10 @@ function Connect({ cloud }) {
     <summary>Set up Share sync <Icon name="right" /></summary>
     <Form id="connectShare" submit={connect} action="Connect and sync">
       <small>Use your own private project on share.co3.io. Choose a separate password and keep it for other devices. Use the same password if you already have backups here.</small>
-      <label>Share project ID<input name="project" autoComplete="off" required /></label>
-      <label>Project API key<input name="apiKey" type="password" autoComplete="off" required /></label>
-      <label>Share backup password<input name="password" type="password" autoComplete="new-password" minLength={10} placeholder="At least 10 characters" required /></label>
-      <label>Confirm backup password<input name="repeat" type="password" autoComplete="new-password" minLength={10} required /></label>
+      <label>Share project ID<Input name="project" autoComplete="off" required /></label>
+      <label>Project API key<Input name="apiKey" type="password" autoComplete="off" required /></label>
+      <label>Share backup password<Input name="password" type="password" autoComplete="new-password" minLength={10} placeholder="At least 10 characters" required /></label>
+      <label>Confirm backup password<Input name="repeat" type="password" autoComplete="new-password" minLength={10} required /></label>
       <small>The API key and password stay in your encrypted browser profile. Connecting saves the first backup or previews existing data before you choose a version.</small>
     </Form>
   </details>
@@ -22,16 +25,14 @@ function Connect({ cloud }) {
 function VersionChoice({ cloud, data }) {
   const { config, saved, version, revision, heads, conflict, busy, overlaps } = cloud
   const changes = differences(data, saved)
-  function choose(useShare) {
-    if (overlaps) {
-      if (confirm(`Keep the ${useShare ? 'Share' : 'local'} values for conflicting changes and merge the rest?`)) {
-        cloud.run({ config, choice: { revision, saved: useShare ? cloud.remoteChoice : cloud.localChoice } })
-      }
-      return
-    }
-    const message = useShare ? 'Replace settings, calendar and archived reports on this device with this version?'
+  function choice(useShare, action) {
+    const message = overlaps ? `Keep the ${useShare ? 'Share' : 'local'} values for conflicting changes and merge the rest?`
+      : useShare ? 'Replace settings, calendar and archived reports on this device with this version?'
       : 'Save this device as the newest Share version? Other devices will receive it.'
-    if (confirm(message)) cloud.run({ config, choice: { revision, ...(useShare && { version, saved }) } })
+    const values = overlaps ? { saved: useShare ? cloud.remoteChoice : cloud.localChoice } : useShare && { version, saved }
+    return <Confirm action={action} message={message} onConfirm={() => cloud.run({ config, choice: { revision, ...values } })}>
+      <Button className={useShare ? 'primary' : ''} disabled={busy}>{action}</Button>
+    </Confirm>
   }
   return <section className="versionChoice">
     <h3>{!data.share ? 'Backup found' : conflict ? 'Changes on both devices' : 'Review this version'}</h3>
@@ -42,41 +43,71 @@ function VersionChoice({ cloud, data }) {
       : <small>Settings, calendar, totals and reports match.</small>}
     <small>Your current month, selected dates, amount visibility and credentials stay on this device.</small>
     <div className="row">
-      <button className="primary" disabled={busy} onClick={() => choose(true)}>{conflict ? 'Use Share version' : 'Restore this version'}</button>
-      {conflict && <button disabled={busy} onClick={() => choose(false)}>Keep this device</button>}
-      <button className="plain" disabled={busy} onClick={cloud.cancel}>Cancel</button>
+      {choice(true, conflict ? 'Use Share version' : 'Restore this version')}
+      {conflict && choice(false, 'Keep this device')}
+      <Button className="plain" disabled={busy} onClick={cloud.cancel}>Cancel</Button>
     </div>
   </section>
 }
 
+function Devices({ data }) {
+  const [status, setStatus] = useState('Loading devices…')
+  const [devices, setDevices] = useState([])
+  useEffect(() => {
+    const controller = new AbortController()
+    listDevices(data.share, data.accountId, controller.signal).then(result => {
+      setDevices(result)
+      setStatus(result.length ? '' : 'No devices registered yet.')
+    }).catch(() => { if (!controller.signal.aborted) setStatus('Could not load devices. Sync and try again.') })
+    return () => controller.abort()
+  }, [data.share, data.accountId])
+  return <>
+    <small>Last seen updates hourly and after changes. Old browsers or offline disconnects can leave outdated entries.</small>
+    <div role="status">{status}</div>
+    <dl className="checklist">{devices.map(d => <div key={d.id}>
+      <dt>{d.name}{d.id === data.share.deviceId && ' (this device)'}</dt><dd>{timestamp(d.time)}</dd>
+    </div>)}</dl>
+  </>
+}
+
 export function ShareBackup({ data, cloud }) {
+  const [showDevices, setShowDevices] = useState(false)
   const { share } = data
   const { busy, conflict, error, warning, versions, version, config, run } = cloud
   return <div className="shareBackup">
     <div className="row shareHeading">
       <h3>Share sync</h3>
-      {share && <button disabled={busy} onClick={() => run()}>Sync now</button>}
+      {share && <Button disabled={busy} onClick={() => run()}>Sync now</Button>}
     </div>
     <div role="status">{busy ? 'Syncing with Share…' : share ? `Last sync: ${timestamp(share.lastSync)}` : version ? 'Waiting for your choice' : 'Off · Backups stay on this device.'}</div>
     {share ? <small>Last version: {timestamp(share.lastBackup)} · Project {share.project}. New versions are downloaded and decrypted before cleanup. Missing totals for this year and last year load while the calendar is open.</small>
       : !version && <small>Sync changes automatically between devices while Worklog is open and unlocked. Offline edits wait for a connection.</small>}
     <p role="alert">{error || warning}</p>
+    {share?.checks?.[share.head] && <small>Latest backup verified: {timestamp(share.checks[share.head].checked)}</small>}
+    {share && <details onToggle={e => setShowDevices(e.currentTarget.open)}>
+      <summary>Synced devices <Icon name="right" /></summary>
+      {showDevices && <Devices data={data} />}
+    </details>}
     {version && <VersionChoice data={data} cloud={cloud} />}
     {!share && !version && <Connect cloud={cloud} />}
     {(share || conflict) && <>
       <details key={conflict ? 'review' : 'history'} open={conflict && cloud.heads?.length > 1}>
         <summary>Version history <small>{versions?.length ?? ''}</small><Icon name="right" /></summary>
         <small>Share keeps the latest {versionLimit} backups. Each includes all saved years. Restoring an older copy creates a new version.</small>
-        {!versions && <button disabled={busy} onClick={() => run()}>Load versions</button>}
+        {!versions && <Button disabled={busy} onClick={() => run()}>Load versions</Button>}
         <div className="versions">
-          {versions?.map(v => <button key={v.id} disabled={busy || version?.id === v.id}
+          {versions?.map(v => <Button key={v.id} disabled={busy || version?.id === v.id}
             onClick={() => run({ config, id: v.id })}>
-            <span>{timestamp(v.time)}<small>Version {v.sequence} · {Math.ceil(v.size / 1024)} KB{cloud.heads.some(h => h.id === v.id) ? ' · Latest' : ''}</small></span>
+            <span>{timestamp(v.time)}<small>Version {v.sequence} · {Math.ceil(v.size / 1024)} KB{cloud.heads.some(h => h.id === v.id) ? ' · Latest' : ''}</small>
+              {share?.checks?.[v.id]?.device && <small>{share.checks[v.id].device} · {share.checks[v.id].changes.join(', ')}</small>}
+            </span>
             <span>Preview</span>
-          </button>)}
+          </Button>)}
         </div>
       </details>
-      {share && <button className="plain danger" disabled={busy} onClick={cloud.disconnect}>Disconnect Share</button>}
+      {share && <Confirm action="Disconnect Share" message="Stop syncing on this device? Your backups and local data will stay in place." onConfirm={cloud.disconnect}>
+        <Button className="plain danger" disabled={busy}>Disconnect Share</Button>
+      </Confirm>}
     </>}
   </div>
 }

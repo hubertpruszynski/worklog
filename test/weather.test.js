@@ -33,6 +33,8 @@ test('use Warsaw dates through the repeated DST hour, current readings today and
   t.mock.method(globalThis, 'fetch', async url => {
     const params = new URL(url).searchParams
     assert.equal(params.get('timezone'), 'Europe/Warsaw')
+    assert.equal(params.get('latitude'), String(city.latitude))
+    assert.equal(params.get('longitude'), String(city.longitude))
     calls.push(params.get('end_date'))
     return Response.json(params.has('daily') ? {
       daily: { time: ['2026-10-25', '2026-10-26'], temperature_2m_max: [17, 18], weather_code: [63, 0] },

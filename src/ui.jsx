@@ -1,4 +1,9 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { createContext, useContext, useRef, useState } from 'react'
+import { Dialog as Root, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Tabs as TabRoot, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from '@/components/ui/alert-dialog'
 
 export function downloadFile(name, blob) {
   const a = document.createElement('a')
@@ -12,43 +17,29 @@ export function Icon({ name }) {
   return <svg aria-hidden="true"><use href={`#${name}`} /></svg>
 }
 
-export const AmountVisibility = createContext(null)
+export const AmountVisibility = createContext(false)
 
 export function Amount({ cents }) {
-  const { hidden, toggle } = useContext(AmountVisibility)
-  const action = hidden ? 'Show all amounts' : 'Hide all amounts'
+  const hidden = useContext(AmountVisibility)
   const text = hidden ? 'Hidden' : (cents / 100).toLocaleString('en-GB', {
     minimumFractionDigits: 2, maximumFractionDigits: 2
   }) + ' PLN'
-  return <button type="button" className="plain amount" onClick={toggle} title={action} aria-label={`${text}. ${action}`}>
-    <Icon name={hidden ? 'eye-off' : 'eye'} /><span>{text}</span>
-  </button>
+  return <span className="amount">{text}</span>
 }
 
-export function Tabs({ label, names, active, select }) {
-  function navigate(event) {
-    const index = names.indexOf(active)
-    const next = {
-      ArrowLeft: (index + names.length - 1) % names.length,
-      ArrowRight: (index + 1) % names.length, Home: 0, End: names.length - 1
-    }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    select(names[next])
-    event.currentTarget.children[next].focus()
-  }
-  return <div role="tablist" aria-label={label} onKeyDown={navigate}>
-    {names.map(name => <button type="button" className="plain" key={name} id={`tab-${name.replaceAll(' ', '-')}`} role="tab"
-      tabIndex={active === name ? 0 : -1} aria-selected={active === name}
-      aria-controls={`panel-${name.replaceAll(' ', '-')}`} onClick={() => select(name)}>{name}</button>)}
-  </div>
+export function Tabs({ label, names }) {
+  return <TabsList aria-label={label} variant="line">
+    {names.map(name => <TabsTrigger value={name} className="plain" key={name} id={`tab-${name.replaceAll(' ', '-')}`}
+      aria-controls={`panel-${name.replaceAll(' ', '-')}`}>{name}</TabsTrigger>)}
+  </TabsList>
 }
 
-export function Panel({ name, active, children }) {
+export function Panel({ name, active, children, single }) {
   const id = name.replaceAll(' ', '-')
-  return <section role="tabpanel" hidden={name !== active} id={`panel-${id}`} aria-labelledby={`tab-${id}`}>
-    {children}
-  </section>
+  if (single) return <section id={`panel-${id}`} aria-label={name}>{children}</section>
+  return <TabsContent value={name} forceMount hidden={name !== active} id={`panel-${id}`} aria-labelledby={`tab-${id}`} asChild>
+    <section>{children}</section>
+  </TabsContent>
 }
 
 function expandFrom(dialog, origin) {
@@ -67,19 +58,25 @@ function expandFrom(dialog, origin) {
   ], { ...options, duration: 320 })
 }
 
-export function Dialog({ view, title, close, children, origin, tools }) {
+export function Dialog({ view, title, close, children, origin, tools, tabs }) {
   const ref = useRef(null)
   const motion = useRef(null)
+  const previous = useRef(document.activeElement)
+  const sheet = view === 'commands' && matchMedia('(max-width: 720px)').matches
+  const Modal = sheet ? Sheet : Root
+  const Content = sheet ? SheetContent : DialogContent
+  const Title = sheet ? SheetTitle : DialogTitle
   const prefix = ['news', 'day', 'planner'].includes(view) ? `${view}-` : ''
-  useLayoutEffect(() => {
-    const dialog = ref.current
-    dialog.showModal()
-    dialog.querySelector('[data-focus]')?.focus()
-    if (origin) motion.current = expandFrom(dialog, origin.current)
-    return () => dialog.close()
-  }, [origin])
-  function dismiss(event) {
+  function focus(event) {
     event.preventDefault()
+    const dialog = ref.current
+    if (!dialog) return
+    const target = dialog.querySelector('[data-focus]') ?? dialog
+    target.focus({ preventScroll: true })
+    if (origin?.current) motion.current = expandFrom(dialog, origin.current)
+  }
+  function dismiss(event) {
+    event?.preventDefault()
     const animation = motion.current
     if (!animation) return close()
     if (animation.playbackRate < 0) return
@@ -88,16 +85,42 @@ export function Dialog({ view, title, close, children, origin, tools }) {
     animation.play()
     animation.onfinish = close
   }
-  return <dialog id={`${prefix}modal`} ref={ref} data-view={view} aria-labelledby={`${prefix}modalTitle`} onCancel={dismiss}>
+  const body = <div id={`${prefix}content`}>{children}</div>
+  return <Modal open onOpenChange={open => { if (!open) dismiss() }}>
+    <Content showCloseButton={false} asChild {...(sheet && { side: 'bottom' })} aria-describedby={undefined}
+      onOpenAutoFocus={focus} onCloseAutoFocus={event => {
+        event.preventDefault()
+        if (!document.querySelector('[role=dialog]:not([aria-hidden=true])')) previous.current?.focus({ preventScroll: true })
+      }}
+      onEscapeKeyDown={event => {
+        if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown)')) event.preventDefault()
+      }}
+      onPointerDownOutside={event => event.preventDefault()}>
+    <dialog open tabIndex={-1} id={`${prefix}modal`} ref={ref} data-view={view}>
     <div className="row heading">
-      <h2 id={`${prefix}modalTitle`}>{title}</h2>
+      <Title>{title}</Title>
       {tools}
-      <button className="plain" aria-label="Close" id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></button>
+      <Button className="plain" aria-label="Close" id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></Button>
     </div>
-    <div id={`${prefix}content`}>{children}</div>
-  </dialog>
+    {tabs ? <TabRoot asChild value={tabs[0]} onValueChange={tabs[1]} orientation={view === 'settings' ? 'vertical' : 'horizontal'}>{body}</TabRoot> : body}
+    </dialog>
+    </Content>
+  </Modal>
 }
 
+export function Confirm({ action, message, children, onConfirm }) {
+  return <AlertDialog>
+    <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+    <AlertDialogContent className="confirmation">
+      <AlertDialogTitle>{action}?</AlertDialogTitle>
+      <AlertDialogDescription>{message}</AlertDialogDescription>
+      <div className="row">
+        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogAction className="primary" onClick={onConfirm}>{action}</AlertDialogAction>
+      </div>
+    </AlertDialogContent>
+  </AlertDialog>
+}
 export function Form({ id, submit, action, children, secondary }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -117,7 +140,7 @@ export function Form({ id, submit, action, children, secondary }) {
   return <form id={id} onSubmit={send}>
     {children}
     <p role="alert">{error}</p>
-    {action && <button className="primary" disabled={busy}>{busy ? 'Please wait…' : action}</button>}
+    {action && <Button className="primary" disabled={busy}>{busy ? 'Please wait…' : action}</Button>}
     {!busy && secondary}
   </form>
 }

@@ -1,7 +1,10 @@
+import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { contractAt, dueInvoices, hoursCheckDue, localDay, monthName, reminderDue, report } from './month.js'
 import { compact, previousBalance } from './insights.js'
 import { identity, jira, worklogs } from './jira.js'
+import { personalEvents } from './almanac.js'
 
 async function notify(tag, body) {
   const worker = await navigator.serviceWorker?.getRegistration()
@@ -78,10 +81,25 @@ export function useInvoices(data, profile, commit, available) {
     const now = Date.now()
     const date = localDay(now)
     if (date !== today) return setToday(date)
-    if (busy.current || !reminderDue(data, due, now) || window.Notification?.permission !== 'granted') return
+    if (busy.current || window.Notification?.permission !== 'granted') return
+    const personal = personalEvents(data.personalDates, today)
+    const birthdayDue = reminderDue({ reminders: data.personalReminders, notified: data.personalNotified }, personal, now)
+    const invoiceDue = reminderDue(data, due, now)
+    if (!birthdayDue && !invoiceDue) return
 
     busy.current = true
     try {
+      if (birthdayDue) {
+        await commit({ personalNotified: date })
+        try {
+          await notify(`${tag}:personal`, `Today: ${personal.map(d => `${d.type} · ${d.title}`).join(', ')}`)
+          setError('')
+        } catch {
+          await commit({ personalNotified: null })
+          setError('Could not show the personal reminder. Check browser notifications.')
+        }
+      }
+      if (!invoiceDue) return
       // Reserve today's reminder in the encrypted profile. A stale tab cannot claim it.
       await commit({ notified: date })
       try {
@@ -108,7 +126,7 @@ export function useInvoices(data, profile, commit, available) {
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('focus', check)
     }
-  }, [today, data.reminders, data.issued, data.marks, data.contracts])
+  }, [today, data.reminders, data.issued, data.marks, data.contracts, data.personalReminders, data.personalDates])
 
   const active = data.reminders && due.length > 0
   useEffect(() => {
@@ -120,17 +138,16 @@ export function useInvoices(data, profile, commit, available) {
       .catch(() => {})
   }, [active, data.notified, tag])
 
-  return { today, due, error: hoursError || (active ? error : '') }
+  return { today, due, error: hoursError || (active || data.personalReminders ? error : '') }
 }
 
 export function InvoiceIssued({ data, commit, issueDate, changedInvoice = false }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const { month, issued = {} } = data
-  async function toggle(event) {
+  async function toggle(checked) {
     setBusy(true)
     setError('')
-    const checked = event.target.checked
     try {
       await commit(current => ({
         issued: { ...current.issued, [month]: checked },
@@ -144,18 +161,18 @@ export function InvoiceIssued({ data, commit, issueDate, changedInvoice = false 
   }
   return <>
     <label className="issued">
-      <input type="checkbox" checked={!!issued[month] && !changedInvoice} disabled={busy || !/^20\d\d-\d\d-\d\d$/.test(issueDate)} onChange={toggle} />
+      <Checkbox checked={!!issued[month] && !changedInvoice} disabled={busy || !/^20\d\d-\d\d-\d\d$/.test(issueDate)} onCheckedChange={toggle} />
       {changedInvoice ? 'Corrected invoice issued' : 'Invoice issued'}<span className="sr"> for {monthName(month)}</span>
     </label>
     <p role="alert">{error}</p>
   </>
 }
 
-export function ReminderSettings({ enabled, commit, hours = false }) {
+export function ReminderSettings({ enabled, commit, hours = false, personal = false }) {
   const [permission, setPermission] = useState(window.Notification?.permission)
   const [error, setError] = useState('')
   const on = !!enabled && window.Notification?.permission === 'granted'
-  const title = hours ? 'Missing hours reminders' : 'Invoice reminders'
+  const title = personal ? 'Private dates' : hours ? 'Missing hours reminders' : 'Invoice reminders'
   async function toggle() {
     setError('')
     try {
@@ -164,18 +181,19 @@ export function ReminderSettings({ enabled, commit, hours = false }) {
         setPermission(result)
         if (result !== 'granted') return
       }
-      await commit({ [hours ? 'hoursReminders' : 'reminders']: !on })
+      await commit({ [personal ? 'personalReminders' : hours ? 'hoursReminders' : 'reminders']: !on })
     } catch (e) { setError(e.message) }
   }
   return <section className="preference reminders">
     <div>
       <b>{title}</b>
-      <small>{hours ? 'Daily at 09:00 from the third-to-last workday if you’re short on hours through yesterday.' :
+      <small>{personal ? 'At 09:00 on birthdays and anniversaries saved in Day card settings. Notifications include names.' :
+        hours ? 'Daily at 09:00 from the third-to-last workday if you’re short on hours through yesterday.' :
         'Daily at 09:00 from your last workday until you mark the invoice as issued.'}</small>
     </div>
     {!permission ? <small>This browser doesn’t support notifications.</small>
       : permission === 'denied' ? <small>Notifications blocked. Allow them in your browser’s site settings.</small>
-        : <button type="button" role="switch" aria-label={title} aria-checked={on} onClick={toggle}>{on ? 'On' : 'Off'}</button>}
+        : <Switch aria-label={title} checked={on} onCheckedChange={toggle} />}
     <p role="alert">{error}</p>
   </section>
 }

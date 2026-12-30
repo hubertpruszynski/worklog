@@ -1,3 +1,7 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { DatePicker } from '@/components/ui/date-picker'
 import { useEffect, useRef, useState } from 'react'
 import { jira, reviewWorklog, saveWorklog, searchIssues, warsawTime } from './jira.js'
 import { duration, shift } from './month.js'
@@ -59,7 +63,7 @@ function IssuePicker({ data, ready }) {
     }
   }
   return <div className="issuePicker">
-    <label>Jira issue<input data-focus required name="issue" placeholder="Search title or issue key" autoComplete="off"
+    <label>Jira issue<Input data-focus required name="issue" placeholder="Search title or issue key" autoComplete="off"
       role="combobox" aria-autocomplete="list" aria-controls="issueOptions" aria-expanded={!!items.length}
       aria-activedescendant={items[index] ? `issue-${index}` : undefined} value={text} maxLength="100"
       onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => { setOpen(false); setIndex(-1) }}
@@ -101,29 +105,31 @@ export function WorklogEditor({ data, date, log, available, close, done }) {
       done(draft, id)
     } finally { setSaving(false) }
   }
-  const duplicate = draft && data.snapshot?.entries.some(e => e.id !== log?.id && e.key === draft.key &&
+  const duplicate = draft && !draft.remove && data.snapshot?.entries.some(e => e.id !== log?.id && e.key === draft.key &&
     e.time === draft.time && e.seconds === draft.seconds)
-  return <Dialog view="worklog" title={draft ? 'Review Jira change' : log ? 'Edit worklog' : 'Log time'}
+  return <Dialog view="worklog" title={draft?.remove ? 'Delete this worklog?' : draft ? 'Review Jira change' : log ? 'Edit worklog' : 'Log time'}
     close={() => { if (!saving) close() }}>
     {!ready && <p role="alert">Editing is unavailable. Check Settings → Jira and refresh.</p>}
     <div hidden={!!draft}>
-      <Form id="editLog" submit={review} action={ready && 'Review change'}>
+      <Form id="editLog" submit={review} action={ready && 'Review change'}
+        secondary={ready && log && <Button className="danger" type="button" onClick={() => setDraft({ ...log, log, remove: true })}>Delete worklog</Button>}>
         {log ? <p><b>{log.key}</b> · {log.summary}</p> :
           <IssuePicker data={data} ready={ready && !draft} />}
         <div className="pair">
-          <label>Date<input type="date" name="date" required min={first} max={shift(first, -1, 1)} defaultValue={date} /></label>
-          <label>Start · Warsaw<input type="time" name="start" required step={log ? 1 : 60} defaultValue={log ? warsawTime(log.time) : ''} /></label>
+          <label>Date<DatePicker name="date" min={first} max={shift(first, -1, 1)} defaultValue={date} /></label>
+          <label>Start · Warsaw<Input type="time" name="start" required step={log ? 1 : 60} defaultValue={log ? warsawTime(log.time) : ''} /></label>
         </div>
-        <label>Duration (hours:minutes)<input name="duration" required data-focus={log ? '' : undefined}
+        <label>Duration (hours:minutes)<Input name="duration" required data-focus={log ? '' : undefined}
           defaultValue={initial} placeholder="1:30" maxLength="11" /></label>
-        <label>Jira comment (optional)<textarea name="comment" rows="3" maxLength="32767" defaultValue={log?.comment} /></label>
+        <label>Jira comment (optional)<Textarea name="comment" rows="3" maxLength="32767" defaultValue={log?.comment} /></label>
         <small>Jira comments are visible to other users with access to this worklog.</small>
       </Form>
     </div>
-    {draft && <Form id="confirmLog" submit={confirm} action={ready && (log ? 'Update in Jira' : 'Add to Jira')}
-      secondary={<button type="button" onClick={() => setDraft(null)}>Back to edit</button>}>
+    {draft && <Form id="confirmLog" submit={confirm} action={ready && (draft.remove ? 'Delete from Jira' : log ? 'Update in Jira' : 'Add to Jira')}
+      secondary={<Button type="button" onClick={() => setDraft(null)}>Back to edit</Button>}>
       <p><b>{draft.key}</b> · {draft.summary}</p>
-      {log && <small>Before: {log.date} · {warsawTime(log.time)} · {compact(log.seconds)}</small>}
+      {draft.remove ? <b className="Missing">This permanently deletes the original entry. You cannot undo it.</b> :
+        log && <small>Before: {log.date} · {warsawTime(log.time)} · {compact(log.seconds)}</small>}
       <p><b>{draft.date} · {warsawTime(draft.time)} Warsaw · {compact(draft.seconds)}</b></p>
       <p className="logComment" dir="auto">{draft.comment || 'No comment'}</p>
       {log && log.comment !== draft.comment && <small>Replaces the previous comment and its formatting.</small>}

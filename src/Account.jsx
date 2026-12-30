@@ -1,67 +1,60 @@
-import { useContext, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DatePicker } from '@/components/ui/date-picker'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { localDay, monthName, shift } from './month.js'
 import { jira, identity } from './jira.js'
 import { createVault, unlock, save, change, remember, locks, changePassword } from './vault.js'
-import { Amount, AmountVisibility, Form, Dialog, Icon, Panel, Tabs, timestamp, downloadFile } from './ui.jsx'
-import { backup, restore } from './backup.js'
+import { Confirm, Form, Dialog, Icon, Panel, Tabs, timestamp } from './ui.jsx'
+import { Sidebar } from '@/components/ui/sidebar'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ChevronDown } from 'lucide-react'
 import { ShareBackup } from './ShareBackup.jsx'
 import { ReminderSettings } from './Invoices.jsx'
 import { invoiceLink } from './insights.js'
 import { Holidays } from './Holidays.jsx'
+import { CitySearch, PersonalDates } from './DayCard.jsx'
+import { importDevice } from './device.js'
+import { RecoverDevice } from './RecoverDevice.jsx'
+import { DeviceSetup, Backup } from './BackupSettings.jsx'
 
 const tokens = 'https://id.atlassian.com/manage-profile/security/api-tokens'
 
-function Credentials({ data }) {
+function Credentials({ data, onExpiryChange }) {
   const estimate = shift(localDay(), 365)
   const [expires, setExpires] = useState(data?.expires ?? (data?.token ? '' : estimate))
   const label = !data ? 'Jira API token' : data.token ? 'Replace Jira token (optional)' : 'Reconnect with a Jira token'
   return <>
-    <label>Atlassian email<input name="address" type="email" required autoComplete="username" maxLength="254" defaultValue={data?.address} /></label>
-    <label>{label}<input name="token" type="password" required={!data} autoComplete="off" maxLength="4096"
+    <label>Atlassian email<Input name="address" type="email" required autoComplete="username" maxLength="254" defaultValue={data?.address} /></label>
+    <label>{label}<Input name="token" type="password" required={!data} autoComplete="off" maxLength="4096"
       onChange={e => setExpires(e.target.value.trim() ? estimate : data?.expires ?? '')} /></label>
-    <label>Token expiry date<input type="date" name="expires" value={expires} onChange={e => setExpires(e.target.value)} /></label>
+    <label>Token expiry date<DatePicker name="expires" value={expires} clearable
+      onValueChange={date => { setExpires(date); onExpiryChange?.() }} /></label>
     <small>New tokens default to 365 days from today. Check the date in Atlassian. Worklog warns you 14 days before expiry.</small>
   </>
 }
 
-function Contract({ current, month, invoiceUrl, onPreset }) {
+function Contract({ current, month, privateMode }) {
   const [type, setType] = useState(current?.type ?? '')
-  const [editing, setEditing] = useState(false)
-  const [url, setUrl] = useState(invoiceUrl ?? '')
-  const visibility = useContext(AmountVisibility)
   return <><div className="pair">
     <label>Contract
-      <select name="type" required value={type} onChange={event => setType(event.target.value)}>
-        <option value="">Select type</option><option>B2B</option><option>UoP</option>
-      </select>
+      <NativeSelect name="type" required value={type} onChange={event => setType(event.target.value)}>
+        <option value="">Select type</option><option disabled={privateMode && current?.type !== 'B2B'}>B2B</option><option>UoP</option>
+      </NativeSelect>
     </label>
-    {type === 'B2B' && (current?.base && !editing ? <div className="rate">
-      Monthly net (PLN)
-      <div>
-        <Amount cents={current.base} />
-        {!visibility.hidden && <button type="button" aria-label="Edit monthly net" title="Edit monthly net" onClick={() => setEditing(true)}><Icon name="edit" /></button>}
-      </div>
-    </div> : <label>Monthly net (PLN)
-      <input name="base" inputMode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder="0.00"
-        required autoFocus={editing} title="Enter a PLN amount with up to two decimal places."
+    {type === 'B2B' && <label>Monthly net (PLN)
+      {privateMode ? <Input disabled value="Hidden" /> :
+      <Input name="base" inputMode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder="0.00"
+        required title="Enter a PLN amount with up to two decimal places."
         defaultValue={current?.base ? (current.base / 100).toFixed(2) : ''} />
-    </label>)}
+      }
+    </label>}
   </div>
+    {privateMode && <small>Turn off Private mode in the top bar to edit the B2B amount.</small>}
     {current && <small>Changes apply from {monthName(month)} until the next contract change.</small>}
-    {current && type === 'B2B' && <div className="invoiceLink">
-      <label>Invoicing app URL (optional)
-        <input type="url" name="invoiceUrl" maxLength={2048} value={url} placeholder="https://"
-          onChange={event => setUrl(event.target.value)} />
-      </label>
-      <div className="row"><small>Opens in a new tab during month closing.</small>
-        <button type="button" className="plain" onClick={event => {
-          setUrl('https://www.ifirma.pl/app')
-          onPreset()
-          event.currentTarget.form.elements.invoiceUrl.focus()
-        }}>Use iFirma</button>
-      </div>
-    </div>}
   </>
 }
 
@@ -72,30 +65,36 @@ function parseContract({ type, base }) {
   return { type, base: cents }
 }
 
-async function forget(record, reset) {
-  if (!confirm(`Delete profile ${record.number}, including its token, rates, leave and saved worklogs from this browser? This cannot be undone.`)) return
-  await change(record)
-  locks?.postMessage(record.id)
-  reset()
+function DeleteProfile({ record, reset, setError }) {
+  async function forget() {
+    try {
+      await change(record)
+      locks?.postMessage(record.id)
+      reset()
+    } catch (e) { setError(e.message) }
+  }
+  return <Confirm action="Delete local profile" onConfirm={forget}
+    message={`Profile ${record.number}, its token, rates, leave and saved worklogs will be deleted from this browser. This cannot be undone.`}>
+    <Button type="button" className="plain danger" id="delete">Delete local profile</Button>
+  </Confirm>
 }
 
 function KeepSignedIn() {
   return <div>
-    <label className="issued"><input name="trusted" type="checkbox" aria-describedby="trust" />Keep me signed in</label>
+    <label className="issued"><Checkbox name="trusted" aria-describedby="trust" />Keep me signed in</label>
     <small id="trust">Only on a trusted browser. Anyone using it can open this profile without a password until you click Lock.</small>
   </div>
 }
 
-export function Gate({ records, open, reset }) {
-  const [setup, setSetup] = useState(!records.length)
-  const [index, setIndex] = useState(0)
+export function Gate({ records, open, reset, link, receive, discard }) {
+  const [setup, setSetup] = useState(!records.length && !link)
+  const [index, setIndex] = useState(link ? -1 : 0)
   const [error, setError] = useState('')
   async function enter(session, trusted) {
     if (trusted) {
       try { await remember(session.vault) }
       catch {
-        alert('This browser could not save your session. You’ll need your password next time.')
-        trusted = false
+        return open({ ...session, trusted: false, rememberFailed: true })
       }
     }
     open({ ...session, trusted: !!trusted })
@@ -117,17 +116,19 @@ export function Gate({ records, open, reset }) {
     await enter({ vault, data }, fields.trusted)
   }
   async function login({ password, trusted }) {
-    const session = await unlock(records[index], password)
+    const session = index === -1 ? await importDevice(link, password, records) : await unlock(records[index], password)
     if (!session.data.invoiceStart) {
       session.data.invoiceStart = localDay().slice(0, 7)
       await save(session.vault, session.data)
     }
     await enter(session, trusted)
   }
+  if (link === '') return <RecoverDevice receive={receive} cancel={discard} />
   return <section id="gate">
     <div className="intro">
       <h1>{setup ? 'Connect to Jira' : 'Unlock worklog'}</h1>
       <p>Review your hours, record leave and prepare your monthly timesheet for CO3 Accounting.</p>
+      {!link && <Button id="recoverDevice" onClick={() => receive('')}>Use a setup QR code or link</Button>}
       {setup && <div id="guide">
         <h2>Get a scoped token</h2>
         <p>In Atlassian, choose <b>Create API token with scopes</b>. Select Jira and add both scopes:</p>
@@ -138,23 +139,26 @@ export function Gate({ records, open, reset }) {
     </div>
     <div className="paper">
       {setup ? <Form key="setup" id="setup" submit={connect} action="Connect to Jira"
-        secondary={records.length > 0 && <button type="button" className="plain" onClick={() => setSetup(false)}>Back to unlock</button>}>
+        secondary={records.length > 0 && <Button type="button" className="plain" onClick={() => setSetup(false)}>Back to unlock</Button>}>
         <Credentials />
         <Contract />
-        <label>New local password<input type="password" name="password" required minLength="10" autoComplete="new-password" placeholder="At least 10 characters" /></label>
-        <label>Confirm local password<input type="password" name="repeat" required autoComplete="new-password" /></label>
+        <label>New local password<Input type="password" name="password" required minLength="10" autoComplete="new-password" placeholder="At least 10 characters" /></label>
+        <label>Confirm local password<Input type="password" name="repeat" required autoComplete="new-password" /></label>
         <small>This password encrypts your data in this browser. It can’t be recovered.</small>
         <KeepSignedIn />
       </Form> : <Form key="unlock" id="unlock" submit={login} action="Unlock worklog" secondary={<>
-        <button type="button" onClick={() => setSetup(true)}>Connect another account</button>
-        <button type="button" className="plain danger" onClick={() => forget(records[index], reset).catch(e => setError(e.message))}>Delete local profile</button>
+        {link ? <Button type="button" onClick={() => { discard(); setIndex(0); setSetup(!records.length) }}>Cancel setup</Button> :
+          <Button type="button" onClick={() => setSetup(true)}>Connect another account</Button>}
+        {index >= 0 && <DeleteProfile record={records[index]} reset={reset} setError={setError} />}
       </>}>
         <label>Local profile
-          <select value={index} onChange={event => setIndex(Number(event.target.value))}>
+          <NativeSelect value={index} onChange={event => setIndex(Number(event.target.value))}>
+            {link && <option value="-1">New profile from setup link</option>}
             {records.map((record, i) => <option key={record.id} value={i}>Profile {record.number} · {timestamp(record.updated)}</option>)}
-          </select>
+          </NativeSelect>
         </label>
-        <label>Local password<input type="password" required name="password" autoComplete="current-password" autoFocus /></label>
+        {index === -1 && <small>Use the local password from your other device. If Share is connected, Worklog will download the latest encrypted backup.</small>}
+        <label>Local password<Input type="password" required name="password" autoComplete="current-password" autoFocus /></label>
         <KeepSignedIn />
       </Form>}
       {error && <p role="alert">{error}</p>}
@@ -166,100 +170,93 @@ function AppUpdates({ updates, updateApp, trusted, dirty, showNews }) {
   if (!import.meta.env.PROD) return null
   const { status, check } = updates
   const messages = {
-    idle: 'Starting…', checking: 'Checking for updates…',
-    automatic: 'Checks every 4 hours while open.', current: 'Worklog is up to date.',
-    ready: dirty ? 'Save changes in Profile or Jira before updating.' : trusted ? 'Ready to install. You’ll stay signed in.' : 'You’ll need your password after updating.',
+    checking: 'Checking for updates…', current: 'Worklog is up to date.',
+    ready: dirty ? 'Save settings before updating.' : trusted ? 'You’ll stay signed in.' : 'You’ll need your password after updating.',
     offline: 'Reconnect to check for updates.', failed: 'Check failed. Try again.',
     unavailable: 'Updates unavailable. Check site permissions.'
   }
-  return <section className="preference">
-    <div><b>App updates</b><small>{__RELEASE__} · {__BUILD__}</small>
-      <button className="plain newsLink" type="button" onClick={showNews}>What’s new</button>
-      <small role="status">{messages[status]}</small></div>
-    <button id="checkUpdates" type="button" disabled={['checking', 'idle', 'unavailable'].includes(status) || (!!updateApp && dirty)}
+  return <section className="settingsUpdates" aria-label="App updates">
+    <div><span title={`Build ${__BUILD__}`}>{__RELEASE__}</span>
+      <Button className="plain newsLink" type="button" onClick={showNews}>What’s new</Button></div>
+    <Button id="checkUpdates" type="button" className={updateApp ? 'primary' : ''} disabled={['checking', 'idle', 'unavailable'].includes(status) || (!!updateApp && dirty)}
       onClick={updateApp || check}>{status === 'checking' && <span className="spinner" />}
-      {updateApp ? 'Update to new version' : 'Check for updates'}</button>
+      {updateApp ? 'Update to new version' : 'Check for updates'}</Button>
+    <small role="status">{messages[status]}</small>
   </section>
 }
 
-function Backup({ data, commit, close }) {
-  const [importing, setImporting] = useState(false)
-  const [preview, setPreview] = useState(null)
-  async function submit({ file, password, repeat }) {
-    if (!importing) {
-      if (password !== repeat) throw new Error('The backup passwords do not match.')
-      downloadFile(`worklog-${localDay()}.backup`, await backup(data, password))
-      await commit({ lastBackup: Date.now() })
-      return
-    }
-    const saved = await restore(file, password, data.accountId)
-    setPreview(saved)
-  }
-  async function replace() {
-    await commit({ ...preview, snapshot: null, cache: [], undo: null, edits: [] })
-    close()
-  }
-  return <details>
-    <summary>Encrypted file <Icon name="right" /></summary>
-    <small>Last download: {data.lastBackup ? timestamp(data.lastBackup) : 'Never'}. Use a separate password to export or restore a .backup file.</small>
-    <label className="issued"><input type="checkbox" checked={importing} onChange={e => { setImporting(e.target.checked); setPreview(null) }} />Restore from a file instead</label>
-      {preview ? <Form id="restore" submit={replace} action="Replace local data" secondary={<button type="button" onClick={() => setPreview(null)}>Cancel</button>}>
-        <p><b>{preview.name}</b> · {monthName(preview.month)}</p>
-        <p>{Object.keys(preview.history).length} months of totals · {Object.keys(preview.marks).length} marked days · {Object.keys(preview.notes).length} notes · {Object.values(preview.issued).filter(Boolean).length} invoices</p>
-        <small>{preview.reports ? `Archived reports: ${Object.keys(preview.reports).length}.` : 'Older backup. Existing reports stay on this device.'} Replaces settings, notes, calendar and history. Jira credentials stay local. {data.share && 'Changes will sync to Share.'}</small>
-      </Form> : <Form key={String(importing)} id="backup" submit={submit} action={importing ? 'Preview backup' : 'Download backup'}>
-        {importing && <label>Backup for this Jira account<input type="file" name="file" required /></label>}
-        <label>{importing ? 'Backup password' : 'New backup password'}<input type="password" name="password" minLength={10} required autoComplete="off" placeholder="At least 10 characters" /></label>
-        {!importing && <label>Confirm backup password<input type="password" name="repeat" required autoComplete="off" /></label>}
-      </Form>}
-  </details>
-}
-
+const sections = ['Profile', 'Jira', 'Invoicing', 'Calendar', 'Day card', 'Reminders', 'Backup & sync', 'Help']
 const settingsIndex = [
-  ['Profile', 'Name, contract & invoice app', '[name=type]', 'timesheet b2b uop salary net ifirma'],
+  ['Profile', 'Name for timesheets and email', '[name=name]'],
+  ['Invoicing', 'Contract & monthly net amount', '[name=type]', 'b2b uop salary rate pln private mode'],
+  ['Invoicing', 'Invoicing app URL', '[name=invoiceUrl]', 'invoice ifirma shortcut'],
   ['Profile', 'Paid leave allowance', '[name=allowance]', 'days vacation holiday'],
   ['Profile', 'Carried leave & deadline', '[name=carried]', 'carryover days vacation holiday expiry'],
   ['Jira', 'Email, API token & expiry', '[name=address]', 'atlassian credentials disconnect'],
   ['Jira', 'Extra issue keys', '[name=keys]', 'worklogs'],
-  ['Jira', 'Add and edit worklogs', '[name=writeWorklogs]', 'write permissions log time'],
-  ['Reminders', 'Invoice, hours & backup reminders', '.preference', 'notifications'],
+  ['Jira', 'Add, edit and delete worklogs', '[data-field=writeWorklogs]', 'write permissions log time remove'],
+  ['Reminders', 'Invoice, hours, private dates & backups', '.preference', 'notifications alerts'],
   ['Backup & sync', 'Share sync & version history', '.shareBackup', 'cloud project'],
   ['Backup & sync', 'Encrypted file', '.shareBackup + details', 'restore export import password'],
-  ['App', 'Theme', 'select', 'dark light system'],
-  ['App', 'Calendar & side panel', '#appearance', 'compact comfortable forecast weekly invoice leave comments hide planner density sidebar'],
-  ['App', 'Day card', '#showDayCard', 'city weather air quality name days calendar hide'],
-  ['App', 'Fun holidays', '#showFunDays', 'day card unusual funny celebrations'],
-  ['App', 'School breaks & holidays', '#region', 'winter region province leave summer calendar public OpenHolidays MEN'],
-  ['App', 'Updates & what’s new', '#checkUpdates', 'version'],
-  ['App', 'Local security', '#security', 'password idle lock inactivity'],
-  ['App', 'Delete local profile', '#delete'],
-  ['Help', 'Keyboard shortcuts', 'h2', 'keys navigation']
+  ['Profile', 'Theme', '#theme', 'dark light system'],
+  ['Calendar', 'Calendar & side panel', '#appearance', 'compact comfortable forecast weekly invoice leave comments hide planner density sidebar order sections'],
+  ['Day card', 'Weather & air quality', '.citySettings', 'city location Poland sunset sunrise'],
+  ['Day card', 'Private dates', '.personal', 'birthdays anniversaries annual'],
+  ['Day card', 'Show day card', '#showDayCard', 'name days calendar hide famous birthdays moon daylight sunrise sunset history'],
+  ['Backup & sync', 'Set up another device', '#deviceSetup', 'phone encrypted link transfer'],
+  ['Day card', 'Fun holidays', '#showFunDays', 'unusual funny celebrations'],
+  ['Calendar', 'School breaks & holidays', '#region', 'winter region province leave summer calendar public OpenHolidays MEN'],
+  ['Settings', 'Updates & what’s new', '#checkUpdates', 'version'],
+  ['Profile', 'Local security', '#security', 'password idle lock inactivity'],
+  ['Profile', 'Delete local profile', '#delete'],
+  ['Help', 'Keyboard shortcuts', 'h2', 'keys navigation'],
+  ['Help', 'Data sources', '#sources', 'credits licenses Wikipedia Open-Meteo CAMS GeoNames SunCalc OpenHolidays MEN']
 ]
 
-function Display({ data, change }) {
+function Display({ data, tab, save, onError }) {
   const display = data.display ?? {}
   function set(key, value) {
-    change(current => ({ display: { ...current.display, [key]: value } }))
+    save(current => ({ display: { ...current.display, [key]: value } })).catch(onError)
   }
-  return <details id="appearance">
-    <summary>Calendar & side panel <Icon name="right" /></summary>
-    <small>Changes apply immediately on this device.</small>
-    <label className="theme">Calendar density
-      <select value={display.compact ? 'compact' : 'comfortable'} onChange={e => set('compact', e.target.value === 'compact')}>
-        <option value="comfortable">Comfortable</option><option value="compact">Compact</option>
-      </select>
-    </label>
-    <div className="displayOptions">
-      <label className="issued"><input id="showDayCard" type="checkbox" checked={!display.hideDayCard}
-          onChange={e => set('hideDayCard', !e.target.checked)} />Day card</label>
-      <label className="issued"><input id="showFunDays" type="checkbox" checked={!display.hideFunDays && !display.hideDayCard}
-        disabled={!!display.hideDayCard} onChange={e => set('hideFunDays', !e.target.checked)} />Fun holidays</label>
-      {Object.entries({ hideWeekly: 'Weekly balances', hidePlanner: 'Plan leave button', hideComments: 'Day comments',
-        hideForecast: 'Hours forecast', hideLeave: 'Leave totals', hideInvoice: 'Net invoice' }).map(([key, text]) =>
-        <label key={key} className="issued"><input type="checkbox" checked={!display[key]}
-          onChange={e => set(key, !e.target.checked)} />{text}</label>)}
+  function options(labels, disabled = false) {
+    return <div className="displayOptions">
+      {Object.entries(labels).map(([key, text]) =>
+        <label key={key} className="issued"><Checkbox id={key.replace('hide', 'show')} checked={!display[key]}
+          disabled={disabled} onCheckedChange={checked => set(key, !checked)} />{text}</label>)}
     </div>
-  </details>
+  }
+  return <>
+    <Panel name="Calendar" active={tab}>
+      <label className="theme" id="appearance">Calendar density
+        <NativeSelect value={display.compact ? 'compact' : 'comfortable'} onChange={e => set('compact', e.target.value === 'compact')}>
+          <option value="comfortable">Comfortable</option><option value="compact">Compact</option>
+        </NativeSelect>
+      </label>
+      <h3>Calendar & side panel</h3>
+      <label>Section order
+        <NativeSelect id="panelOrder" value={display.order ?? ''} onChange={e => set('order', e.target.value)}>
+          <option value="">Automatic for screen size</option>
+          {['tcd','tdc','ctd','cdt','dtc','dct'].map(order => <option key={order} value={order}>
+            {[...order].map(k => ({t:'Totals', c:'Day card', d:'Details'})[k]).join(' → ')}
+          </option>)}
+        </NativeSelect>
+      </label>
+      {options({ hideWeekly: 'Weekly balances', hidePlanner: 'Plan leave button', hideComments: 'Day comments',
+        hideForecast: 'Hours forecast', hideLeave: 'Leave totals', hideInvoice: 'Net invoice' })}
+      <Holidays data={data} commit={save} onError={onError} />
+    </Panel>
+    <Panel name="Day card" active={tab}>
+      <label className="issued"><Checkbox id="showDayCard" checked={!display.hideDayCard}
+        onCheckedChange={checked => set('hideDayCard', !checked)} />Show day card</label>
+      {options({ hideNames: 'Name days', hideFunDays: 'Fun holidays', hideWeather: 'Weather & air', hideSky: 'Sun & moon',
+        hideBirthdays: 'Famous birthdays', hideHistory: 'On this day' }, !!display.hideDayCard)}
+      <div className="citySettings">
+        <h3>Weather & air quality</h3>
+        <CitySearch city={data.city} save={save} />
+      </div>
+      <PersonalDates dates={data.personalDates} date={data.selected?.[data.month] || localDay()} save={save} />
+    </Panel>
+  </>
 }
 
 export function Settings({ data, cloud, contract, session, commit, stop, close, updates, updateApp, showNews, reset, initialTab }) {
@@ -267,13 +264,16 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
   const [tab, setTab] = useState(initialTab || (data.token ? 'Profile' : 'Jira'))
+  const body = useRef(null)
+  useLayoutEffect(() => { body.current.scrollTop = 0 }, [tab])
   const [query, setQuery] = useState('')
   const year = data.month.slice(0, 4)
   const matches = settingsIndex.filter(item => query.toLowerCase().trim().split(/\s+/).every(word => item.join(' ').toLowerCase().includes(word)))
   function reveal([name, , selector]) {
-    flushSync(() => { setTab(name); setQuery('') })
+    flushSync(() => { if (name !== 'Settings') setTab(name); setQuery('') })
     const panel = document.getElementById(`panel-${name.replaceAll(' ', '-')}`)
-    const target = panel.querySelector(selector) ?? panel
+    const target = panel?.querySelector(selector) ?? document.querySelector(selector) ?? panel
+    if (!target) return
     const details = target.closest('details')
     if (details) details.open = true
     const control = target.matches('button,input,select') ? target : target.querySelector('summary, button, input, select')
@@ -294,7 +294,7 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
     const name = fields.name.trim()
     const invoiceUrl = fields.invoiceUrl?.trim()
     if (invoiceUrl && !invoiceLink(invoiceUrl)) {
-      setTab('Profile')
+      setTab('Invoicing')
       throw new Error('Use an HTTPS address without a username or password.')
     }
     if (!name) {
@@ -306,7 +306,12 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
       setTab('Jira')
       throw new Error('Use Jira keys such as ABC-12, separated by commas.')
     }
-    const next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields)
+    let next
+    try { next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields) }
+    catch (error) {
+      setTab('Invoicing')
+      throw error
+    }
     const contracts = { ...data.contracts }
     const allowances = { ...data.allowances }
     const carryover = { ...data.carryover }
@@ -336,13 +341,12 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
     close()
   }
   async function disconnect() {
-    if (!confirm('Remove this Jira token and cached worklogs? Archived reports, preferences and leave stay in this browser.')) return
     await stop()
     await commit({ token: '', expires: '', writeWorklogs: false, snapshot: null, cache: [] })
     close()
   }
-  return <Dialog view="settings" title="Settings" close={close} tools={
-    <input className="settingsSearch" aria-label="Search settings" type="search" placeholder="Search settings" value={query}
+  return <Dialog view="settings" title="Settings" close={close} tabs={[tab, setTab]} tools={
+    <Input className="settingsSearch" aria-label="Search settings" type="search" placeholder="Search settings" value={query}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => {
         if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
         if (e.key === 'Escape' && query) { e.preventDefault(); setQuery('') }
@@ -350,88 +354,112 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
   }>
     {query.trim() && <div className="settingResults">
       {!matches.length && <small>No matching settings.</small>}
-      {matches.map(item => <button key={item[1]} className="command plain" onClick={() => reveal(item)}>{item[1]}<small>{item[0]}</small></button>)}
+      {matches.map(item => <Button key={item[1]} className="command plain" onClick={() => reveal(item)}>{item[1]}<small>{item[0]}</small></Button>)}
     </div>}
-    <div hidden={!!query.trim()}>
-    <Tabs label="Settings" names={['Profile', 'Jira', 'Reminders', 'Backup & sync', 'App', 'Help']} active={tab} select={setTab} />
-    <div hidden={tab !== 'Profile' && tab !== 'Jira'} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
+    <div className="settingsLayout" hidden={!!query.trim()}>
+    <Sidebar label="Settings" names={sections} active={tab} select={setTab}>
+      <Tabs label="Settings" names={sections} />
+    </Sidebar>
+    <div className="settingsBody" ref={body}>
+    <h2>{tab}</h2>
+    <div hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
       <Form key={data.share?.head} id="preferences" submit={update} action={dirty ? 'Save settings' : null}>
         <Panel name="Profile" active={tab}>
-          <label>Name for timesheets and email<input name="name" required maxLength="120" defaultValue={data.name} /></label>
-          <div>
-            <Contract current={contract} month={data.month} invoiceUrl={data.invoiceUrl} onPreset={() => setDirty(true)} />
-          </div>
+          <label>Name for timesheets and email<Input name="name" required maxLength="120" defaultValue={data.name} /></label>
           <label>Paid leave allowance for {year} (days)
-            <input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
+            <Input type="number" min="0" max="366" step="1" name="allowance" placeholder="Not set"
               defaultValue={data.allowances?.[year]} />
           </label>
           <details className="carrySettings">
             <summary>Carried leave{data.carryover?.[year] ? ` · ${data.carryover[year].days} days` : ''}<Icon name="right" /></summary>
             <small>Include these days in your allowance above. Paid leave before or on the deadline uses them first.</small>
             <div className="pair">
-              <label>Carried days<input type="number" min="0" max="366" name="carried" placeholder="0" defaultValue={data.carryover?.[year]?.days} /></label>
-              <label>Use by<input type="date" name="deadline" min={`${year}-01-01`} max={`${year}-12-31`} defaultValue={data.carryover?.[year]?.deadline ?? `${year}-09-30`} /></label>
+              <label>Carried days<Input type="number" min="0" max="366" name="carried" placeholder="0" defaultValue={data.carryover?.[year]?.days} /></label>
+              <label>Use by<DatePicker name="deadline" min={`${year}-01-01`} max={`${year}-12-31`}
+                defaultValue={data.carryover?.[year]?.deadline ?? `${year}-09-30`} onValueChange={() => setDirty(true)} /></label>
             </div>
           </details>
         </Panel>
+        <Panel name="Invoicing" active={tab}>
+          <div><Contract current={contract} month={data.month} privateMode={data.hideAmounts} /></div>
+          <div className="invoiceLink">
+            <label>Invoicing app URL (optional)
+              <Input type="url" name="invoiceUrl" maxLength={2048} defaultValue={data.invoiceUrl ?? ''} placeholder="https://" />
+            </label>
+            <div className="row"><small>Opens in a new tab at the Invoice step.</small>
+              <Button type="button" className="plain" onClick={event => {
+                const field = event.currentTarget.form.elements.invoiceUrl
+                field.value = 'https://www.ifirma.pl/app'
+                setDirty(true)
+                field.focus()
+              }}>Use iFirma</Button>
+            </div>
+          </div>
+        </Panel>
         <Panel name="Jira" active={tab}>
-          <Credentials data={data} />
+          <Credentials data={data} onExpiryChange={() => setDirty(true)} />
           <small><a target="_blank" rel="noopener" href={tokens}>Create a scoped Jira token</a> with read:jira-user and read:jira-work.</small>
           <div>
-            <label className="issued"><input name="writeWorklogs" type="checkbox" defaultChecked={data.writeWorklogs} />Add and edit my worklogs</label>
-            <small>Requires write:jira-work on the same token. Worklog checks issue permissions and asks you to confirm each change. Only enabled on this device.</small>
+            <label className="issued"><Checkbox name="writeWorklogs" defaultChecked={data.writeWorklogs} />Add, edit and delete my worklogs</label>
+            <small>Requires write:jira-work on the same token. Worklog checks issue permissions and asks you to confirm each change. Setup links copy this preference.</small>
           </div>
-          <label>Extra Jira issue keys<input name="keys" placeholder="ABC-12, DEF-34" defaultValue={data.extra.join(', ')} /></label>
+          <label>Extra Jira issue keys<Input name="keys" placeholder="ABC-12, DEF-34" defaultValue={data.extra.join(', ')} /></label>
           <small>Add issues with over 1,000 worklogs to include entries Jira search may miss.</small>
-          {data.token && <button type="button" id="disconnect" disabled={dirty} onClick={() => disconnect().catch(e => setError(e.message))}>Disconnect Jira</button>}
+          {data.token && <Confirm action="Disconnect Jira" message="Remove this Jira token and cached worklogs? Archived reports, preferences and leave stay in this browser."
+            onConfirm={() => disconnect().catch(e => setError(e.message))}>
+            <Button type="button" id="disconnect" disabled={dirty}>Disconnect Jira</Button>
+          </Confirm>}
         </Panel>
       </Form>
     </div>
+    <Display data={data} tab={tab} save={commit} onError={e => setError(e.message)} />
     <Panel name="Reminders" active={tab}>
       {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
       <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
-      <label className="issued"><input type="checkbox" checked={!!data.backupReminder}
-        onChange={e => commit({ backupReminder: e.target.checked }).catch(e => setError(e.message))} />Remind me in Worklog to back up every 30 days</label>
+      <ReminderSettings personal enabled={data.personalReminders} commit={commit} />
+      <label className="issued"><Checkbox checked={!!data.backupReminder}
+        onCheckedChange={checked => commit({ backupReminder: checked }).catch(e => setError(e.message))} />Remind me in Worklog to back up every 30 days</label>
       <small>Reminders use Warsaw time. Keep Worklog open and unlocked. Changes apply immediately.</small>
     </Panel>
     <Panel name="Backup & sync" active={tab}>
-      {dirty ? <small>Save changes in Profile or Jira first.</small> : <>
+      {dirty ? <small>Save your settings first.</small> : <>
         <ShareBackup data={data} cloud={cloud} />
+        <DeviceSetup data={data} vault={session.vault} cloud={cloud} />
         <Backup data={data} commit={commit} close={close} />
-        <small>Both options encrypt your settings, leave, notes, monthly totals and original TSV reports before saving. Jira credentials, session keys and cached worklogs stay local.</small>
+        <small>Share and file backups exclude credentials. Only the encrypted setup link transfers your Jira and Share access. Saved sessions stay on this device.</small>
       </>}
     </Panel>
-    <Panel name="App" active={tab}>
-      <label className="theme">Theme
-        <select value={data.theme ?? 'system'} onChange={event => commit({ theme: event.target.value }).catch(e => setError(e.message))}>
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      <Display data={data} change={patch => commit(patch).catch(e => setError(e.message))} />
-      <Holidays data={data} commit={commit} onError={e => setError(e.message)} />
-      <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
+    <section hidden={tab !== 'Profile'} className="profileOptions" aria-label="Profile preferences">
+      <div className="theme row"><b>Theme</b>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button id="theme" aria-label={`Theme: ${data.theme || 'system'}`}>{data.theme || 'system'}<ChevronDown /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup value={data.theme || 'system'} onValueChange={theme => commit({ theme }).catch(e => setError(e.message))}>
+              {['System', 'Light', 'Dark'].map(name => <DropdownMenuRadioItem value={name.toLowerCase()} key={name}>{name}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       <details id="security">
         <summary>Local security <Icon name="right" /></summary>
         <label className="theme">Lock after inactivity
-          <select value={data.lockMinutes || 0} onChange={e => commit({ lockMinutes: Number(e.target.value) }).catch(e => setError(e.message))}>
+          <NativeSelect value={data.lockMinutes || 0} onChange={e => commit({ lockMinutes: Number(e.target.value) }).catch(e => setError(e.message))}>
             <option value="0">Off</option>
             {[5, 15, 30, 60].map(n => <option key={n} value={n}>{n} minutes</option>)}
-          </select>
+          </NativeSelect>
         </label>
         <small>Auto-lock also ends Keep me signed in. Changing your password locks all tabs.</small>
         {dirty ? <small>Save settings first.</small> : <Form id="passwordChange" submit={password} action="Change password and lock">
-          <label>Current password<input name="current" type="password" required autoComplete="current-password" /></label>
-          <label>New local password<input name="password" type="password" required minLength="10" autoComplete="new-password" /></label>
-          <label>Confirm new password<input name="repeat" type="password" required autoComplete="new-password" /></label>
+          <label>Current password<Input name="current" type="password" required autoComplete="current-password" /></label>
+          <label>New local password<Input name="password" type="password" required minLength="10" autoComplete="new-password" /></label>
+          <label>Confirm new password<Input name="repeat" type="password" required autoComplete="new-password" /></label>
         </Form>}
+        <div className="preference">
+          <small>Profile {vault.number} · {trusted ? 'Signed in until you click Lock' : 'This tab only'}</small>
+          <DeleteProfile record={vault} reset={reset} setError={setError} />
+        </div>
       </details>
-      <div className="preference">
-        <small>Profile {vault.number} · {trusted ? 'Signed in until you click Lock' : 'This tab only'}</small>
-        <button type="button" className="plain danger" id="delete" onClick={() => forget(vault, reset).catch(e => setError(e.message))}>Delete local profile</button>
-      </div>
-    </Panel>
+    </section>
     <Panel name="Help" active={tab}>
       <h2>Keyboard shortcuts</h2>
       <small>Use these on the calendar when you’re not typing in a field.</small>
@@ -453,10 +481,20 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
         <div><dt>Choose the first matching day or action</dt><dd><kbd>Enter</kbd></dd></div>
         <div><dt>Change days in expanded view</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
         <div><dt>Switch tabs when a tab has focus</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+        <div><dt>Move through the Settings sidebar</dt><dd><kbd>↑</kbd> <kbd>↓</kbd></dd></div>
         <div><dt>Go to the first or last tab</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd></div>
         <div><dt>Close search or the current dialog</dt><dd><kbd>Esc</kbd></dd></div>
       </dl>
+      <details id="sources">
+        <summary>Data sources <Icon name="right" /></summary>
+        <small>Weather and air quality: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> and <a href="https://atmosphere.copernicus.eu/" target="_blank" rel="noreferrer">CAMS ENSEMBLE</a>. Cities: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>. Sun and Moon: <a href="https://github.com/mourner/suncalc" target="_blank" rel="noreferrer">SunCalc</a>.</small>
+        <small>Name days: <a href="https://github.com/peterknezek/name-day-calendar" target="_blank" rel="noreferrer">Name Day Calendar</a>. Fun holidays: <a href="https://adayisaholiday.com/" target="_blank" rel="noreferrer">A Day Is a Holiday</a>.</small>
+        <small>Historical events and birthdays: Wikipedia contributors, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. Events filtered and reformatted from <a href="https://github.com/mneedham/wikipedia-onthisday/blob/9f30eae49675c8e71453b332f83a6b6b3bb297d4/NOTICE.md" target="_blank" rel="noreferrer">Wikipedia On This Day</a>.</small>
+        <small>School breaks and public holidays: <a href="https://www.gov.pl/web/edukacja/kalendarz-roku-szkolnego" target="_blank" rel="noreferrer">MEN</a> and <a href="https://www.openholidaysapi.org/" target="_blank" rel="noreferrer">OpenHolidays (ODbL)</a>.</small>
+      </details>
     </Panel>
+    </div>
+    <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
     </div>
     {error && <p role="alert">{error}</p>}
   </Dialog>

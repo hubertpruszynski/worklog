@@ -81,3 +81,26 @@ test('editing rechecks ownership and revision, keeping rich text and visibility 
   assert.deepEqual(body.comment, current.comment)
   assert.deepEqual(body.visibility, current.visibility)
 })
+
+test('delete requires permission and a fresh own entry, sends one bodyless DELETE and accepts 204', async t => {
+  const log = { id: '32', key: 'ABC-12', date: fields.date, time: warsawStart(fields.date, fields.start), seconds: 300, comment: '' }
+  const draft = { ...log, log, remove: true }
+  let allowed = false, author = 'other'
+  const writes = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('myself')) return Response.json({ accountId: 'me', displayName: 'Alex' })
+    if (url.includes('mypermissions?')) return Response.json({ permissions: { DELETE_OWN_WORKLOGS: { havePermission: allowed } } })
+    if (!init.method) return Response.json({ id: log.id, author: { accountId: author }, started: new Date(log.time), timeSpentSeconds: 300 })
+    writes.push({ url, init })
+    return new Response(null, { status: 204 })
+  })
+  await assert.rejects(saveWorklog(data, draft, signal), /does not allow/)
+  allowed = true
+  await assert.rejects(saveWorklog(data, draft, signal), /not yours/)
+  author = 'me'
+  assert.equal(await saveWorklog(data, draft, signal), log.id)
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].init.method, 'DELETE')
+  assert.equal(writes[0].init.body, undefined)
+  assert.match(writes[0].url, /worklog\/32\?adjustEstimate=leave$/)
+})

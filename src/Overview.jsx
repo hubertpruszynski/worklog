@@ -1,18 +1,50 @@
-import { useDeferredValue, useEffect, useRef, useState } from 'react'
-import { labels, monthName, shortDate, shift } from './month.js'
-import { annualLeave, balance, compact, forecast, paceHints, savedTotal, yearReport, yearTsv, snapshotFor, matchesEntry, frequentIssues, compareProjects } from './insights.js'
+import { Button } from '@/components/ui/button'
+import { useEffect, useRef, useState } from 'react'
+import { labels, monthName, shortDate } from './month.js'
+import { annualLeave, balance, compact, forecast, paceHints, savedTotal, yearReport, yearTsv, snapshotFor } from './insights.js'
 import { identity, jira, worklogs } from './jira.js'
 import { Amount, Dialog, Icon, Panel, Tabs, downloadFile, timestamp } from './ui.jsx'
+import { Recap } from './Recap.jsx'
+import { Compare, Worklogs } from './Worklogs.jsx'
+import { dailyPace, finishTime, income } from './trends.js'
+import { Patterns, Finance } from './Trends.jsx'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 
-export function Forecast({ result, today }) {
+function Today({ result, today, history, hints }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
+  const { needed, average, free } = dailyPace(result, history, today)
+  const finish = needed && finishTime(needed, today, now)
+  const day = result.days.find(d => d.date === today)
+  const headline = free ? `${shortDate(free.date)} covered by extra hours` :
+    !day.target ? 'No hours due today' : !needed ? 'On track for today' :
+      finish ? `${compact(needed)} left today · until ${finish}` : 'Behind pace · review hours'
+  return <Popover>
+    <PopoverTrigger asChild><Button className="plain todayHint">{headline}<Icon name="right" /></Button></PopoverTrigger>
+    <PopoverContent className="paceDetails" align="end">
+      <b>{headline}</b>
+      {!!needed && !finish && <small>The {compact(needed)} gap cannot be covered today alone. Check missing entries or spread the time over later days.</small>}
+      <small>Based on logged time through today and 8 h on later workdays.{finish ? ' Finish time assumes continuous work from now, Warsaw time.' : ''}</small>
+      {free && <small>You could take {shortDate(free.date)} off and still reach the hours target. Leave is not booked.</small>}
+      {average != null && <small>Last 7 full calendar days: {compact(average)} per day.</small>}
+      {hints.map(h => <small key={h}>{h}</small>)}
+    </PopoverContent>
+  </Popover>
+}
+
+export function Forecast({ result, today, history, available }) {
   const { left, remaining, average } = forecast(result, today)
   const hints = paceHints(result, today)
   return <div className="forecast">
     <progress aria-label="Monthly hours" value={result.total} max={result.plan || 1} />
     {!remaining ? <b className="met">{result.total === result.plan ? 'Target met' : `${balance(result.total - result.plan)} above target`}</b>
       : <><b>{compact(remaining)} left</b>{left > 0 && <> · {compact(Math.ceil(average / 60) * 60)}/day</>}</>}
-    {left > 0 && remaining > 0 && !hints.length && <small>{left} workday{left === 1 ? '' : 's'} left{result.days.some(d => d.date === today && d.target) && ', including today'}</small>}
-    {remaining > 0 && hints.map(hint => <small key={hint}>{hint}</small>)}
+    {available && result.days.some(d => d.date === today) ? <Today {...{ result, today, history, hints }} /> :
+      left > 0 && remaining > 0 && <small>{left} workdays left</small>}
   </div>
 }
 
@@ -27,7 +59,7 @@ function Leave({ data, year, today, plan }) {
     {limit == null ? <small>Set the {year} allowance in Settings while viewing that year.</small> :
       <progress aria-label="Paid leave used or planned" value={groups.used.length + groups.planned.length} max={limit || 1} />}
     {limit != null && groups.used.length + groups.planned.length > limit && <small className="danger">Paid leave exceeds your allowance.</small>}
-    {year >= Number(today.slice(0, 4)) && <button className="planLink" disabled={!plan} onClick={() => plan(year)}><Icon name="calendar" />Plan leave<Icon name="right" /></button>}
+    {year >= Number(today.slice(0, 4)) && <Button className="planLink" disabled={!plan} onClick={() => plan(year)}><Icon name="calendar" />Plan leave<Icon name="right" /></Button>}
     {Object.entries({ used: 'Paid · used', planned: 'Paid · planned', unpaid: labels.unpaid, lieu: labels.lieu, saturday: 'Days off for Saturday holidays' }).map(([key, title]) =>
       <p key={key}><b>{title} ({groups[key].length})</b> {groups[key].map(shortDate).join(', ') || '—'}</p>)}
   </div>
@@ -47,62 +79,15 @@ function MonthlyHours({ rows }) {
   </div>
 }
 
-function Compare({ history, elapsed, month }) {
-  const [selected, setSelected] = useState(elapsed.some(row => row.month === month) ? month : elapsed.at(-1)?.month)
-  if (!selected) return null
-  const rows = compareProjects(history, selected)
-  const previous = monthName(shift(`${selected}-01`, 0, -1).slice(0, 7))
-  return <details>
-    <summary>Compare months <Icon name="right" /></summary>
-    <label className="theme">Month<select value={selected} onChange={e => setSelected(e.target.value)}>
-      {elapsed.map(({month}) => <option key={month} value={month}>{monthName(month)}</option>)}
-    </select></label>
-    {!rows ? <small>Sync {previous} and {monthName(selected)} to compare.</small> : !rows.length ? <small>No worklogs in either month.</small> :
-      <table className="projectDiff"><thead><tr><th>Space</th><th>{previous.split(' ')[0].slice(0,3)}</th>
-        <th>{monthName(selected).slice(0,3)}</th><th>Change</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.key}><th>{r.key}</th><td>{compact(r.before)}</td><td>{compact(r.after)}</td><td>{balance(r.change)}</td></tr>)}</tbody>
-      </table>}
-  </details>
-}
-
-function Worklogs({ logs, go, term, disabled }) {
-  const [query, setQuery] = useState(term ?? '')
-  const [exact, setExact] = useState(false)
-  const [limit, setLimit] = useState(30)
-  const q = useDeferredValue(query).trim().toLowerCase()
-  const results = q ? logs.filter(e => exact ? e.key.toLowerCase() === q : matchesEntry(e, q)) : logs
-  const issues = frequentIssues(results)
-  function search(text, byKey = false) {
-    setQuery(text)
-    setExact(byKey)
-    setLimit(30)
-  }
-  const count = n => `${n} ${n === 1 ? 'entry' : 'entries'}`
-  return <>
-    <input type="search" data-focus aria-label="Search year" value={query} placeholder="Issue, space or comment"
-      onChange={e => search(e.target.value)} />
-    <small role="status">{count(results.length)} · {compact(results.reduce((sum,e) => sum + e.seconds, 0))}</small>
-    {!!results.length && <details open={!q}>
-      <summary>Most frequent issues <Icon name="right" /></summary>
-      {issues.slice(0, 10).map(i => <button key={i.key} className="plain command" title={i.summary}
-        onClick={() => search(i.key, true)}>{i.key}<small>{count(i.count)} · {compact(i.seconds)}</small></button>)}
-    </details>}
-    {results.slice(0, limit).map(log => <div className="logResult" key={log.id}>
-      <a target="_blank" rel="noopener" href={`https://cococo.atlassian.net/browse/${encodeURIComponent(log.key)}`}>{log.key}</a>
-      <button className="plain" disabled={disabled} onClick={() => go(log.date)}>{shortDate(log.date)} · {compact(log.seconds)} <Icon name="right" /></button>
-      <span>{log.summary}</span>{log.comment && <small dir="auto">{log.comment}</small>}
-    </div>)}
-    {limit < results.length && <button onClick={() => setLimit(limit + 30)}>Show more entries</button>}
-  </>
-}
-
-export function Overview({ data, today, select, commit, close, available, refresh, sync, plan, go, term }) {
-  const [tab, setTab] = useState(term != null ? 'Worklogs' : 'Overview')
+export function Overview({ data, today, select, commit, close, available, refresh, sync, plan, go, term, recap }) {
+  const [tab, setTab] = useState(recap ? 'Recap' : term != null ? 'Worklogs' : 'Overview')
   const [details, setDetails] = useState({})
-  const [year, setYear] = useState(Number(data.month.slice(0, 4)))
+  const [year, setYear] = useState(recap ?? Number(data.month.slice(0, 4)))
+  const finished = year < Number(today.slice(0, 4))
   const [loading, setLoading] = useState('')
   const [error, setError] = useState('')
   function changeYear(next) {
+    if (tab === 'Finance' || tab === 'Recap' && next >= Number(today.slice(0, 4))) setTab('Overview')
     setError('')
     setDetails({})
     setYear(next)
@@ -116,12 +101,27 @@ export function Overview({ data, today, select, commit, close, available, refres
   useEffect(() => () => controller.current?.abort(), [data.token, data.extra])
   const annual = yearReport(data, year, today)
   const { rows, totals, weekends, projects } = annual
+  const finance = income(data, rows, today)
+  const tabs = ['Overview', 'Months', 'Patterns', 'Leave', 'Projects', 'Worklogs',
+    ...(finance.months.length ? ['Finance'] : []), ...(finished ? ['Recap'] : [])]
   const current = today.slice(0, 7)
   const elapsed = rows.filter(r => r.month <= current)
   const other = elapsed.filter(r => r.month !== data.month)
-  const snapshots = elapsed.map(r => r.saved?.stale ? null : details[r.month] ?? snapshotFor(data, r.month))
+  const snapshots = elapsed.map(r => {
+    const snapshot = r.month === data.month ? snapshotFor(data) : details[r.month] ?? snapshotFor(data, r.month)
+    return r.saved?.stale || snapshot?.time !== r.saved?.time ? null : snapshot
+  })
   const missing = elapsed.filter((r,i) => !snapshots[i] && r.month !== data.month)
   const stale = other.filter(r => !r.saved?.hashes || r.saved.stale || now - r.saved.time >= 300000)
+  const previous = tab === 'Recap' && year > 2000 ? yearReport(data, year - 1, today) : null
+  function syncHistory() {
+    const prior = previous?.rows.filter(r => r.month !== data.month && (!r.saved?.daily || r.saved.stale)) ?? []
+    load([...other.filter(r => stale.includes(r) || missing.includes(r)), ...prior])
+  }
+  function print() {
+    if (!fresh(Date.now()) || !navigator.onLine || !snapshots.every(Boolean)) return setError('Sync the recap before exporting.')
+    window.print()
+  }
   const openTime = elapsed.find(r => r.month === data.month)?.saved?.time
   useEffect(() => {
     if (available && now - openTime >= 300000) refresh()
@@ -166,25 +166,38 @@ export function Overview({ data, today, select, commit, close, available, refres
       }
     } finally { setLoading(''); setNow(Date.now()) }
   }
-  return <Dialog view="year" title="Year overview" close={close}>
+  return <Dialog view="year" title="Year overview" close={close} tabs={[tab, setTab]}>
     <div className="row yearTools">
       <div className="row periodNav">
         <h2 aria-live="polite">{year}</h2>
-        <button aria-label="Previous year" disabled={!!loading || year <= 2000} onClick={() => changeYear(year - 1)}><Icon name="left" /></button>
-        <button aria-label="Next year" disabled={!!loading || year >= 2099} onClick={() => changeYear(year + 1)}><Icon name="right" /></button>
+        <Button aria-label="Previous year" disabled={!!loading || year <= 2000} onClick={() => changeYear(year - 1)}><Icon name="left" /></Button>
+        <Button aria-label="Next year" disabled={!!loading || year >= 2099} onClick={() => changeYear(year + 1)}><Icon name="right" /></Button>
       </div>
       {loading ? <><small role="status"><span className="spinner" />{loading}</small>
-        <button onClick={() => controller.current.abort()}>Cancel</button></> :
-        other.length > 0 && <button disabled={!available || !stale.length} onClick={() => load(stale)}>Sync <span>other months</span></button>}
-      <button onClick={download} disabled={!fresh(now)}>Download <span>year</span> TSV</button>
+        <Button onClick={() => controller.current.abort()}>Cancel</Button></> :
+        other.length > 0 && <Button disabled={!available || !stale.length} onClick={() => load(stale)}>Sync <span>other months</span></Button>}
+      <Button onClick={download} disabled={!fresh(now)}>Download <span>year</span> TSV</Button>
     </div>
     <p role="alert">{error}</p>
     {!available && <div role="status" className="notice">{sync.state === 'loading' ? 'Refreshing the open month…' :
-      <>{sync.message || 'Reconnect to Jira to export.'} {data.token && navigator.onLine && <button className="plain" onClick={refresh}>Retry</button>}</>}</div>}
-    <Tabs label="Year overview" names={['Overview', 'Months', 'Leave', 'Projects', 'Worklogs']} active={tab} select={setTab} />
+      <>{sync.message || 'Reconnect to Jira to export.'} {data.token && navigator.onLine && <Button className="plain" onClick={refresh}>Retry</Button>}</>}</div>}
+    <Tabs label="Year overview" names={tabs} />
+    <label className="yearPicker"><span className="sr">Year section</span>
+      <NativeSelect value={tab} onChange={e => setTab(e.target.value)}>{tabs.map(name => <option key={name}>{name}</option>)}</NativeSelect>
+    </label>
+    <Panel name="Patterns" active={tab}>
+      {tab === 'Patterns' && <Patterns key={year} {...{ data, year, today, go, load }} disabled={!!loading || !available} />}
+    </Panel>
+    <Panel name="Finance" active={tab}>
+      {tab === 'Finance' && <Finance values={finance} year={year} />}
+    </Panel>
+    {finished && <Panel name="Recap" active={tab}>
+      {tab === 'Recap' && <Recap key={year} {...{ data, year, annual, previous, snapshots, commit, syncHistory, print }}
+        disabled={!available || !!loading} printReady={fresh(now)} months={() => setTab('Months')} />}
+    </Panel>}
     <Panel name="Worklogs" active={tab}>
       <div className="row yearHeading"><small>{snapshots.filter(Boolean).length}/{elapsed.length} months loaded</small>
-        {!!missing.length && <button disabled={!available || !!loading} onClick={() => load(missing)}>Load missing entries</button>}</div>
+        {!!missing.length && <Button disabled={!available || !!loading} onClick={() => load(missing)}>Load missing entries</Button>}</div>
       {tab === 'Worklogs' && <Worklogs key={year} go={go} term={term} disabled={!!loading}
         logs={snapshots.flatMap(s => s?.entries ?? []).reverse()} />}
     </Panel>
@@ -217,8 +230,8 @@ export function Overview({ data, today, select, commit, close, available, refres
         <thead><tr>{['Month', 'Logged', 'Required', 'Balance', 'Invoice', 'Status'].map(key => <th key={key}>{key}</th>)}</tr></thead>
         <tbody>{rows.map(({ month, required, saved, invoice, status, changed }) =>
           <tr key={month} className={month === data.month ? 'viewed' : ''}>
-            <th scope="row"><button className="plain" disabled={!!loading} onClick={() => select(month)}
-              title={saved ? `Synced ${timestamp(saved.time)}` : 'Open month'}>{monthName(month).split(' ')[0]}</button></th>
+            <th scope="row"><Button className="plain" disabled={!!loading} onClick={() => select(month)}
+              title={saved ? `Synced ${timestamp(saved.time)}` : 'Open month'}>{monthName(month).split(' ')[0]}</Button></th>
             <td>{saved ? compact(saved.total) : '—'}</td><td>{required} h</td>
             <td>{saved ? balance(saved.total - required * 3600) : '—'}</td><td>{invoice}</td>
             <td>{status}{changed && <small className="Short">Changed</small>}</td>

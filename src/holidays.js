@@ -1,5 +1,27 @@
-import { rangeDays } from './month.js'
-import { winterBreak } from './planner.js'
+import { rangeDays, shift } from './month.js'
+
+// Ministry of Education: https://www.gov.pl/web/edukacja/kalendarz-roku-szkolnego
+const winters = {
+  2026: ['01-19', 'Mazowieckie Pomorskie Podlaskie Świętokrzyskie Warmińsko-mazurskie',
+    'Dolnośląskie Kujawsko-pomorskie Łódzkie Zachodniopomorskie Małopolskie Opolskie',
+    'Podkarpackie Lubelskie Wielkopolskie Lubuskie Śląskie'],
+  2027: ['01-18', 'Podkarpackie Podlaskie Dolnośląskie Łódzkie Śląskie Opolskie',
+    'Mazowieckie Pomorskie Świętokrzyskie Lubelskie',
+    'Lubuskie Kujawsko-pomorskie Warmińsko-mazurskie Wielkopolskie Zachodniopomorskie Małopolskie'],
+  2028: ['01-17', 'Podlaskie Kujawsko-pomorskie Świętokrzyskie Wielkopolskie Zachodniopomorskie Lubuskie Pomorskie',
+    'Mazowieckie Warmińsko-mazurskie Łódzkie Podkarpackie',
+    'Opolskie Lubelskie Małopolskie Śląskie Dolnośląskie']
+}
+export const regions = winters[2027].slice(1).join(' ').split(' ').sort((a, b) => a.localeCompare(b, 'pl'))
+
+export function winterBreak(year, region) {
+  if (!winters[year] || !region) return
+  const [start, ...groups] = winters[year]
+  const index = groups.findIndex(g => g.split(' ').includes(region))
+  if (index < 0) return
+  const first = shift(`${year}-${start}`, 14 * index)
+  return { first, last: shift(first, 13) }
+}
 
 // National breaks in the published 2025/26 and 2026/27 MEN school calendars.
 const national = {

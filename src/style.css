@@ -1,3 +1,24 @@
+@import './planner.css';
+@import './day-card.css';
+@import './year.css';
+
+@media (max-width: 600px) {
+  [data-view=settings] .heading { gap: 6px }
+  [data-view=settings] .heading button { flex: none; padding: 0; width: 40px }
+  .settingsSearch { padding-inline: 8px; font-size: .9rem }
+  .displayOptions { grid-template-columns: 1fr }
+  .compact #days button.day { min-height: 52px }
+  .compact .day strong { font-size: .86rem }
+  dialog[data-view=summary][open] { margin-bottom: 0; width: 100%; max-width: 100%; max-height: 98dvh; border-radius: 16px 16px 0 0 }
+  .send { padding-block: 10px max(12px, env(safe-area-inset-bottom)) }
+  .send .row { flex-wrap: nowrap }
+  .send .row button { padding-inline: 8px }
+  .send .row button:first-child:last-child { width: 100% }
+  .send .row .issued { justify-content: flex-start }
+  .send .row:has(button:nth-child(3)) { flex-wrap: wrap }
+  .closingSteps { margin-bottom: 10px }
+}
+
 :root {
   --ink: #121a1b;
   --lime: #eafcc5;
@@ -46,7 +67,6 @@
   .invoiceDue { border-color: #927446 }
   .day[aria-current]:not(.Short,.On) { background: #304433 }
   .day[aria-current] .dayTop span { background: var(--lime); color: var(--brand) }
-  [role=switch][aria-checked=false]::after { background-color: #657675 }
 }
 * { box-sizing: border-box }
 [hidden], :is(p, .review):empty { display: none !important }
@@ -58,7 +78,7 @@ h2 { font-size: 1.23rem }
 p, small, pre, dd, td, #user { overflow-wrap: anywhere }
 a { color: inherit; text-underline-offset: .2em; font-weight: 600 }
 a:hover { text-decoration-thickness: 2px }
-svg { height: 18px; width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle }
+svg:where(:not(.setupCode svg)) { height: 18px; width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle }
 .symbols { display: none }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 button, select, input, textarea { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--gray); border-radius: 8px; min-height: 44px }
@@ -83,11 +103,17 @@ button.plain:hover:enabled { border-color: transparent; background: var(--hover)
 header { background: var(--brand); color: white }
 .bar { min-height: 72px; gap: 24px }
 .wrap.bar, #workspace { width: min(1504px, 100% - 64px) }
+.bar .brand { display: flex; flex: none; align-items: center; gap: 24px }
 .bar strong { font-size: 1.32rem; letter-spacing: -.03em }
 .spacer { flex: 1 }
 #user { max-width: 32%; font-size: .9rem }
-nav button { background: transparent; border-color: #536061 }
+nav button { background: transparent; border-color: #536061; white-space: nowrap }
 nav button:hover:enabled { background: #2e3d3f }
+#privacy[aria-pressed=true] { background: var(--lime); color: var(--brand) }
+@media (max-width: 1080px) {
+  #privacy span { display: none }
+  #privacy { width: 44px; padding: 0 }
+}
 header :focus-visible { outline-color: var(--lime) }
 #update { background: var(--lime); color: var(--brand) }
 main.wrap { padding: 36px 0 80px }
@@ -98,27 +124,23 @@ main.wrap { padding: 36px 0 80px }
 .intro > p { margin: 18px 0 36px; font-size: 1.15rem; color: var(--muted); line-height: 1.55 }
 #guide { border-top: 1px solid var(--gray); padding-top: 28px }
 #guide p { margin: 12px 0 18px }
+#recoverDevice { margin-bottom: 18px }
+#pairDevice video { width: min(100%, 42dvh); aspect-ratio: 1; object-fit: cover; margin: auto; border-radius: 8px; background: var(--brand) }
 code { display: inline-block; font-size: .88rem; background: var(--lime); color: var(--brand); border-radius: 5px; padding: 4px 8px; margin-bottom: 4px }
 form { display: grid; gap: 16px; min-width: 0 }
-label, .rate { display: grid; gap: 6px; font-weight: 600; font-size: .9rem; min-width: 0 }
+label { display: grid; gap: 6px; font-weight: 600; font-size: .9rem; min-width: 0 }
 input, select, textarea { display: block; min-width: 0; width: 100%; padding: 8px 10px; font-weight: 400; font-size: 1rem; caret-color: var(--focus); border-color: #949d9c }
 textarea { resize: vertical }
-select { -webkit-appearance: none; appearance: none; grid-area: 2 / 1; padding-right: 38px }
-label:has(> select)::after {
-  content: ""; grid-area: 2 / 1; place-self: center end; margin: 0 16px 4px 0;
-  width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0;
-  transform: rotate(45deg); pointer-events: none;
-}
+select { -webkit-appearance: none; appearance: none; padding-right: 36px }
+[data-slot=native-select-wrapper] { min-width: 0; position: relative; grid-area: 2 / 1 }
+[data-slot=native-select-icon] { position: absolute; top: 50%; right: 12px; translate: 0 -50%; pointer-events: none }
 select:hover { border-color: var(--muted) }
 input::placeholder, select:required:invalid { color: var(--muted) }
 option { color: var(--ink) }
 small { display: block; color: var(--muted); font-size: .86rem }
 .pair { display: flex; gap: 12px }
 .pair > * { flex: 1 }
-button.plain.amount { font: inherit; gap: 6px; padding: 0 4px; min-height: 28px; margin: -3px -5px; vertical-align: middle; text-align: inherit }
-.amount svg { color: var(--muted); width: 16px; height: 16px }
-.rate > div { display: flex; align-items: center; gap: 8px }
-.rate button.amount { flex: 1; min-height: 44px; margin: 0; border-color: var(--gray); font-size: 1rem; font-weight: 400 }
+.amount { font-variant-numeric: tabular-nums }
 [role=alert], .danger { color: var(--red) }
 [role=alert] { font-weight: 500; font-size: .92rem }
 #fatal, #cacheState { padding: 16px 0 }
@@ -129,6 +151,9 @@ button.plain.amount { font: inherit; gap: 6px; padding: 0 4px; min-height: 28px;
 #title button { padding: 0; font: inherit; letter-spacing: inherit; min-width: 0; text-align: left }
 #title svg { color: var(--muted) }
 .forecast { font-size: .9rem; line-height: 1.4 }
+.forecast button.todayHint { display: flex; padding: 1px 0; min-height: 24px; font-size: .85rem; color: var(--focus); gap: 2px; text-align: left; justify-content: flex-start }
+.todayHint svg { width: 14px; height: 14px; flex: none }
+.paceDetails { display: grid; width: min(320px, 94vw); gap: 10px; padding: 16px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px }
 .forecast progress { display: block; margin: 8px 0; width: 100%; height: 6px; accent-color: var(--success) }
 .copyAmount.plain { min-height: 28px; margin: -4px 0 -4px 6px; padding: 4px; vertical-align: middle }
 .copyAmount svg { width: 16px; height: 16px }
@@ -140,56 +165,21 @@ dd:has(.copyAmount) { position: relative }
 #syncState { margin: 4px 0 16px; font-size: .88rem }
 #syncState:not(.danger) { color: var(--muted) }
 #saved { text-decoration: underline }
-.layout { display: grid; gap: 16px 24px; grid-template-columns: minmax(0, 1fr) clamp(292px, 25vw, 360px); grid-template-rows: auto minmax(200px, 1fr) }
-.monthSheet { grid-row: 1 / 3; min-width: 0 }
-.dayCard { display: flex; padding: 10px 10px 10px 12px; gap: 9px; text-align: left; min-width: 0; border-radius: 14px; border-color: var(--line); background: var(--surface) }
-.dayCard > svg { color: var(--muted); width: 16px }
-.tearDate { display: grid; justify-items: center; flex: none; width: 44px; padding: 3px 0; line-height: 1.15; font-size: .79rem; border-radius: 7px; color: var(--brand); background: var(--lime) }
-.tearDate b { font-size: 1.25rem }
-@media (prefers-reduced-motion: no-preference) {
-  .tearDate b { animation: turnDate 180ms ease-out; transform-origin: top }
-  @keyframes turnDate { from { opacity: .4; transform: perspective(80px) rotateX(-58deg) } }
-}
-.cardLines { display: grid; gap: 3px; flex: 1; min-width: 0; font-size: .86rem }
-.cardLines.withFun { min-height: 55px; gap: 1px; align-content: center }
-.cardLines > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.cardLines > span:last-child, .cardLines .funDay + span { font-size: .84rem; font-weight: 500; color: var(--muted); line-height: 18px }
-.cardLines svg { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px }
-.funDay svg, .occasions svg { color: var(--focus); margin-right: 5px }
-.occasions { border-bottom: 1px solid var(--line); margin-bottom: 14px; padding-bottom: 14px }
-.occasions ul { margin: 6px 0 0; list-style: none; padding: 0; overflow-wrap: anywhere }
-.occasions li:first-child { font-weight: 600 }
-.occasions li + li { margin-top: 4px; font-size: .9rem }
-.nameLabel { font-size: .84rem; font-weight: 500; color: var(--muted) }
-.cardLines > span > span + span { margin-left: 10px }
-dialog[data-view=dayCard] { width: min(394px, 94vw) }
-.celebrants { font-weight: 600; font-size: 1.16rem; margin: 4px 0 16px }
-.conditions { border-top: 1px solid var(--line); padding-block: 14px }
-.conditions h3 { margin: 0 0 6px; overflow-wrap: anywhere }
-.conditions p { margin-top: 8px }
-.conditions svg { color: var(--focus); width: 22px; height: 22px }
-[data-view=dayCard] form .row { align-items: end }
-[data-view=dayCard] form label { flex: 1; min-width: 0 }
-.cityTools { flex-wrap: wrap; margin-bottom: 12px }
-.cityResult.plain { display: block; text-align: left; padding: 6px 0; white-space: normal; overflow-wrap: anywhere }
-.cityResult small { display: block; font-weight: 400 }
-.onThisDay, .attribution { display: block; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 12px }
-.onThisDay .row { justify-content: space-between; margin: -7px -8px 0 0 }
-.onThisDay button { font-size: .83rem; gap: 5px }
-.onThisDay svg { width: 15px; height: 15px }
-.onThisDay p { margin: 5px 0 7px; line-height: 1.45 }
-.onThisDay strong { margin-right: 4px }
-.onThisDay small:last-child, .attribution { font-size: .8rem }
+.layout { display: grid; gap: 16px 24px; grid-template-columns: minmax(0, 1fr) clamp(292px, 25vw, 360px) }
+.monthSheet { min-width: 0 }
+.sidePanel { display: flex; flex-direction: column; min-width: 0; gap: 16px }
+.sidePanel > * { flex-shrink: 0 }
+.sidePanel #details { flex: 1 1 0; min-height: 140px }
 @media (min-width: 961px) {
-  .layout:has(.dayCard) { grid-template-rows: auto auto minmax(140px, 1fr) }
-  .layout:has(.dayCard) .monthSheet { grid-row: 1 / 4 }
-  .dayCard { grid-column: 2; grid-row: 2 }
+  .sidePanel { min-height: 0; contain: size }
 }
 @media (min-width: 961px) and (max-height: 820px) {
-  .layout:has(.dayCard) { row-gap: 8px }
+  .sidePanel { gap: 8px }
   .dayCard { padding-block: 6px }
 }
 @media (min-width: 731px) and (max-width: 960px) {
+  .sidePanel:not(.customOrder) { display: contents }
+  .customOrder { grid-column: 1 / -1 }
   .dayCard { grid-column: 1; grid-row: 2 }
   .layout:has(.dayCard) #details { grid-column: 1; grid-row: 3 }
   .layout:has(.dayCard) aside { grid-row: 2 / 4 }
@@ -211,35 +201,38 @@ aside .amounts { font-size: .94rem }
 #summary:hover { background: #d5f79a }
 .amounts + #summary { margin-top: 16px }
 .issued { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer }
-.issued input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #14613d; cursor: pointer }
-.issued:has(:checked) { color: var(--success) }
+button[role=checkbox] { width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 5px; flex: none; border-color: #849291 }
+button[role=checkbox][aria-checked=true] { background: #14613d; border-color: #14613d; color: white }
+.issued:has([aria-checked=true]) { color: var(--success) }
 .invoiceDue { background: var(--amber); color: var(--warning); border-color: var(--warning) }
 .preference { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); padding: 12px 0 }
 .preference:last-of-type:not(section) { padding-bottom: 0 }
 .preference button { flex-shrink: 0 }
 .preference small { line-height: 1.4 }
 .theme { align-items: center; grid-template-columns: 1fr auto; margin-bottom: 12px }
-.theme select, label.theme::after { grid-area: 1 / 2 }
+.theme [data-slot=native-select-wrapper] { grid-area: 1 / 2 }
+.theme.row { justify-content: space-between; font-size: .9rem }
+#theme { text-transform: capitalize; min-width: 132px; justify-content: space-between; font-weight: 400 }
 .theme select { min-width: 132px }
-button.newsLink { margin-left: -10px; text-decoration: underline; text-underline-offset: 3px }
 #news-modal[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden }
 #news-modal .heading { flex-wrap: nowrap; position: static }
 #news-content { display: contents }
-.releaseNotes { overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none }
-.releaseNotes > details > summary { color: var(--focus) }
-.releaseNotes details details { margin-left: 16px; border-bottom: 0 }
-.releaseNotes details details + details { border-top: 1px solid var(--line) }
-.releaseNotes details details summary { font-size: .94rem }
+.releaseNotes { min-height: 0; max-height: 64dvh }
+.releaseNotes [data-slot=scroll-area-viewport] { height: 100%; max-height: inherit; overscroll-behavior: contain; overflow-anchor: none; padding-right: 14px }
+.releaseNotes [data-slot=accordion-item] { border-bottom: 1px solid var(--line) }
+.releaseNotes [data-slot=accordion] [data-slot=accordion] { margin-left: 14px }
+.releaseNotes h3 { margin: 0 }
+.releaseNotes [data-slot=accordion-trigger] { width: 100%; text-align: left; justify-content: space-between; color: var(--focus); padding: 10px 4px; background: transparent; border: none }
+.releaseNotes [data-slot=accordion-content] button { color: var(--ink); font-size: .94rem }
+.releaseNotes [data-state=open] > svg { transform: rotate(180deg) }
 .releaseNotes p { color: var(--muted); font-size: .94rem }
-.releaseNotes summary:focus-visible { outline-offset: -3px }
+.releaseNotes :focus-visible { outline-offset: -3px }
 #news-content p { margin-bottom: 16px }
-#news-content button { width: 100%; margin-top: 16px }
-.preference [role=switch] { padding: 8px; border: 0; min-width: 86px; justify-content: flex-end }
-[role=switch]::after {
-  content: ""; width: 40px; height: 24px; border-radius: 12px;
-  background: radial-gradient(circle at 12px, white 8px, transparent 9px) var(--muted);
-}
-[role=switch][aria-checked=true]::after { background-color: #14613d; transform: scaleX(-1) }
+#news-content > button { width: 100%; margin-top: 16px }
+.preference [role=switch] { padding: 3px; border: 0; width: 44px; height: 26px; min-height: 0; border-radius: 20px; justify-content: flex-start; background: var(--muted) }
+.preference [role=switch][aria-checked=true] { background: #14613d }
+[role=switch] [data-slot=switch-thumb] { background: white; width: 20px; height: 20px; translate: 0 }
+[role=switch][aria-checked=true] [data-slot=switch-thumb] { translate: 18px }
 .reminders { flex-wrap: wrap; gap: 0 12px }
 .reminders div { flex: 1 1 240px }
 .reminders > :is(small, p) { flex-basis: 100% }
@@ -270,17 +263,27 @@ button.day {
 .dayTop { display: flex; align-items: center; justify-content: space-between; margin-bottom: auto }
 .dayTop svg { width: 18px; height: 18px }
 .Complete .dayTop svg, .Extra .dayTop svg { padding: 2px; background: var(--clear); color: var(--success); border-radius: 50%; stroke-width: 2.4 }
-.dayTop span { color: var(--muted); min-width: 22px; line-height: 22px }
+.dayTop span { color: var(--muted); min-width: 22px; line-height: 22px; white-space: nowrap }
 .day:is(.Missing,.Short,.On):not([aria-current]) .dayTop span { color: inherit }
 .day[aria-current]:where(:not(.Short,.On)) { background: var(--lime); color: var(--ink) }
 .day[aria-current] :where(.dayTop) span { background: var(--ink); color: var(--lime); font-weight: 700; text-align: center; border-radius: 5px }
 .dayTop em { display: none; font-style: normal; font-size: .79rem; margin-left: 5px }
 @media (min-width: 1200px), (min-width: 820px) and (max-width: 960px) {
   .day[aria-current] .dayTop span { padding-inline: 5px }
-  .dayTop em { display: inline }
+  .day:not(:has(.dayTop svg)) .dayTop em { display: inline }
 }
 .day strong { font-size: 1.3rem; line-height: 1.12; letter-spacing: -.03em }
 .dayNote { font-size: .79rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+button.day[data-planned] { position: relative }
+button.day[data-planned]::after {
+  content: ''; position: absolute; inset: 5px; border: 1.5px dashed var(--focus); border-radius: 6px; pointer-events: none;
+}
+.day[data-planned].Upcoming .dayNote, .plannedInfo { color: var(--focus); font-weight: 600 }
+.plannedInfo { margin-top: 6px; font-size: .9rem; justify-content: space-between; flex-wrap: wrap }
+.plannedInfo button, .bookDates .confirmDates { padding-inline: 0; color: var(--focus) }
+@media (max-width: 730px) {
+  button.day[data-planned]::after { inset: auto 15% 2px; border: 0; border-top: 3px dashed var(--focus); border-radius: 0 }
+}
 .Extra { color: var(--success); --tint: var(--clear) }
 .off:not(.On,.Extra), .Upcoming, .Unavailable { color: var(--muted); font-weight: 400 }
 .off:not(.On,.Extra) { --tint: var(--off) }
@@ -318,17 +321,18 @@ button.day:active:enabled { background: var(--clear); transition: none }
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes reveal { from { opacity: .6; transform: translateY(4px) } }
 dialog { width: min(510px, 94vw); max-width: none; max-height: 92dvh; border: none; border-radius: 16px; padding: 24px; color: inherit; overscroll-behavior: contain }
-dialog::backdrop { background: rgb(18 26 27 / .54) }
+dialog[open], .confirmation { position: fixed; inset: 50% auto auto 50%; translate: -50% -50%; margin: 0; z-index: 51; overflow-y: auto; gap: 0; outline: none; transition: none; box-shadow: 0 0 0 1px rgb(128 150 148 / .28), 0 20px 70px rgb(0 0 0 / .24) }
+dialog[open] { display: block }
+:is([data-slot=dialog-overlay],[data-slot=alert-dialog-overlay],[data-slot=sheet-overlay]) { position: fixed; inset: 0; z-index: 51; background: rgb(10 18 19 / .52) }
+.confirmation { width: min(94vw, 420px); padding: 24px; background: var(--surface); color: var(--ink); border: 0; border-radius: 16px; max-height: 92dvh }
+.confirmation p { margin: 12px 0 20px; line-height: 1.5 }
+.confirmation .row { justify-content: flex-end }
+body:has(dialog[open]) #root > :is(header,main) { filter: blur(5px) }
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot$="-overlay"] { background: rgb(10 18 19 / .76) }
+  body:has(dialog[open]) #root > :is(header,main) { filter: none }
+}
 dialog[data-view=day] { width: min(800px, 94vw); padding-block: 16px 24px }
-[data-view=day]::backdrop { transition: background-color .18s ease-out }
-[data-view=day].closing::backdrop { background-color: transparent }
-@media (prefers-reduced-motion: reduce) {
-  [data-view=day]::backdrop { transition-duration: .11s }
-  [data-view=day].closing::backdrop { transition-duration: .065s }
-}
-@starting-style {
-  [data-view=day][open]::backdrop { background-color: transparent }
-}
 [data-view=day] .dayInfo { margin-bottom: 20px; font-size: 1rem }
 [data-view=day] .entries { animation: none; overflow: visible; margin: 0; padding: 0 }
 [data-view=day] .entries summary { font-size: 1rem; min-height: 52px }
@@ -341,13 +345,39 @@ dialog[data-view=day] { width: min(800px, 94vw); padding-block: 16px 24px }
 body:has(dialog[open]) { overflow: hidden }
 .heading { margin-bottom: 18px }
 .heading h2 { font-size: 1.5rem }
-dialog[data-view=settings] { width: min(576px, 94vw); padding-block: 16px }
+dialog[data-view=settings] { width: min(846px, 94vw); height: min(668px, 92dvh); padding: 0; overflow: hidden }
+dialog[data-view=settings][open], [data-view=settings] #content { display: flex; flex-direction: column; min-height: 0 }
+[data-view=settings] #content { flex: 1 }
+.settingsLayout { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto }
+.settingsBody { grid-column: 2; grid-row: 1 / 3 }
+.settingsUpdates { grid-column: 1; grid-row: 2; padding: 4px 12px 14px; background: var(--off); border-right: 1px solid var(--line); border-top: 1px solid var(--line) }
+.settingsUpdates > div { display: flex; align-items: center; justify-content: space-between; font-size: .83rem; color: var(--muted) }
+.settingsUpdates .newsLink { padding-inline: 4px; font-size: .84rem; color: var(--ink) }
+.settingsUpdates #checkUpdates { width: 100%; padding-inline: 5px; font-size: .87rem }
+.settingsUpdates small:not(:empty) { margin-top: 6px }
+.settingsUpdates small:empty { display: none }
+.settingsLayout [role=tablist] { flex-direction: column; margin: 0; padding: 16px 12px; gap: 4px; background: var(--off); border: 0; border-right: 1px solid var(--line); overflow-y: auto }
+.settingsLayout button[role=tab].plain { flex: none; justify-content: flex-start; padding-inline: 14px; color: var(--ink); font-weight: 500; font-size: .96rem }
+.settingsLayout button[role=tab][aria-selected=true].plain { color: var(--brand); background: var(--lime); font-weight: 600 }
+.settingsLayout [role=tab][aria-selected=true]::after { display: none }
+.settingsLayout #tab-Backup-\&-sync { margin-top: 16px }
+.settingsBody, .settingResults { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 30px 28px }
+.settingsBody > h2 { margin: 0 0 20px; font-size: 1.3rem }
+.settingsBody > section > details > summary { min-height: 54px }
+.settingsBody > section > details[open] { padding-bottom: 14px }
+.settingsBody .issued { color: var(--ink); font-weight: 400 }
+.settingsBody .issued:has(:disabled) { color: var(--muted) }
+.settingsBody .personal button { margin-top: 10px }
+.setupCode svg { display: block; max-width: 100%; height: auto; aspect-ratio: 1; margin: 12px auto; forced-color-adjust: none }
+.shareBackup .versions button { height: auto; text-align: left; white-space: normal; gap: 8px; overflow-wrap: anywhere }
+.settingsBody .personal .row { padding: 4px 0; flex-wrap: nowrap }
+.settingsBody #security .preference { margin-top: 18px }
+.settingsBody :is(.citySettings, #panel-Calendar) h3 { margin: 0 0 8px; font-size: 1rem }
+.settingsBody #panel-Calendar .theme { margin-bottom: 24px }
+#panel-Day-card > .issued { font-weight: 600 }
+.settingsPicker { display: none }
+[data-view=settings] #content > [role=alert] { padding: 10px 24px }
 dialog[data-view=settings] input { scroll-margin-block: 88px }
-[data-view=settings] [role=tablist] button.plain { flex: auto; white-space: nowrap; padding-inline: 5px }
-@media (max-width: 550px) {
-  [data-view=settings] [role=tablist] { display: grid; grid-template-columns: 1.25fr .75fr 1fr; gap: 2px 0 }
-  [data-view=settings] [role=tablist] button.plain { white-space: normal }
-}
 .shareBackup { margin-bottom: 12px }
 .shareBackup h3 { font-size: 1.08rem; margin: 0 }
 .shareBackup .row { flex-wrap: wrap; margin-bottom: 8px }
@@ -367,14 +397,22 @@ dialog[data-view=summary] { width: min(640px, 94vw); padding-block: 16px; scroll
 dialog, dialog .heading, .send { background: var(--surface) }
 dialog .heading { position: sticky; top: -16px; margin: -16px 0 12px; z-index: 1; padding-top: 16px; padding-bottom: 4px }
 dialog[data-view=mark] .heading { position: static; margin-top: 0; padding-top: 0 }
-[role=tablist] { display: flex; border-bottom: 1px solid var(--line); margin: -8px 0 22px }
+@media (min-width: 720px) and (max-height: 800px) {
+  dialog[data-view=mark] { padding-block: 14px }
+  [data-view=mark] .heading { margin-bottom: 8px }
+  [data-view=mark] form { gap: 10px }
+}
+[data-slot=tabs] { display: block; gap: 0 }
+[role=tablist] { display: flex; width: auto; height: auto; padding: 0; gap: 0; align-items: stretch; justify-content: flex-start; border-radius: 0; border-bottom: 1px solid var(--line); margin: -8px 0 22px }
+[role=tablist] [role=tab] { white-space: normal; height: auto; box-shadow: none; min-width: 0 }
 [role=tablist] button { flex: 1; padding-inline: 8px; color: var(--muted); position: relative }
 [role=tab][aria-selected=true] { color: var(--ink) }
 [role=tab][aria-selected=true]::after { content: ""; position: absolute; inset: auto -1px -2px; height: 3px; background: var(--focus); border-radius: 2px }
 [role=tabpanel] { min-width: 0 }
-[data-view=settings] #content { min-height: min(440px, 65dvh) }
 #panel-Help h3 { margin: 20px 0 0; font-size: 1rem }
 #panel-Help small { margin-top: 4px }
+#sources { margin-top: 16px }
+#sources small + small { margin-top: 12px }
 .shortcuts { font-size: .9rem; margin-top: 8px }
 .shortcuts div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: clamp(3px, 1.5dvh - 7px, 6px) 0 }
 .shortcuts div + div { border-top: 1px solid var(--line) }
@@ -386,7 +424,7 @@ kbd { display: inline-block; font: 600 .82rem/1.6 "Helvetica Neue", Helvetica, A
 #panel-Reminders .preference { padding-block: 20px }
 #panel-Reminders .preference:first-child { padding-top: 0; border-top: 0 }
 #panel-Reminders > small { padding-top: 16px; border-top: 1px solid var(--line) }
-#panel-App details + .preference { border-top: 0 }
+.profileOptions { margin-top: 16px }
 #backup { padding-bottom: 16px }
 .pair + small { margin-top: 6px }
 details { border-block: 1px solid var(--line) }
@@ -403,7 +441,7 @@ details[open] > summary svg:last-child { transform: rotate(90deg) }
 #panel-Summary .amounts { margin: 20px 0 12px; padding-top: 16px; gap: 8px; font-size: 1.12rem }
 #panel-Summary .amounts > div { align-items: center }
 #panel-Summary .amounts dt { font-size: .96rem }
-#panel-Summary .amount, #panel-Summary .copyAmount { min-height: 44px; margin-block: 0 }
+#panel-Summary .copyAmount { min-height: 44px; margin-block: 0 }
 #panel-Summary .copyAmount { min-width: 44px; margin-inline: 0 -12px }
 button.formula { margin-left: -10px; font: inherit; gap: 4px }
 .formula svg { width: 15px }
@@ -412,6 +450,9 @@ button.formula { margin-left: -10px; font: inherit; gap: 4px }
 #panel-Breakdown > details:first-child { border-top: 0 }
 .review, .notice, pre { margin: 12px 0; background: var(--paper); padding: 12px; border-radius: 8px }
 .notice, .review { background: var(--amber) }
+.reportChanges { display: grid; gap: 4px; font-size: .92rem }
+.reportChanges button.plain { min-height: 36px; justify-self: start; text-decoration: underline; text-underline-offset: 3px }
+.reportChanges > button.plain { padding-left: 0 }
 .review { border: 0; padding: 0 12px }
 .review summary { color: var(--warning) }
 .review > div { padding-bottom: 10px; font-size: .9rem }
@@ -436,7 +477,6 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
 .closingHeading h3 { margin: 0; font-size: 1.12rem; letter-spacing: -.02em; outline: 0 }
 .closingHeading small { font-size: .84rem }
 #panel-Summary { padding-bottom: 16px }
-.invoiceLink { margin-top: 16px }
 .invoiceLink .row { justify-content: space-between; gap: 0 }
 .invoiceApp { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; overflow-wrap: anywhere; max-width: 100% }
 .invoiceFields dd { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end }
@@ -463,32 +503,6 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
   .mail summary { flex-wrap: wrap; gap: 0 6px }
   .mail summary small { order: 2; width: 100%; margin-top: -6px }
   .mail summary small + svg { margin-left: auto }
-}
-dialog[data-view=year] { width: min(820px, 94vw); padding-block: 16px }
-.yearTools { margin-bottom: 16px }
-.yearTools .row { margin-right: auto }
-.yearTools > button { gap: .25em }
-.yearHeading { justify-content: space-between; margin-bottom: 16px }
-#panel-Overview .amount { margin-inline: 0; padding-inline-end: 0; outline-offset: 1px }
-#panel-Overview .yearHeading { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px }
-.yearStats { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px }
-@media (min-height: 620px) {
-  dialog[data-view=year][open] { display: flex; flex-direction: column; height: min(800px, 94dvh); max-height: 94dvh }
-  [data-view=year] #content { display: flex; flex-direction: column; flex: 1; min-height: 0 }
-  [data-view=year] [role=tabpanel] { flex: 1 0 160px; overflow: auto; margin: -4px; padding: 4px }
-  #panel-Months { display: flex; flex-direction: column; gap: 8px }
-  #panel-Months .scroll { flex: 1; max-height: none }
-  .scroll .ledger { height: 100% }
-}
-@media (max-height: 850px) {
-  [data-view=year] .heading { margin-bottom: 4px }
-  [data-view=year] [role=tablist] { margin-bottom: 12px }
-  .yearStats { padding-top: 8px; margin-top: 8px }
-  #panel-Overview .checklist { gap: 8px }
-}
-@media (max-width: 630px) {
-  .yearTools > button span { display: none }
-  .yearTools > button { padding-inline: 10px }
 }
 .scroll { overflow: auto; max-height: 60dvh; scroll-padding-top: 40px }
 .scroll .ledger { min-width: 540px; margin: 0; border-collapse: separate; border-spacing: 0 }
@@ -528,7 +542,7 @@ details + details { border-top: 0 }
 @media (min-width: 961px) and (max-height: 820px) {
   #workspace { padding-block: 12px }
   #syncState { margin: 0 0 8px }
-  .layout { gap: 12px 16px; grid-template-rows: auto minmax(168px, 1fr) }
+  .layout { gap: 12px 16px }
   .layout .paper { padding: 12px 16px }
   aside .hours { margin-top: 8px }
   aside .hours dd { font-size: 1.2rem }
@@ -544,7 +558,6 @@ details + details { border-top: 0 }
   .forecast { line-height: 1.35 }
   .entries { margin-top: 6px }
   #summary { min-height: 44px }
-  .layout { grid-template-rows: auto minmax(146px, 1fr) }
 }
 @media (max-width: 960px) {
   .actions { gap: 6px }
@@ -554,7 +567,8 @@ details + details { border-top: 0 }
   .monthSheet { grid-row: 1; grid-column: 1/-1 }
   aside { grid-row: 2 }
   button.day { min-height: 88px }
-  #details { max-height: 300px; min-height: 208px }
+  .sidePanel #details { flex: none; max-height: 300px; min-height: 208px }
+  .sidePanel { gap: 12px }
 }
 @media (max-width: 880px) {
   #gate { gap: 24px }
@@ -577,6 +591,7 @@ details + details { border-top: 0 }
   .actions .invoiceDue { flex-basis: 100%; order: -1 }
   #syncState { margin-bottom: 14px }
   .layout { display: flex; flex-direction: column }
+  .sidePanel:not(.customOrder) aside { order: 1 }
   .reviewLine { padding-left: 10px; font-size: .86rem; gap: 6px }
   .reviewLine span { display: block; margin-left: 0 }
   #days { --size: 4px }
@@ -590,10 +605,14 @@ details + details { border-top: 0 }
   #details { height: 220px }
 }
 @media (max-width: 520px) {
-  .bar:has(nav:not([hidden])) strong { display: none }
+  .bar:has(nav) .brand { flex-direction: column; gap: 5px }
+  .bar:has(nav) strong { font-size: .88rem; line-height: 1.1 }
   nav button { padding: 8px; gap: 4px }
   [role=tablist] button.plain { flex: auto; padding-inline: 4px; font-size: .85rem }
-  [data-view=settings] [role=tablist] button.plain { font-size: .81rem; padding-inline: 2px }
+  #planner-content [role=tablist] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px }
+  #planner-content [role=tab] { min-height: 42px; padding: 3px }
+  #planner-content [role=tab][aria-selected=true] { background: var(--lime); color: var(--brand) }
+  #planner-content [role=tab][aria-selected=true]::after { display: none }
   .pair { flex-direction: column }
   .month h1 { font-size: 1.45rem }
   .heading h2 { font-size: 1.3rem }
@@ -627,17 +646,27 @@ details + details { border-top: 0 }
   #panel-Summary .amounts dd { margin-left: auto }
   .wrap, #workspace { width: calc(100% - 16px) }
   .bar { gap: 6px }
-  .bar img { margin-right: 18px }
   nav button:not([aria-label]) svg { display: none }
   .month h1 { font-size: 1.25rem }
   .actions:has(#thisMonth) :is(#mark,#refresh) svg { display: none }
   .day strong { font-size: .78rem }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important }
+  * { transition: none !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important }
+}
+@keyframes enterSection {
+  from { opacity: .35; transform: translateX(var(--offset, 0)) }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .layout[data-direction=forward] #days { --offset: 10px }
+  .layout[data-direction=back] #days { --offset: -10px }
+  .layout:is([data-direction=forward],[data-direction=back]) #days,
+  [role=tabpanel][data-state=active], .proposalList, .extendPlan { animation: enterSection 180ms ease-out }
+  .annualGrid [data-pick], button.day { transition: background-color 130ms ease, color 130ms ease, box-shadow 130ms ease }
+  .annualGrid [data-pick].dragDay { transition: none }
 }
 
-.actions button[aria-pressed], nav [aria-label] { width: 44px; padding: 0; flex: none }
+.actions button[aria-pressed], nav button:has(> svg:only-child) { width: 44px; padding: 0; flex: none }
 .actions [aria-pressed=true] { border-color: var(--focus); background: var(--clear) }
 #syncState button.plain { min-height: 24px; padding: 0 6px; text-decoration: underline }
 .headingTotals, .command, .checklist > div { justify-content: space-between }
@@ -674,77 +703,6 @@ details + details { border-top: 0 }
 .impact p { margin: 8px 0 0 }
 .planLink { width: 100%; margin-bottom: 16px }
 .planLink svg:last-child { margin-left: auto }
-dialog[data-view=planner] { width: min(920px, 96vw); padding-block: 16px; scroll-padding-top: 74px }
-#planner-content { min-height: min(500px, 70dvh) }
-#planner-content [role=tablist] { margin-bottom: 16px }
-.planFields { display: grid; grid-template-columns: 1.4fr 1fr 2.2fr; gap: 16px; align-items: start; margin-bottom: 8px }
-.planDates { border: 0; min-width: 0 }
-@media (min-width: 821px) {
-  .planDates[open] summary { display: none }
-  dialog[data-view=planner] { max-height: 96dvh }
-  #planner-modal .heading { margin-bottom: 4px }
-}
-.planDates > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
-.planDates:not([open]) > div { display: none }
-.weekendFilter { justify-content: space-between; font-size: .94rem }
-.weekendFilter label, .editList label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer }
-.weekendFilter input, .editList input { width: 18px; height: 18px; min-height: 0; accent-color: var(--focus); flex: none }
-.planOptions { margin-top: 16px; display: grid; grid-template-columns: 46% minmax(0,1fr); align-items: start }
-.breakList { max-height: min(48dvh, 470px); overflow: auto; padding: 0 18px 4px 4px; margin-left: -4px; scroll-padding-top: 36px }
-.breakRow { display: grid; grid-template-columns: 1fr 64px 48px; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; text-align: center }
-.breakRow > :first-child { text-align: left }
-div.breakRow { font-size: .84rem; color: var(--muted); position: sticky; top: 0; background: var(--surface); padding-block: 5px }
-button.breakRow { min-height: 62px; border-color: transparent; margin-bottom: 3px; font-size: .94rem }
-button.breakRow small { font-size: .82rem; font-weight: 400; margin-top: 3px }
-button.breakRow b { font-size: 1.2rem }
-button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var(--clear) }
-.breakDetail { padding-left: 24px; border-left: 1px solid var(--line); font-size: .94rem }
-.breakDetail h3 { font-size: 1.3rem; line-height: 1.25; margin: 0 0 3px; letter-spacing: -.02em }
-.breakDetail > p:first-of-type { color: var(--success); font-weight: 600 }
-.breakGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 16px 0 8px; max-height: 200px; overflow: auto; text-align: center }
-.breakGrid span { color: var(--muted); font-size: .82rem }
-.breakGrid b { background: var(--calendar); border-radius: 6px; min-height: 36px; display: grid; place-items: center; font-size: .87rem }
-.breakGrid .book, .breakKey span:first-child::before { background: var(--ink); color: var(--surface) }
-.dark .breakGrid .book, .dark .breakKey span:first-child::before { background: var(--lime); color: var(--brand) }
-.breakKey { display: flex; gap: 16px; margin-bottom: 12px; font-size: .81rem; color: var(--muted) }
-.breakKey span::before { content: ""; display: inline-block; vertical-align: middle; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; background: var(--calendar); outline: 1px solid var(--line) }
-.breakDetail form { margin-top: 12px; gap: 10px }
-.planActions { margin-top: 10px; gap: 4px }
-.planActions button { flex: auto; padding-inline: 8px }
-.nextWeekend { margin: 6px 0 0; color: var(--focus); font-size: .9rem }
-#panel-Saturdays .periodNav { margin-bottom: 12px }
-#panel-Saturdays .periodNav h3 { margin: 0 }
-#panel-Saturdays .breakRow { grid-template-columns: minmax(0, 1fr) 24px }
-#panel-Saturdays .breakDetail, #panel-Saturdays select { min-width: 0 }
-.saturdayHint.plain { justify-content: space-between; color: var(--focus); background: var(--clear); font-size: .87rem; text-align: left }
-.saturdayHint svg { flex-shrink: 0 }
-@media (max-width: 820px) {
-  .planFields { grid-template-columns: 1.5fr 1fr; gap: 6px 12px }
-  .planDates { grid-column: 1/-1 }
-  .planDates > summary { display: flex; flex-wrap: wrap; font-size: .87rem; gap: 4px; min-height: 44px }
-  .planDates summary small { margin-left: auto }
-  .nextWeekend { display: none }
-  .planDates[open] summary svg { transform: rotate(180deg) }
-  .planOptions { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 6px }
-  .breakList { max-height: 201px; padding-right: 4px; margin-right: -4px }
-  .breakDetail { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0 }
-  .breakDetail h3 { font-size: 1.1rem }
-  button.breakRow { min-height: 50px }
-  #planner-content [role=tablist] { margin-bottom: 12px }
-}
-@media (max-width: 480px) {
-  dialog[data-view=planner] { padding-inline: 12px; max-height: 96dvh }
-  .planFields { grid-template-columns: minmax(0, 1fr) 100px; gap: 4px 8px }
-  .planFields label, .planDates summary, .planDates small { font-size: .8rem }
-  .planFields :is(input, select) { padding-left: 6px; font-size: .9rem }
-  .planDates > div { grid-template-columns: 1fr }
-  .breakRow { grid-template-columns: 1fr 54px 38px; padding-inline: 5px }
-  div.breakRow, button.breakRow small { font-size: .76rem }
-  button.breakRow { font-size: .85rem }
-  .breakGrid { gap: 2px }
-  .breakGrid b { font-size: .77rem }
-  .planActions button { font-size: .82rem }
-}
 .simDays { margin-block: 20px }
 button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
 .simDays + .checklist > div, .carry { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px }
@@ -784,10 +742,10 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   #workspace.full { width: calc(100% - 16px) }
   .bar:has(nav) .spacer { display: none }
   .bar:has(nav) { justify-content: space-between; column-gap: 24px }
-  .bar:has(nav) img { margin-right: 0 }
 }
 .toast { display: flex; align-items: center; gap: 16px; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 10px; padding: 10px 16px; width: max-content; max-width: 95vw }
 .toast button { color: var(--ink) }
+.toastViewport { margin: 0; padding: 0; list-style: none }
 .command { width: 100%; margin-top: 4px; text-align: left }
 .flag { border-top: 1px solid var(--line); font-size: .9rem; gap: 6px }
 .flag span { flex: 1 1 140px }
@@ -795,7 +753,6 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
 .checklist { display: grid; gap: 12px; margin: 4px 0 16px }
 .checklist > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px }
 .checklist dd { font-size: .92rem }
-#panel-App details[open] { padding-bottom: 14px }
 .yearBars { display: grid; grid-template-columns: repeat(12, 1fr); margin: 10px 0; font-size: clamp(.65rem, 3vw, .8rem); text-align: center }
 .yearBars svg { display: block; width: 100%; height: 92px; fill: var(--focus); stroke: none; border-bottom: 1px solid var(--line) }
 .yearBars rect + rect { fill: var(--muted) }
@@ -854,97 +811,36 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
 .compact #details .entry { padding-block: 6px }
 .compact #details .entries summary { min-height: 36px }
 .compact .paper { padding-block: 10px }
-[data-view=settings] .heading { flex-wrap: nowrap }
-.settingsSearch { min-width: 0; max-width: 14rem; margin-left: auto }
-.displayOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-bottom: 12px }
+[data-view=settings] .heading { flex-wrap: nowrap; position: static; padding: 14px 16px 14px 24px; margin: 0; border-bottom: 1px solid var(--line) }
+.settingsSearch { min-width: 0; max-width: 18rem; margin-left: auto }
+.displayOptions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0 12px; margin-bottom: 18px }
 .displayOptions label { font-size: .9rem }
 .displayOptions input { flex: none }
+@media (max-width: 720px) {
+  .settingsLayout { display: flex; flex-direction: column }
+  .settingsBody { flex: 1 }
+  .invoiceLink .row { display: grid; grid-template-columns: 1fr auto; gap: 8px }
+  .settingsUpdates { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 6px 12px; border-right: 0 }
+  .settingsUpdates > div { justify-content: flex-start; gap: 8px; flex-wrap: wrap }
+  .settingsUpdates small { grid-column: 1 / -1 }
+  .settingsUpdates #checkUpdates { width: auto; max-width: 142px; padding-inline: 8px; font-size: .8rem }
+  .settingsUpdates .newsLink { font-size: .8rem; padding: 0 }
+  .settingsLayout [role=tablist], .settingsBody > h2 { display: none }
+  .settingsPicker { display: grid; gap: 0; padding: 0 16px 12px; border-bottom: 1px solid var(--line) }
+  .settingsPicker [role=combobox] { justify-content: space-between; width: 100%; font-weight: 600 }
+  [data-view=settings] .heading { border: 0; padding: 12px 10px 12px 16px }
+  .settingsBody, .settingResults { padding: 16px }
+  .settingsSearch { width: 100% }
+}
+@media (max-width: 360px) {
+  .bar:has(nav) { column-gap: 8px }
+  .bar nav { gap: 1px }
+  .settingsUpdates { padding-inline: 8px }
+  .settingsUpdates > div { gap: 7px }
+}
+@media (max-height: 430px) {
+  .dateMeta { margin-bottom: 6px }
+  [data-view=settings] .heading { padding-block: 6px }
+  .settingsPicker { padding-bottom: 6px }
+}
 .carrySettings[open] { padding-bottom: 12px }
-.projectDiff { width: 100%; margin-bottom: 16px; border-spacing: 0; font-size: .9rem }
-.projectDiff :is(td, th) { padding: 8px 0 8px 4px; text-align: right; border-bottom: 1px solid var(--line) }
-.projectDiff th:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere }
-#panel-Projects details, #panel-Worklogs details { margin-bottom: 16px }
-#panel-Worklogs input + small { margin: 8px 0 16px }
-#panel-Worklogs .command { margin: 0 }
-.logResult { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-bottom: 12px; overflow-wrap: anywhere }
-.logResult + .logResult { border-top: 1px solid var(--line) }
-.logResult :is(span, small) { grid-column: 1/-1 }
-.logResult small { margin-top: 4px; white-space: pre-wrap }
-.logResult a { width: fit-content }
-.logResult button { padding-right: 0 }
-
-dialog[data-view=planner]:has(#tab-Year-plan[aria-selected=true]) { width: min(1120px, 96vw) }
-#panel-Year-plan .periodNav { margin-bottom: 12px }
-#panel-Year-plan h3 { margin: 0; font-size: 1.15rem }
-.annualFields { display: grid; grid-template-columns: 1fr 1fr 1fr 1.6fr; gap: 12px; margin-bottom: 8px }
-.annualFields label { min-width: 0 }
-.annualResult { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(238px, 26%); gap: 24px; align-items: start }
-.annualGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 14px; font-size: .85rem }
-.annualGrid > div > div { margin-top: 4px; display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 2px; font-size: .8rem; line-height: 1.65 }
-.annualGrid span { color: var(--muted); border-radius: 4px }
-.annualGrid span:nth-child(-n+7) { font-weight: 600 }
-.schoolDay { text-decoration: underline; text-underline-offset: 2px }
-.dayTop .schoolDay { text-decoration-thickness: 2px; text-underline-offset: 3px }
-#holidays > label:not(.issued), #holidays .periodNav, #holidays > small:last-child { margin-top: 16px }
-#holidays .issued input { flex: none }
-#holidays label + small { display: block; margin-top: 6px }
-.schoolPeriod { border-bottom: 1px solid var(--line) }
-.schoolPeriod button.plain { width: 100%; justify-content: space-between; text-align: left; padding: 10px 0; color: var(--focus) }
-.schoolPeriod button span { color: var(--ink) }
-.schoolPeriod small { display: block; font-weight: normal }
-.schoolPeriod form { padding: 6px 0 16px }
-.schoolDates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(158px,100%), 1fr)); gap: 12px }
-#holidays [role=status] { margin-top: 14px }
-.annualGrid .breakDay { background: var(--calendar); color: var(--ink); font-weight: 600 }
-.annualGrid .book { background: var(--ink); color: var(--surface); font-weight: 600 }
-.dark .annualGrid .book { background: var(--lime); color: var(--brand) }
-.annualList { padding-left: 18px; border-left: 1px solid var(--line) }
-.annualList p { font-size: .9rem; margin-top: 12px }
-.annualList form { margin-top: 16px }
-.annualList details { margin-top: 8px }
-.annualList .bookDates { max-height: 36dvh; overflow: auto; overscroll-behavior: contain; padding-bottom: 12px }
-.annualList .bookDates:focus-visible { outline-offset: -2px }
-@media (min-width: 841px) {
-  #panel-Year-plan .periodNav { float: left; margin: 26px 24px 0 0 }
-  .annualList { display: flex; flex-direction: column; align-self: stretch }
-  .annualList details[open] { flex: 1; position: relative; min-height: 140px }
-  .annualList .bookDates { position: absolute; inset: 44px 0 0; max-height: none }
-  .annualList summary { min-height: 44px; font-size: .9rem }
-}
-@media (min-width: 1021px) and (max-height: 880px) {
-  .annualResult { margin-top: 10px; padding-top: 10px }
-  .annualGrid { row-gap: 10px }
-  .annualGrid > div > div { gap: 1px; margin-top: 2px; line-height: clamp(14px, 4.5dvh - 18px, 21px) }
-}
-@media (max-width: 1020px) {
-  .annualGrid { grid-template-columns: repeat(3, 1fr) }
-}
-@media (max-width: 840px) {
-  .annualResult { display: flex; flex-direction: column-reverse }
-  .annualList, .annualGrid { width: 100% }
-  .annualList { padding: 0; border: 0 }
-  .annualFields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-}
-@media (max-width: 600px) {
-  .annualGrid { grid-template-columns: repeat(2, 1fr); gap: 16px 8px }
-  .annualGrid > div > div { gap: 1px; font-size: .76rem }
-  .annualFields { align-items: end }
-  .annualFields label, .projectDiff { font-size: .81rem }
-  .annualFields :is(input, select) { padding-left: 6px }
-  #planner-content [role=tab], [data-view=year] [role=tablist] button.plain { font-size: .8rem; padding-inline: 2px }
-  #panel-Worklogs .yearHeading { gap: 4px }
-  [data-view=settings] .heading { gap: 6px }
-  [data-view=settings] .heading button { flex: none; padding: 0; width: 40px }
-  .settingsSearch { padding-inline: 8px; font-size: .9rem }
-  .displayOptions { grid-template-columns: 1fr }
-  .compact #days button.day { min-height: 52px }
-  .compact .day strong { font-size: .86rem }
-  dialog[data-view=summary][open] { margin-bottom: 0; width: 100%; max-width: 100%; max-height: 98dvh; border-radius: 16px 16px 0 0 }
-  .send { padding-block: 10px max(12px, env(safe-area-inset-bottom)) }
-  .send .row { flex-wrap: nowrap }
-  .send .row button { padding-inline: 8px }
-  .send .row button:first-child:last-child { width: 100% }
-  .send .row .issued { justify-content: flex-start }
-  .send .row:has(button:nth-child(3)) { flex-wrap: wrap }
-  .closingSteps { margin-bottom: 10px }
-}

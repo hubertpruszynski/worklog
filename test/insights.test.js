@@ -128,6 +128,36 @@ test('closing resumes from a verified report, handles corrections and skips invo
   assert.equal(progress().next, 'Done')
 })
 
+test('report differences survive unchanged Jira syncs and identify local edits separately', () => {
+  const month = '2026-12'
+  const original = { [entry.date]: 'first' }
+  const record = { confirmed: 1, confirmHashes: original, confirmBilling: billingKey(profile, month) }
+  const data = { ...profile, month, closing: { [month]: record }, history: { [month]: { hashes: original } } }
+  const changes = () => closingProgress(data, {}).reportChanges
+  assert.equal(changes(), null)
+  data.history[month].hashes = { [entry.date]: 'edited' }
+  assert.deepEqual(compareEntries([entry], [entry]), [])
+  assert.deepEqual(changes().worklogs, [entry.date])
+  assert.equal(changes().since, 'confirmation')
+  data.history[month].hashes = original
+  data.marks = { '2026-12-11': 'paid', '2027-01-05': 'paid' }
+  assert.deepEqual(changes().worklogs, [])
+  assert.deepEqual(changes().calendar, ['2026-12-11'])
+  data.name = 'New name'
+  data.contracts = { initial: { type: 'B2B', base: 2400000 } }
+  assert.deepEqual(changes().fields, ['Report name', 'Monthly rate'])
+  Object.assign(record, { downloaded: 2, downloadHashes: original, downloadBilling: record.confirmBilling })
+  record.confirmBilling = billingKey(data, month)
+  assert.equal(changes().since, 'download')
+  Object.assign(record, { sent: 3, baseline: original, billing: record.downloadBilling })
+  assert.equal(changes().since, 'submission')
+  assert.equal(submissionChanged(data, month), true)
+  data.marks = {}
+  data.name = profile.name
+  data.contracts = profile.contracts
+  assert.equal(changes(), null)
+})
+
 test('invoice shortcuts accept only HTTPS links without credentials', () => {
   assert.equal(invoiceLink('https://www.ifirma.pl/app').hostname, 'www.ifirma.pl')
   for (const url of ['', undefined, 'javascript:alert(1)', 'http://example.test', 'https://user:pass@example.test']) {

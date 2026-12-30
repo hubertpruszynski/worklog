@@ -1,4 +1,4 @@
-import { backup, maxBytes, portable, restore } from './backup.js'
+import { backup, decryptRecord, encryptRecord, maxBytes, portable, restore } from './backup.js'
 import { isSaturdayOff } from './month.js'
 
 export const versionLimit = 5
@@ -11,6 +11,8 @@ async function digest(text) {
 // Browsing a different date or refreshing identical Jira totals is not a profile edit.
 export function profileState(data) {
   const { month, selected, hideAmounts, history, ...settings } = portable(data)
+  // An upgrade alone must not change the stored sync fingerprint.
+  if (!Object.keys(settings.yearPlans).length) delete settings.yearPlans
   return JSON.stringify(settings)
 }
 
@@ -27,7 +29,7 @@ function fields(data) {
   const { month, selected, hideAmounts, history, plans, issued, closing, reports, ...values } = portable(data)
   const result = new Map()
   for (const [field, value] of Object.entries(values)) {
-    if (['marks', 'notes', 'contracts', 'allowances', 'carryover'].includes(field)) {
+    if (['marks', 'notes', 'contracts', 'allowances', 'carryover', 'yearPlans'].includes(field)) {
       for (const [key, item] of Object.entries(value)) result.set(`${field}/${key}`, item)
     } else result.set(field, value)
   }
@@ -103,7 +105,7 @@ export function differences(data, saved) {
     if (JSON.stringify(local[key]) !== JSON.stringify(saved[key])) result.push(label)
   }
   for (const [key, label] of Object.entries({ marks: 'Calendar', notes: 'Notes', allowances: 'Allowances',
-    carryover: 'Carried leave', issued: 'Invoices', closing: 'Month closing', reports: 'Archived reports' })) {
+    carryover: 'Carried leave', yearPlans: 'Year plans', issued: 'Invoices', closing: 'Month closing', reports: 'Archived reports' })) {
     const keys = Object.keys({ ...local[key], ...saved[key] }).filter(k =>
       JSON.stringify(local[key][k]) !== JSON.stringify(saved[key]?.[k]))
     if (keys.length) result.push(`${label}: ${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ` +${keys.length - 4}` : ''}`)
@@ -135,6 +137,30 @@ export function expiredVersions({ versions, heads }) {
   return heads.length === 1 ? versions.slice(versionLimit).reverse() : []
 }
 
+const hour = 3600000
+function deviceName(id) {
+  const ua = navigator.userAgent
+  const platform = /iPhone|iPad|Android|Windows|Macintosh|Linux/.exec(ua)?.[0] ?? 'Browser'
+  return `${platform} · ${id.slice(0, 4).toUpperCase()}`
+}
+
+function activityFor(config, share, choice) {
+  const device = deviceName(share.deviceId)
+  if (choice) return { device, changes: ['Version restored or conflict resolved'] }
+  if (!config.base) return { device, changes: ['Initial backup'] }
+  const labels = { marks: 'Calendar', yearPlans: 'Year plan', contracts: 'Contract', notes: 'Note', allowances: 'Leave limit',
+    carryover: 'Carried leave', billing: 'Billing', extra: 'Jira issues', invoiceUrl: 'Invoicing app', invoiceStart: 'Invoice tracking' }
+  const changes = []
+  for (const key of Object.keys({ ...config.base, ...share.base })) {
+    if (config.base[key] === share.base[key]) continue
+    const [field, date] = key.split('/')
+    changes.push([labels[field] ?? field, date].filter(Boolean).join(' · '))
+  }
+  if (config.totals !== share.totals) changes.push('Jira totals')
+  if (changes.length > 8) changes.splice(7, Infinity, `+${changes.length - 7} more`)
+  return { device, changes: changes.length ? changes : ['Merged changes'] }
+}
+
 async function storage(config, accountId, signal) {
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(config.project) || !config.apiKey) throw new Error('Enter a Share project ID and API key.')
   const url = `https://share.co3.io/api/v1/projects/${config.project}/files`
@@ -155,10 +181,13 @@ async function storage(config, accountId, signal) {
     if (version.size > maxBytes) throw new Error('This backup exceeds 50 MB.')
     const blob = await (await request(version.path)).blob()
     if (blob.size !== version.size) throw new Error('Incomplete backup download. Try again.')
-    return restore(blob, config.password, accountId)
+    const metadata = { checked: Date.now() }
+    const saved = await restore(blob, config.password, accountId, metadata)
+    version.metadata = metadata
+    return saved
   }
-  async function upload(data, index) {
-    const file = await backup(data, config.password)
+  async function upload(data, index, activity) {
+    const file = await backup(data, config.password, activity)
     const id = crypto.randomUUID().replaceAll('-', '').slice(0, 24)
     const sequence = (index.versions[0]?.sequence ?? 0) + 1
     const name = `${sequence}-${Date.now()}-${id}${index.revision ? '_' + index.revision : ''}.backup`
@@ -184,7 +213,37 @@ async function storage(config, accountId, signal) {
     }
     return { next, id, sequence, warning }
   }
-  return { list, read, upload }
+  return { list, read, upload, request, folder }
+}
+
+// Presence is separate from immutable profile versions: a second reader does not
+// create a version, invalidate a merge base or count against backup retention.
+export async function registerDevice(share, accountId, signal) {
+  const { request, folder } = await storage(share, accountId, signal)
+  const id = share.deviceId
+  const file = await encryptRecord({ accountId, id, name: deviceName(id), time: share.lastSync }, share.password)
+  const form = new FormData()
+  form.append('file', file, `${id}.device`)
+  await request(`${folder}${id}.device`, 'PUT', form)
+}
+
+export async function listDevices(share, accountId, signal) {
+  const { request, folder } = await storage(share, accountId, signal)
+  const devices = []
+  const rows = await (await request()).json()
+  for (const { path, size } of rows) {
+    if (!path.startsWith(folder) || !/^[a-f0-9]{32}\.device$/.test(path.slice(folder.length)) || size > 4096) continue
+    const record = await decryptRecord(await (await request(path)).blob(), share.password)
+    if (record.accountId === accountId && path === `${folder}${record.id}.device` && typeof record.name === 'string'
+      && Number.isSafeInteger(record.time)) devices.push(record)
+  }
+  return devices.sort((a,b) => b.time - a.time)
+}
+
+export async function forgetDevice(share, accountId, signal) {
+  if (!share.deviceId) return
+  const { request, folder } = await storage(share, accountId, signal)
+  await request(`${folder}${share.deviceId}.device`, 'DELETE')
 }
 
 export async function versionPreview(data, id, signal) {
@@ -193,6 +252,25 @@ export async function versionPreview(data, id, signal) {
   const version = index.versions.find(v => v.id === id)
   if (!version) throw new Error('Version no longer available. Sync again.')
   return { ...index, version, saved: await store.read(version) }
+}
+
+// Pairing a device must never upload a blank profile or pick a side of a conflict.
+export async function connectDevice(config, accountId) {
+  const store = await storage(config, accountId, new AbortController().signal)
+  const { heads } = await store.list()
+  if (heads.length !== 1) throw new Error('Sync Share on the original device and resolve any conflicts first.')
+  const [head] = heads
+  const saved = await store.read(head)
+  return { ...saved, share: { ...config, head: head.id, sequence: head.sequence, lastBackup: head.time,
+    lastSync: Date.now(), base: await baseline(saved), hash: await digest(profileState(saved)),
+    totals: await digest(totalsState(saved.history)) } }
+}
+
+export async function deviceConfig(data) {
+  if (!data.share) return null
+  const { project, apiKey, password, hash } = data.share
+  if (await digest(profileState(data)) !== hash) throw new Error('Sync your changes to Share first.')
+  return { project, apiKey, password }
 }
 
 export async function syncShare(data, config, signal, choice) {
@@ -249,13 +327,24 @@ export async function syncShare(data, config, signal, choice) {
   const updated = { ...data, ...patch }
   const totals = await digest(totalsState(updated.history))
   const share = { ...config, hash: incoming ? await digest(profileState(updated)) : hash, totals }
+  share.deviceId ??= crypto.randomUUID().replaceAll('-', '')
   if (!share.base || share.hash !== config.hash) share.base = await baseline(updated)
   const baseTotals = remote ? await digest(totalsState(remote.history)) : config.totals
   const write = choice ? choice.version?.id !== index.revision
     : !latest || index.heads.length > 1 || share.hash !== (remoteHash || config.hash) || totals !== baseTotals
+  // Verify retained files even when a profile is only read. Never prune on a failed check.
+  const checks = {}
+  for (const v of index.versions.slice(0, versionLimit)) {
+    const cached = config.checks?.[v.id]
+    if (!v.metadata && (!cached || Date.now() - cached.checked >= 24 * hour || cached.size !== v.size)) {
+      try { await store.read(v) }
+      catch (error) { throw new Error(`Could not verify backup ${v.sequence}. ${error.message}`) }
+    }
+    checks[v.id] = v.metadata ? { ...v.metadata, size: v.size } : cached
+  }
   let warning
   if (write) {
-    const result = await store.upload(updated, index)
+    const result = await store.upload(updated, index, activityFor(config, share, choice))
     index = result.next
     warning = result.warning
     share.head = result.id
@@ -266,5 +355,10 @@ export async function syncShare(data, config, signal, choice) {
   }
   share.lastSync = Date.now()
   share.lastBackup = index.versions.find(v => v.id === share.head).time
+  share.checks = {}
+  for (const v of index.versions) {
+    if (v.metadata) checks[v.id] = { ...v.metadata, size: v.size }
+    if (checks[v.id]) share.checks[v.id] = checks[v.id]
+  }
   return { ...index, patch: { ...patch, share }, warning, conflict: index.heads.length > 1 }
 }

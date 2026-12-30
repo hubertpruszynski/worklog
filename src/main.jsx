@@ -1,21 +1,31 @@
+import { Button } from '@/components/ui/button'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Command, CommandInput, CommandList, CommandItem, CommandEmpty, CommandShortcut } from '@/components/ui/command'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Toast } from '@/components/ui/toast'
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Gate, Settings } from './Account.jsx'
-import { CalendarHistory, Days, MarkDays } from './Days.jsx'
+import { Days } from './Days.jsx'
+import { CalendarHistory, MarkDays } from './CalendarEdits.jsx'
 import { WorklogEditor } from './WorklogEditor.jsx'
 import { LeavePlanner } from './LeavePlanner.jsx'
-import { carriedLeave } from './planner.js'
+import { carriedLeave, nextLeave } from './planner.js'
 import { Simulator, Summary, Totals } from './Summary.jsx'
 import { Forecast, Overview } from './Overview.jsx'
 import { useInvoices } from './Invoices.jsx'
 import { AmountVisibility, Dialog, Icon, timestamp } from './ui.jsx'
-import { monthName, shift, contractAt, report, undoCalendar } from './month.js'
+import { localDay, monthName, shift, contractAt, report, undoCalendar } from './month.js'
 import { locks, profiles, remember, touchSession } from './vault.js'
 import { previousBalance, snapshotFor, submissionChanged } from './insights.js'
 import { useWorklog } from './useWorklog.js'
 import { useShare } from './useShare.js'
 import { useUpdates } from './useUpdates.js'
+import { takeDeviceLink } from './device.js'
+import { personalEvents } from './almanac.js'
 import { releases, since } from './releases.js'
+import './theme.css'
 import './style.css'
 
 const root = document.documentElement
@@ -29,36 +39,55 @@ applyTheme()
 
 function WhatsNew({ history, close }) {
   return <Dialog view="news" title="What’s new in Worklog" close={close}>
-    <div className="releaseNotes" role="region" aria-label="Release notes" tabIndex={0}>
-      {history.map(({ version, changes }, index) => <details key={version} name="releases" open={index === 0}>
-        <summary>{version}<Icon name="right" /></summary>
-        {changes.map(([label, text], i) => <details key={label} name={version} open={!i}>
-          <summary>{label}<Icon name="right" /></summary>
-          <p>{text}</p>
-        </details>)}
-      </details>)}
-    </div>
-    <button className="primary" onClick={close}>Got it</button>
+    <ScrollArea className="releaseNotes" aria-label="Release notes">
+      <Accordion type="single" collapsible defaultValue={history[0]?.version}>
+        {history.map(({ version, changes }) => <AccordionItem key={version} value={version}>
+          <AccordionTrigger>{version}</AccordionTrigger>
+          <AccordionContent>
+            <Accordion type="single" collapsible defaultValue={changes[0]?.[0]}>
+              {changes.map(([label, text]) => <AccordionItem key={label} value={label}>
+                <AccordionTrigger>{label}</AccordionTrigger>
+                <AccordionContent><p>{text}</p></AccordionContent>
+              </AccordionItem>)}
+            </Accordion>
+          </AccordionContent>
+        </AccordionItem>)}
+      </Accordion>
+    </ScrollArea>
+    <Button className="primary" onClick={close}>Got it</Button>
   </Dialog>
 }
 
-function Header({ name, settings, lock, update, commands, full, toggleFull }) {
+function Tool({ title, ...props }) {
+  return <Tooltip>
+    <TooltipTrigger asChild><Button {...props} /></TooltipTrigger>
+    <TooltipContent sideOffset={6}>{title}</TooltipContent>
+  </Tooltip>
+}
+
+function Header({ name, settings, lock, update, commands, full, toggleFull, privateMode, togglePrivacy }) {
   const label = full ? 'Exit full-screen calendar' : 'Full-screen calendar'
   return <header>
     <div className="wrap bar">
-      <img src="./co3.png" width="72" height="24" alt="CO3" />
-      <strong>Worklog</strong>
+      <div className="brand">
+        <img src={__CO3_LOGO__} width="72" height="24" alt="CO3" />
+        <strong>Worklog</strong>
+      </div>
       <div className="spacer" />
-      {update && <button id="update" onClick={update}>Update to new version</button>}
+      {update && <Button id="update" onClick={update}>Update to new version</Button>}
       {name && <>
         <span id="user">{name}</span>
         <nav>
-          <button className="fullToggle" title={`${label} (${full ? 'Esc' : 'F'})`} aria-label={label} onClick={toggleFull}>
+          <Tool id="privacy" title={privateMode ? 'Turn off Private mode to show amounts' : 'Turn on Private mode to hide amounts'}
+            aria-label="Private mode" aria-pressed={privateMode} onClick={togglePrivacy}>
+            <Icon name={privateMode ? 'eye-off' : 'eye'} /><span>Private mode</span>
+          </Tool>
+          <Tool className="fullToggle" title={`${label} (${full ? 'Esc' : 'F'})`} aria-label={label} onClick={toggleFull}>
             <Icon name={full ? 'shrink' : 'expand'} />
-          </button>
-          <button title="Quick actions (⌘ K / Ctrl K)" aria-label="Quick actions" onClick={commands}><Icon name="search" /></button>
-          <button id="settings" title="Settings" onClick={settings}><Icon name="tune" /><span>Settings</span></button>
-          <button id="lock" title="Lock" onClick={lock}><Icon name="padlock" /><span>Lock</span></button>
+          </Tool>
+          <Tool title="Quick actions (⌘ K / Ctrl K)" aria-label="Quick actions" onClick={commands}><Icon name="search" /></Tool>
+          <Tool id="settings" title="Settings" onClick={settings}><Icon name="tune" /><span>Settings</span></Tool>
+          <Tool id="lock" title="Lock" onClick={lock}><Icon name="padlock" /><span>Lock</span></Tool>
         </nav>
       </>}
     </div>
@@ -76,26 +105,23 @@ function SyncState({ sync, snapshot, known, select, alerts }) {
     {notes[sync.state]}
     {alerts}
     {known && ` · ${sync.state === 'ready' ? '' : 'Saved '}${timestamp(snapshot.time)}`} · Europe/Warsaw
-    {!known && snapshot && sync.state !== 'loading' && <button className="plain" id="saved" onClick={() => select(snapshot.month)}>
+    {!known && snapshot && sync.state !== 'loading' && <Button className="plain" id="saved" onClick={() => select(snapshot.month)}>
       View saved {monthName(snapshot.month)}
-    </button>}
+    </Button>}
   </div>
 }
 
 function Commands({ actions, close }) {
-  const [query, setQuery] = useState('')
-  const list = actions.filter(([name]) => name.toLowerCase().includes(query.trim().toLowerCase()))
   return <Dialog view="commands" title="Quick actions" close={close}>
-    <input data-focus aria-label="Find an action" placeholder="Find an action" value={query} onChange={e => setQuery(e.target.value)}
-      onKeyDown={e => {
-        if (e.key !== 'Enter' || !list.length) return
-        e.preventDefault()
-        close()
-        list[0][1]()
-      }} />
-    {!list.length && <p>No matching actions.</p>}
-    {list.map(([name, run, key]) => <button className="plain command" key={name} onClick={() => { close(); run() }}>
-      {name}<small>{key}</small></button>)}
+    <Command loop label="Find an action">
+      <CommandInput data-focus placeholder="Find an action" />
+      <CommandList>
+        <CommandEmpty>No matching actions.</CommandEmpty>
+        {actions.map(([name, run, key]) => <CommandItem key={name} value={name} onSelect={() => { close(); run() }}>
+          {name}<CommandShortcut>{key}</CommandShortcut>
+        </CommandItem>)}
+      </CommandList>
+    </Command>
   </Dialog>
 }
 
@@ -138,14 +164,13 @@ function Workspace({ session, updates, reset }) {
   const [jump, setJump] = useState(null)
   const [search, setSearch] = useState(false)
   const [full, setFull] = useState(false)
-  const [toast, setToast] = useState(null)
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), 5000)
-    return () => clearTimeout(timer)
-  }, [toast])
-  async function save(patch) {
+  const [direction, setDirection] = useState('')
+  const [toast, setToast] = useState(session.rememberFailed
+    ? { text: 'This browser could not save your session. You’ll need your password next time.' }
+    : null)
+  async function save(patch, silent = false) {
     const updated = await commit(patch)
+    if (silent) return
     const edited = updated.edits?.length > 0 && updated.edits[0].time !== data.edits?.[0]?.time
     setToast({ text: edited ? 'Calendar saved' : 'Changes saved', undo: edited })
   }
@@ -184,6 +209,13 @@ function Workspace({ session, updates, reset }) {
   const { today, due, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
   const currentMonth = today.slice(0, 7)
   const carry = carriedLeave(data, today)
+  const vacation = nextLeave(data.marks, today)
+  const personal = personalEvents(data.personalDates, today)
+  const lastYear = +today.slice(0, 4) - 1
+  function openRecap() {
+    setDialog({ view: 'year', recap: lastYear })
+    commit({ recapSeen: lastYear }).catch(e => setError(e.message))
+  }
   const searchYear = (term = '') => setDialog({ view: 'year', term })
   const contract = contractAt(data.contracts, month)
   const invoiced = contract.type === 'B2B' && data.issued?.[month]
@@ -192,13 +224,14 @@ function Workspace({ session, updates, reset }) {
   const result = report(month, entries, marks, contract, today, previousBalance(data, month))
   const close = () => setDialog(null)
   const edit = (date, end) => setDialog({ view: 'mark', date, end })
+  const confirmLeave = (date, end) => setDialog({ view: 'mark', date, end, confirm: true })
   const write = data.writeWorklogs && available && ((date, log) => setDialog({ view: 'worklog', date, log }))
   function written(draft, id) {
     close()
     refreshWritten(draft.key)
     if (id) {
       setError('')
-      setToast({ text: `${draft.key} · Worklog ${draft.log ? 'updated' : 'added'}` })
+      setToast({ text: `${draft.key} · Worklog ${draft.remove ? 'deleted' : draft.log ? 'updated' : 'added'}` })
     } else {
       setError(`Jira did not confirm the change. Check ${draft.key} in Jira before trying again.`)
     }
@@ -229,6 +262,7 @@ function Workspace({ session, updates, reset }) {
     setError('')
     try {
       if (next !== month) {
+        setDirection(next > month ? 'forward' : 'back')
         setSearch(false)
         setJump(previous => previous?.date.startsWith(next) ? previous : null)
         await commit({ month: next })
@@ -248,13 +282,14 @@ function Workspace({ session, updates, reset }) {
     ...(sync.state === 'loading' ? [['Cancel sync', cancel]] : data.token ? [['Refresh Jira', refresh, 'R']] : []),
     ['Monthly summary', () => setDialog({ view: 'summary' })],
     ['Year overview', () => setDialog({ view: 'year' })],
+    [`${lastYear} in review`, openRecap],
     ['Plan leave', () => setDialog({ view: 'planner' }), 'P'],
     [full ? 'Exit full-screen calendar' : 'Full-screen calendar', () => setFull(!full), 'F'],
     ...result.invoice != null ? [['Unpaid leave calculator', simulate]] : [],
     ['Mark days', () => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))],
     ...data.undo || data.edits?.length ? [['Undo last calendar change', undoLast]] : [],
     ['Calendar history', history],
-    [data.hideAmounts ? 'Show amounts' : 'Hide amounts', toggle],
+    [data.hideAmounts ? 'Private mode off · Show amounts' : 'Private mode on · Hide amounts', toggle],
     ['Settings', () => setDialog({ view: 'settings' })], ['Lock', lock]
   ]
   useEffect(() => {
@@ -271,67 +306,72 @@ function Workspace({ session, updates, reset }) {
   const record = data.closing?.[month]
   const changed = submissionChanged(data, month)
   const alerts = <>
-    {carry?.soon && <button className="plain Short" onClick={() => setDialog({ view: 'planner', tab: 'Year plan', year: +today.slice(0, 4) })}>
-      {carry.left} carried leave {carry.left === 1 ? 'day' : 'days'} · {carry.deadline < today ? 'deadline passed' : `use by ${carry.deadline}`}</button>}
-    {changed ? <button className="plain Short" onClick={() => setDialog({ view: 'summary' })}>Changed after submission</button> : null}
-    {data.token && data.expires && data.expires <= shift(today, 14) && <button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Jira' })}>
-      Token {data.expires < today ? 'expired' : 'expires'} {data.expires}</button>}
+    {currentMonth.endsWith('-01') && data.recapSeen !== lastYear && <Button className="plain recapLink" onClick={openRecap}>{lastYear} in review</Button>}
+    {vacation && <Button className="plain" onClick={() => go(vacation.date)}>{vacation.text}</Button>}
+    {!!personal.length && <Button className="plain" onClick={() => go(today)}>Private dates today: {personal.length}</Button>}
+    {carry?.soon && <Button className="plain Short" onClick={() => setDialog({ view: 'planner', tab: 'Year plan', year: +today.slice(0, 4) })}>
+      {carry.left} carried leave {carry.left === 1 ? 'day' : 'days'} · {carry.deadline < today ? 'deadline passed' : `use by ${carry.deadline}`}</Button>}
+    {changed ? <Button className="plain Short" onClick={() => setDialog({ view: 'summary' })}>Changed after submission</Button> : null}
+    {data.token && data.expires && data.expires <= shift(today, 14) && <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Jira' })}>
+      Token {data.expires < today ? 'expired' : 'expires'} {data.expires}</Button>}
     {data.share ?
-      <button className={`plain ${cloud.conflict || cloud.error || cloud.warning ? 'Short' : ''}`} title={`Last Share sync: ${timestamp(data.share.lastSync)}`}
+      <Button className={`plain ${cloud.conflict || cloud.error || cloud.warning ? 'Short' : ''}`} title={`Last Share sync: ${timestamp(data.share.lastSync)}`}
         onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>{cloud.conflict ? 'Compare backups' : cloud.error || cloud.warning ? 'Check Share sync'
-          : cloud.filling ? `Loading ${cloud.filling}` : cloud.busy ? 'Syncing Share…' : !navigator.onLine ? 'Share offline' : 'Share synced'}</button>
+          : cloud.filling ? `Loading ${cloud.filling}` : cloud.busy ? 'Syncing Share…' : !navigator.onLine ? 'Share offline' :
+            `Share · ${localDay(data.share.lastSync) === today ? new Date(data.share.lastSync).toLocaleTimeString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }) : timestamp(data.share.lastSync)}`}</Button>
       : data.backupReminder && Date.now() - Math.max(data.lastBackup || 0, data.share?.lastSync || 0) >= 30 * 86400000 &&
-        <button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>Backup due</button>}
+        <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>Backup due</Button>}
   </>
-  return <AmountVisibility value={{ hidden: !!data.hideAmounts, toggle }}>
-    <Header name={name} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setDialog({ view: 'commands' })} full={full} toggleFull={() => setFull(!full)} />
+  return <AmountVisibility value={!!data.hideAmounts}>
+    <Header name={name} privateMode={!!data.hideAmounts} togglePrivacy={toggle} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setDialog({ view: 'commands' })} full={full} toggleFull={() => setFull(!full)} />
     <main className={`wrap${full ? ' full' : ''}${display.compact ? ' compact' : ''}${display.hideComments ? ' noComments' : ''}`} id="workspace">
       <p role="alert">{error || reminderError}</p>
       <div className="toolbar">
         <div className="row month periodNav">
-          <h1 id="title"><button className="plain" title="Year overview" aria-label={`${monthName(month)} · Year overview`}
-            onClick={() => setDialog({ view: 'year' })}>{monthName(month)} <Icon name="down" /></button></h1>
-          <button id="prev" aria-label="Previous month" disabled={month <= '2000-01'} onClick={() => move(-1)}><Icon name="left" /></button>
-          <button id="next" aria-label="Next month" disabled={month >= '2099-12'} onClick={() => move(1)}><Icon name="right" /></button>
+          <h1 id="title"><Button className="plain" title="Year overview" aria-label={`${monthName(month)} · Year overview`}
+            onClick={() => setDialog({ view: 'year' })}>{monthName(month)} <Icon name="down" /></Button></h1>
+          <Button id="prev" aria-label="Previous month" disabled={month <= '2000-01'} onClick={() => move(-1)}><Icon name="left" /></Button>
+          <Button id="next" aria-label="Next month" disabled={month >= '2099-12'} onClick={() => move(1)}><Icon name="right" /></Button>
         </div>
         <div className="row actions">
-          {period && <button id="thisMonth" onClick={() => select(currentMonth)}>Current month</button>}
-          {due.length > 0 && <button className="invoiceDue" onClick={() => select(due[0], true)}>
+          {period && <Tool id="thisMonth" title="Go to today (T)" onClick={() => go(today)}>Current month</Tool>}
+          {due.length > 0 && <Button className="invoiceDue" onClick={() => select(due[0], true)}>
             <Icon name="alert" />Invoice due: {monthName(due[0])}{due.length > 1 && ` +${due.length - 1}`}
-          </button>}
-          <button aria-label="Find worklogs" title="Find worklogs (/)" aria-pressed={search} onClick={() => setSearch(!search)}><Icon name="search" /></button>
-          <button id="refresh" title={sync.state === 'loading' ? 'Cancel' : 'Refresh'} disabled={!data.token} onClick={sync.state === 'loading' ? cancel : refresh}><Icon name="sync" />{sync.state === 'loading' ? 'Cancel' : <span>Refresh</span>}</button>
-          {!display.hidePlanner && <button id="planLeave" title="Plan leave (P)" onClick={() => setDialog({ view: 'planner' })}>Plan leave</button>}
-          <button id="mark" onClick={() => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))}><Icon name="calendar" />Mark days</button>
+          </Button>}
+          <Tool aria-label="Find worklogs" title="Find worklogs (/) · Search year (Y)" aria-pressed={search} onClick={() => setSearch(!search)}><Icon name="search" /></Tool>
+          <Tool id="refresh" title={sync.state === 'loading' ? 'Cancel' : 'Refresh Jira (R)'} disabled={!data.token} onClick={sync.state === 'loading' ? cancel : refresh}><Icon name="sync" />{sync.state === 'loading' ? 'Cancel' : <span>Refresh</span>}</Tool>
+          {!display.hidePlanner && <Tool id="planLeave" title="Plan leave (P)" onClick={() => setDialog({ view: 'planner' })}>Plan leave</Tool>}
+          <Button id="mark" onClick={() => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))}><Icon name="calendar" />Mark days</Button>
         </div>
       </div>
       <SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} />
-      <Days key={month} result={result} known={known} today={today} period={period} edit={edit} sync={sync.state} write={write} save={commit}
+      <Days key={month} direction={direction} result={result} known={known} today={today} period={period} edit={edit} confirmLeave={confirmLeave} sync={sync.state} write={write}
         data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
-        <aside className="paper">
+        <aside key="totals" className="paper">
           <div className="row headingTotals"><h2>Month totals</h2><small>{record?.closed ? 'Closed' : record?.sent ? 'Submitted' : ''}</small></div>
           <Totals result={result} contract={contract} known={known} simulate={simulate} display={display}>
-            {known && !display.hideForecast && <Forecast result={result} today={today} />}
+            {known && !display.hideForecast && <Forecast result={result} today={today} history={data.history} available={available} />}
           </Totals>
-          <button className="primary" id="summary" onClick={() => setDialog({ view: 'summary' })}>{record?.closed ? 'Month archive' : 'Monthly summary'} <Icon name="right" /></button>
+          <Button className="primary" id="summary" onClick={() => setDialog({ view: 'summary' })}>{record?.closed ? 'Month archive' : 'Monthly summary'} <Icon name="right" /></Button>
         </aside>
       </Days>
     </main>
-    {dialog?.view === 'year' && <Overview data={data} today={today} available={available} refresh={refresh} sync={sync} commit={commit} close={close} go={go} term={dialog.term} select={next => { close(); select(next) }} plan={year => setDialog({ view: 'planner', year })} />}
-    {dialog?.view === 'planner' && <LeavePlanner data={data} today={today} year={dialog.year} initialTab={dialog.tab} commit={save} close={close} />}
+    {dialog?.view === 'year' && <Overview data={data} today={today} available={available} refresh={refresh} sync={sync} commit={commit} close={close} go={go} term={dialog.term} recap={dialog.recap} select={next => { close(); select(next) }} plan={year => setDialog({ view: 'planner', year })} />}
+    {dialog?.view === 'planner' && <LeavePlanner data={data} today={today} year={dialog.year} initialTab={dialog.tab} commit={save} close={close} confirmLeave={confirmLeave} />}
     {dialog?.view === 'commands' && <Commands actions={actions} close={close} />}
     {dialog?.view === 'settings' && <Settings key={month} initialTab={dialog.tab} data={data} cloud={cloud} contract={contract} session={session} commit={save} stop={stop} close={close} updates={updates} updateApp={update} showNews={() => setNews(releases)} reset={reset} />}
     {dialog?.view === 'history' && <CalendarHistory edits={data.edits} undo={undo} close={close} />}
     {dialog?.view === 'simulator' && result.invoice != null && <Simulator key={month} contract={contract} result={result} close={close} />}
-    {dialog?.view === 'mark' && <MarkDays data={data} date={dialog.date} end={dialog.end} today={today} commit={save} close={close} history={history} />}
+    {dialog?.view === 'mark' && <MarkDays key={dialog.confirm ? 'confirm' : 'mark'} data={data} date={dialog.date} end={dialog.end} today={today} commit={save} close={close} history={history} confirm={dialog.confirm} confirmLeave={confirmLeave} />}
     {dialog?.view === 'worklog' && <WorklogEditor key={month} data={data} date={dialog.date} log={dialog.log} available={available} close={close} done={written} />}
     {dialog?.view === 'summary' && <Summary key={month} data={data} snapshot={snapshot} go={go} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
     {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
-    {toast && !dialog && <div role="status" className="toast">{toast.text}{toast.undo && <button onClick={undoLast}>Undo</button>}</div>}
+    {toast && !dialog && <Toast key={toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>{toast.text}</Toast>}
   </AmountVisibility>
 }
 
 function App() {
+  const [link, setLink] = useState(takeDeviceLink)
   const [records, setRecords] = useState(null)
   const [session, setSession] = useState(null)
   const updates = useUpdates()
@@ -344,7 +384,15 @@ function App() {
       if (session) setSession({ ...session, trusted: true })
     }).catch(e => setError(e.message))
   }
-  useEffect(() => { reset(true) }, [])
+  useEffect(() => {
+    reset(link == null)
+    const receive = () => {
+      const code = takeDeviceLink()
+      if (code != null) { setLink(code); reset() }
+    }
+    window.addEventListener('hashchange', receive)
+    return () => window.removeEventListener('hashchange', receive)
+  }, [])
   useEffect(() => {
     if (!session || !locks) return
     locks.onmessage = event => {
@@ -357,7 +405,8 @@ function App() {
       <Header update={updates.worker && (() => updates.worker.postMessage('activate'))} />
       <main className="wrap">
         <p id="fatal" role="alert">{error}</p>
-        {records && <Gate records={records} open={setSession} reset={reset} />}
+        {records && <Gate key={link == null ? 'local' : link ? 'import' : 'recover'} records={records} link={link} receive={setLink} discard={() => setLink(null)}
+          open={next => { setLink(null); setSession(next) }} reset={reset} />}
       </main>
     </>}
     {updates.status === 'unavailable' && <p id="cacheState" className="wrap" role="status">Offline startup unavailable. Check site permissions.</p>}
@@ -365,4 +414,4 @@ function App() {
 }
 
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<TooltipProvider delayDuration={450}><App /></TooltipProvider>)

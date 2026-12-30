@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { profileState, syncShare, totalsState, versionPreview } from './share.js'
+import { forgetDevice, profileState, registerDevice, syncShare, totalsState, versionPreview } from './share.js'
 import { missingMonths, savedTotal } from './insights.js'
 import { identity, jira, worklogs } from './jira.js'
 import { localDay } from './month.js'
@@ -10,7 +10,7 @@ export function useShare(data, commit, paused, available) {
   const linked = data.share?.project
   const conflict = state.conflict
   const content = useMemo(() => linked && profileState(data), [linked, data.name, data.contracts, data.marks,
-    data.notes, data.extra, data.invoiceStart, data.invoiceUrl, data.issued, data.allowances, data.carryover, data.theme, data.closing, data.reports, data.plans])
+    data.notes, data.extra, data.invoiceStart, data.invoiceUrl, data.issued, data.allowances, data.carryover, data.theme, data.closing, data.reports, data.plans, data.yearPlans])
   const totals = useMemo(() => linked && totalsState(data.history), [data.history, linked])
 
   useLayoutEffect(() => () => task.current?.abort(), [])
@@ -35,6 +35,15 @@ export function useShare(data, commit, paused, available) {
       }
       const result = await syncShare(data, config, signal, choice)
       if (result.patch) {
+        const { share } = result.patch
+        if (!result.conflict && (!share.seen || share.lastSync - share.seen >= 3600000 || share.head !== config.head)) {
+          try {
+            await registerDevice(share, data.accountId, signal)
+            share.seen = share.lastSync
+          } catch {
+            result.warning ||= 'Backup synced, but the device list could not be updated.'
+          }
+        }
         const updated = await commit(current => {
           signal.throwIfAborted()
           if (current.share !== data.share || profileState(current) !== profileState(data) ||
@@ -101,8 +110,10 @@ export function useShare(data, commit, paused, available) {
   }, [linked, paused, conflict, content, totals, available, !!state.filling])
 
   async function disconnect() {
-    if (!confirm('Stop syncing on this device? Files on Share and your local data will stay in place.')) return
     try {
+      if (navigator.onLine && data.share.seen) {
+        await forgetDevice(data.share, data.accountId, AbortSignal.timeout(6000)).catch(() => {})
+      }
       await commit({ share: null })
       setState({})
     } catch (e) { setState({ error: e.message }) }

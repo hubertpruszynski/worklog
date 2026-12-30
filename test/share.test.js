@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 globalThis.window = {}
 globalThis.location = { href: 'https://share.co3.io/worklog/' }
-const { syncShare, versionPreview, versionList, expiredVersions, differences } = await import('../src/share.js')
+const { syncShare, versionPreview, versionList, expiredVersions, differences, deviceConfig, connectDevice, registerDevice, listDevices, forgetDevice } = await import('../src/share.js')
 const { backup, restore } = await import('../src/backup.js')
 
 const config = { project: 'my-project', apiKey: 'example-api-key', password: 'a test password' }
@@ -29,13 +29,61 @@ function mockShare(t) {
       return new Response(null, { status: 204 })
     }
     assert.equal(options.method, 'PUT')
-    assert(!files.has(path))
+    if (!path.endsWith('.device')) assert(!files.has(path))
     const file = options.body.get('file')
     files.set(path, file)
     return Response.json({ path, size: file.size })
   })
   return files
 }
+
+test('encrypted device records track readers without creating backups; version history identifies the editor', async t => {
+  const files = mockShare(t)
+  const first = (await syncShare(profile, config, signal)).patch.share
+  await registerDevice(first, profile.accountId, signal)
+  const other = { ...profile, ...await connectDevice(config, profile.accountId) }
+  const second = (await syncShare(other, other.share, signal)).patch.share
+  await registerDevice(second, profile.accountId, signal)
+  assert.notEqual(first.deviceId, second.deviceId)
+  assert.equal((await listDevices(first, profile.accountId, signal)).length, 2)
+  assert.equal(files.size, 3)
+  const edit = { ...other, marks: { '2026-12-10': 'paid' } }
+  const { patch: { share } } = await syncShare(edit, second, signal)
+  await registerDevice(share, profile.accountId, signal)
+  const { version } = await versionPreview({ ...profile, share: first }, share.head, signal)
+  assert.deepEqual(version.metadata.changes, ['Calendar · 2026-12-10'])
+  assert.ok(version.metadata.device.endsWith(second.deviceId.slice(0, 4).toUpperCase()))
+  await forgetDevice(share, profile.accountId, signal)
+  assert.deepEqual((await listDevices(first, profile.accountId, signal)).map(d => d.id), [first.deviceId])
+})
+
+test('a daily check detects same-size damage in an older backup and stops before publishing edits', async t => {
+  const files = mockShare(t)
+  const first = (await syncShare(profile, config, signal)).patch.share
+  const { patch: { share } } = await syncShare({ ...profile, name: 'Updated' }, first, signal)
+  const [path, file] = [...files][0]
+  files.set(path, new Blob([new Uint8Array(file.size)]))
+  share.checks[first.head].checked -= 86_400_000
+  await assert.rejects(syncShare({ ...profile, name: 'Next' }, share, signal), /Could not verify backup 1/)
+  assert.equal(files.size, 2)
+})
+
+test('device setup reads the latest backup without publishing or replacing unsynced changes', async t => {
+  const files = mockShare(t)
+  await assert.rejects(connectDevice(config, profile.accountId), /Sync Share/)
+  const data = { ...profile, ...(await syncShare(profile, config, signal)).patch }
+  const link = await deviceConfig(data)
+  assert.deepEqual(link, config)
+  data.marks = { '2026-12-31': 'paid' }
+  await assert.rejects(deviceConfig(data), /Sync your changes/)
+  Object.assign(data, (await syncShare(data, data.share, signal)).patch)
+  const restored = await connectDevice(link, data.accountId)
+  assert.deepEqual(restored.marks, data.marks)
+  assert.deepEqual(restored.reports, data.reports)
+  assert.equal(restored.share.head, data.share.head)
+  await syncShare({ ...restored, accountId: data.accountId }, restored.share, signal)
+  assert.equal(files.size, 2)
+})
 
 test('encrypted backups carry exact TSV files, never credentials, and reject other accounts and passwords', async () => {
   const file = await backup({ ...profile, share: config, token: 'token', snapshot: { entries: [{}] } }, config.password)
@@ -80,6 +128,21 @@ test('linking, pulling, independent edits and restoring an older version never o
   assert.deepEqual(restored.patch.marks, {})
   assert.deepEqual(restored.patch.notes, {})
   assert.equal(files.size, 5)
+})
+
+test('year plans merge independently across devices and reject dates outside their saved year', async t => {
+  mockShare(t)
+  const first = await syncShare(profile, config, signal)
+  const linked = { ...profile, ...first.patch }
+  const plan = { dates: ['2027-08-13'], pool: 10, reserve: 2, minimum: 4, region: '', summer: '08',
+    off: { '2027-01-04': 'sat:2026-12-26', '2027-01-01': 'free' } }
+  const other = { ...plan, dates: ['2028-07-03'], summer: 'any', off: {} }
+  await syncShare({ ...linked, yearPlans: { 2027: plan } }, linked.share, signal)
+  const result = await syncShare({ ...linked, yearPlans: { 2028: other } }, linked.share, signal)
+  assert.deepEqual(result.patch.yearPlans, { 2027: plan, 2028: other })
+  assert.deepEqual(result.patch.marks, {})
+  const file = await backup({ ...profile, yearPlans: { 2028: plan } }, config.password)
+  await assert.rejects(restore(file, config.password, profile.accountId), /Invalid profile/)
 })
 
 test('only conflicting dates require a choice; distinct changes and deletions survive either choice', async t => {

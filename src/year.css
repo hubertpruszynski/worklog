@@ -1,0 +1,125 @@
+dialog[data-view=year] { width: min(820px, 94vw); padding-block: 16px }
+.yearTools { margin-bottom: 16px }
+.yearTools .row { margin-right: auto }
+.yearTools > button { gap: .25em }
+.yearHeading { justify-content: space-between; margin-bottom: 16px }
+#panel-Overview .yearHeading { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px }
+.yearStats { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px }
+.recapLink { background: var(--lime); color: var(--brand); border-radius: 6px }
+.story { background: var(--brand); color: white; border-radius: 16px; padding: clamp(16px,3vw,30px); overflow: hidden }
+.story > div { min-height: 180px; overflow-wrap: anywhere }
+.storyValue { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.storyValue svg { width: 30%; height: auto; fill: var(--lime); stroke: none }
+.story strong { display: block; color: var(--lime); font-size: clamp(2.1rem,6vw,4.6rem); letter-spacing: -.05em; line-height: 1.06; margin: 12px 0 }
+.story p { margin: 3px 0 }
+.story nav { justify-content: space-between; margin-top: 12px }
+.story nav button { background: var(--lime); color: var(--brand); border: none }
+.story nav button:hover { background: white }
+.recapTools { margin-block: 12px }
+#confirmLog:has(.Missing) button.primary { background: #a02924; color: white }
+#confirmLog:has(.Missing) button.primary:hover:enabled { background: #80201c }
+.transfer form { margin-top: 12px }
+.printRecap { display: none }
+@media (prefers-reduced-motion:no-preference) {
+  .story > div { animation: highlight .32s ease-out }
+  @keyframes highlight { from { opacity: 0; transform: translateX(14px) } }
+}
+@media print {
+  body:has(.printRecap) { overflow: visible; height: auto }
+  body:has(.printRecap) :is(#root,dialog,[data-slot$="-overlay"]) { display: none !important }
+  .printRecap { display: block; font-size: 10pt; color: black; background: white }
+  .printRecap h1 { font-size: 20pt }
+  .printRecap h2 { font-size: 13pt; margin-top: 12pt }
+  .printRecap p { margin: 3pt 0 }
+  .printRecap table { width: 100%; margin-top: 12pt; text-align: left; border-collapse: collapse }
+  .printRecap td, .printRecap th { padding: 3pt; border-bottom: 1px solid #ccc }
+}
+.daylight dl { display: flex; justify-content: space-between; gap: 8px; padding: 16px 0 8px; border-top: 1px solid var(--line) }
+.daylight dt { color: var(--muted); font-size: .86rem }
+.daylight dd { margin-top: 4px; font-variant-numeric: tabular-nums }
+.daylight p { margin-top: 20px }
+@media (max-width: 440px) {
+  [data-view=dayCard] #content > section { padding-top: 14px }
+  [data-view=dayCard] [role=tabpanel] { height: min(394px, 64dvh) }
+  .daylight p { margin-top: 12px }
+}
+.personal .row { justify-content: space-between }
+.personal span, [data-view=dayCard] details p, .celebrants { overflow-wrap: anywhere }
+.personal .row { margin-block: 8px }
+.personal form { margin-top: 12px }
+[data-view=dayCard] details { font-size: .92rem }
+#deviceSetup + small + small { margin: 8px 0 }
+#panel-Backup-\&-sync input[readonly] { font-family: monospace }
+@media (max-width: 470px) {
+  .storyValue svg { display: none }
+}
+@media (min-height: 620px) {
+  dialog[data-view=year][open] { display: flex; flex-direction: column; height: min(800px, 94dvh); max-height: 94dvh }
+  [data-view=year] #content { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+  [data-view=year] [role=tabpanel] { flex: 1 0 160px; overflow: auto; margin: -4px; padding: 4px }
+  #panel-Months { display: flex; flex-direction: column; gap: 8px }
+  #panel-Months .scroll { flex: 1; max-height: none }
+  .scroll .ledger { height: 100% }
+}
+@media (max-height: 850px) {
+  [data-view=year] .heading { margin-bottom: 4px }
+  [data-view=year] [role=tablist] { margin-bottom: 12px }
+  .yearStats { padding-top: 8px; margin-top: 8px }
+  #panel-Overview .checklist { gap: 8px }
+}
+@media (max-width: 630px) {
+  .yearTools > button span { display: none }
+  .yearTools > button { padding-inline: 10px }
+}
+.projectDiff { width: 100%; margin-bottom: 16px; border-spacing: 0; font-size: .9rem }
+.projectDiff :is(td, th) { padding: 8px 0 8px 4px; text-align: right; border-bottom: 1px solid var(--line) }
+.projectDiff th:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere }
+#panel-Projects details, #panel-Worklogs details { margin-bottom: 16px }
+#panel-Worklogs input + small { margin: 8px 0 16px }
+#panel-Worklogs .command { margin: 0 }
+.logResult { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-bottom: 12px; overflow-wrap: anywhere }
+.logResult + .logResult { border-top: 1px solid var(--line) }
+.logResult :is(span, small) { grid-column: 1/-1 }
+.logResult small { margin-top: 4px; white-space: pre-wrap }
+.logResult a { width: fit-content }
+.logResult button { padding-right: 0 }
+@media (max-width: 600px) {
+  .projectDiff { font-size: .81rem }
+  #panel-Worklogs .yearHeading { gap: 4px }
+}
+
+label.yearPicker { display: none }
+dialog[data-view=year] [role=tablist] button.plain { font-size: .86rem; padding-inline: 5px }
+.heatBox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; font-size: .79rem; color: var(--muted) }
+.heatWeek, .heat { display: grid; grid-template-rows: repeat(7, 14px); gap: 2px; line-height: 14px }
+.heatWeek { padding-top: 24px }
+.heatScroller { overflow-x: auto; padding: 0 2px 4px }
+.heatMonths, .heat { min-width: 600px }
+.heatMonths { display: grid; grid-template-columns: repeat(12,1fr); height: 24px }
+.heat { grid-auto-flow: column; grid-auto-columns: 1fr }
+.heat button, .heatScale i { display: block; min-height: 0; padding: 0; background: var(--calendar); border: 0; border-radius: 2px }
+.heat button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) { outline: 2px solid var(--ink); outline-offset: 0; z-index: 1 }
+.heat [data-level="-"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line) }
+.patterns [data-level="1"] { background: color-mix(in srgb, var(--success) 22%, var(--calendar)) }
+.patterns [data-level="2"] { background: color-mix(in srgb, var(--success) 48%, var(--calendar)) }
+.patterns [data-level="3"] { background: color-mix(in srgb, var(--success) 74%, var(--calendar)) }
+.patterns [data-level="4"] { background: var(--success) }
+.heatScale { justify-content: space-between; margin-block: 4px 12px }
+.heatScale small { display: flex; align-items: center; gap: 3px }
+.heatScale i { width: 12px; height: 12px }
+.heatScale button.plain { padding: 0 }
+.patterns details, .finance details { margin: 14px 0 }
+.patterns p, .finance > small { margin: 12px 0; font-size: .9rem }
+.weekdayTrend { display: grid; grid-template-columns: 36px 1fr 84px 86px; gap: 8px; padding-block: 6px; font-size: .88rem }
+.weekdayTrend progress { width: 100%; min-width: 0; height: 10px; accent-color: var(--success) }
+.patterns td svg { width: 84px; height: 10px; margin-right: 8px; vertical-align: middle; stroke: none }
+.finance th small { margin-left: 6px; font-weight: normal }
+.finance .amount { font-size: inherit; margin: 0 }
+@media (max-width: 760px) {
+  dialog[data-view=year] [role=tablist] { display: none }
+  label.yearPicker { display: grid; margin: 0 0 12px }
+  .patterns td svg { display: none }
+  .patterns .projectDiff, .finance .projectDiff { font-size: .8rem }
+  .finance th small { display: block; margin: 0 }
+  .patterns .heatScale { gap: 4px }
+}

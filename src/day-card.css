@@ -1,0 +1,60 @@
+.dayCard { display: flex; padding: 10px 10px 10px 12px; gap: 9px; text-align: left; min-width: 0; border-radius: 14px; border-color: var(--line); background: var(--surface) }
+.dayCard > svg { color: var(--muted); width: 16px }
+.tearDate { display: grid; justify-items: center; flex: none; width: 44px; padding: 3px 0; line-height: 1.15; font-size: .79rem; border-radius: 7px; color: var(--brand); background: var(--lime) }
+.tearDate b { font-size: 1.25rem }
+@media (prefers-reduced-motion: no-preference) {
+  .tearDate b { animation: turnDate 180ms ease-out; transform-origin: top }
+  @keyframes turnDate { from { opacity: .4; transform: perspective(80px) rotateX(-58deg) } }
+}
+.cardLines { display: grid; gap: 3px; flex: 1; min-width: 0; font-size: .86rem }
+.cardLines.withFun { min-height: 55px; gap: 1px; align-content: center }
+.cardLines > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cardLines > span:last-child, .cardLines .funDay + span { font-size: .84rem; font-weight: 500; color: var(--muted); line-height: 18px }
+.cardLines svg { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px }
+.funDay svg, .occasions svg { color: var(--focus); margin-right: 5px }
+.occasions { margin-bottom: 22px }
+.occasions ul { margin: 6px 0 0; list-style: none; padding: 0; overflow-wrap: anywhere }
+.occasions li:first-child { font-weight: 600 }
+.occasions li + li { margin-top: 4px; font-size: .9rem }
+.nameLabel { font-size: .84rem; font-weight: 500; color: var(--muted) }
+.cardLines > span > span + span { margin-left: 10px }
+dialog[data-view=dayCard] { width: min(468px, 94vw); overflow: hidden; padding-block: 18px }
+dialog[data-view=dayCard][open] { display: flex; flex-direction: column }
+[data-view=dayCard] .heading { position: static; margin: 0; padding: 0; flex-wrap: nowrap }
+[data-view=dayCard] #content { display: flex; flex-direction: column; min-height: 0 }
+.dateMeta { margin: 0 0 14px }
+[data-view=dayCard] [role=tablist] { margin: 0; z-index: 1 }
+[data-view=dayCard] #content > section { overflow-y: auto; margin: 0 -6px; padding: 22px 6px 6px; overscroll-behavior: contain }
+[data-view=dayCard] [role=tabpanel] { height: min(378px, 60dvh) }
+.celebrants { font-weight: 600; font-size: 1.16rem; margin-bottom: 22px }
+.celebrants small { margin-bottom: 4px; font-weight: 400 }
+.weatherBrief { text-align: left; width: 100%; padding: 14px; background: var(--off); border: 0; gap: 12px }
+.weatherBrief span { flex: 1; overflow-wrap: anywhere }
+.weatherBrief small { margin-top: 4px; font-weight: 400; line-height: 1.45 }
+.weatherBrief svg:first-child { width: 26px; height: 26px; color: var(--focus) }
+.conditions { padding-bottom: 16px }
+.conditions h3 { margin: 0 0 6px; overflow-wrap: anywhere }
+.conditions p { margin-top: 8px }
+.conditions svg { color: var(--focus); width: 22px; height: 22px }
+.citySettings { border-top: 1px solid var(--line); padding: 18px 0 }
+.citySettings .row { align-items: end }
+.citySettings label { flex: 1; min-width: 0 }
+.citySettings .cityTools { align-items: center; justify-content: space-between }
+.cityTools span { overflow-wrap: anywhere }
+.citySettings form { gap: 8px }
+.citySettings .danger { justify-self: start }
+.cityResult.plain { display: block; text-align: left; padding: 6px 0; white-space: normal; overflow-wrap: anywhere }
+.cityResult small { display: block; font-weight: 400 }
+.onThisDay { margin-bottom: 22px }
+.onThisDay .row { justify-content: space-between; margin: -7px -8px 0 0 }
+.onThisDay button { font-size: .83rem; gap: 5px }
+.onThisDay svg { width: 15px; height: 15px }
+.onThisDay p { margin: 5px 0 7px; line-height: 1.45 }
+.onThisDay strong { margin-right: 4px }
+.birthdays > small { font-size: .8rem }
+[data-view=dayCard] small a { font-weight: 400 }
+.birthdays[open] { border-bottom: 0 }
+.birthdays p { display: grid; grid-template-columns: 4ch 1fr; gap: 14px; padding-block: 10px }
+.birthdays p span { color: var(--muted); font-variant-numeric: tabular-nums }
+.birthdays p a { font-weight: 400; text-decoration-color: var(--gray); line-height: 1.55 }
+.birthdays button { margin: 10px 0 16px }

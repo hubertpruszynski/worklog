@@ -143,14 +143,20 @@ export async function reviewWorklog(data, fields, log, signal) {
 
 // Keep mutations separate from the read retry loop. A lost response can mean a successful POST.
 export async function saveWorklog(data, draft, signal) {
-  const { key, log, date, time, seconds, comment } = draft
-  if (!data.writeWorklogs || !data.token || !date.startsWith(`${data.month}-`) ||
+  const { key, log, date, time, seconds, comment, remove } = draft
+  if (!data.writeWorklogs || !data.token || (remove && !log) || !date.startsWith(`${data.month}-`) ||
       !/^[A-Z][A-Z0-9_]*-\d+$/.test(key) || (log && (key !== log.key || !/^\d+$/.test(log.id)))) {
     throw new Error('Settings or worklog changed. Refresh and review the entry again.')
   }
   const request = jira(data, signal)
   await identity(request, data.accountId)
   const path = `issue/${key}/worklog` + (log ? `/${log.id}` : '')
+  if (remove) {
+    const { permissions } = await request(`mypermissions?issueKey=${key}&permissions=DELETE_OWN_WORKLOGS,DELETE_ALL_WORKLOGS`)
+    if (!permissions?.DELETE_OWN_WORKLOGS?.havePermission && !permissions?.DELETE_ALL_WORKLOGS?.havePermission) {
+      throw new Error(`Jira does not allow you to delete worklogs on ${key}.`)
+    }
+  }
   const body = { started: new Date(time).toISOString().replace('Z', '+0000'), timeSpentSeconds: seconds }
   if (log) {
     const current = await request(path)
@@ -168,9 +174,9 @@ export async function saveWorklog(data, draft, signal) {
   }
   signal.throwIfAborted()
   const init = options(data, signal)
-  init.headers['Content-Type'] = 'application/json'
+  if (!remove) init.headers['Content-Type'] = 'application/json'
   const response = await fetch(`${api}${path}?adjustEstimate=leave`, {
-    ...init, method: log ? 'PUT' : 'POST', body: JSON.stringify(body)
+    ...init, method: remove ? 'DELETE' : log ? 'PUT' : 'POST', body: remove ? undefined : JSON.stringify(body)
   }).catch(() => null)
   if (!response || response.status === 408 || response.status >= 500) return null
   if (!response.ok) {
@@ -179,6 +185,7 @@ export async function saveWorklog(data, draft, signal) {
       : 'Check time tracking and issue restrictions in Jira.'
     throw new Error(`Jira rejected the change (${response.status}). ${reason}`)
   }
+  if (remove) return response.status === 204 ? log.id : null
   const saved = await response.json().catch(() => null)
   return saved?.id && saved.author?.accountId === data.accountId ? String(saved.id) : null
 }

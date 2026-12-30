@@ -66,11 +66,11 @@ export function markDays(marks, days, from, to, kind) {
   return result
 }
 
-export function calendarEdit(data, marks, notes = data.notes ?? {}) {
+export function calendarEdit(data, marks, notes = data.notes ?? {}, planChanges = {}) {
   const changes = []
-  for (const date of new Set([...Object.keys(data.marks), ...Object.keys(marks), ...Object.keys(data.notes ?? {}), ...Object.keys(notes)])) {
+  for (const date of new Set([...Object.keys(data.marks), ...Object.keys(marks), ...Object.keys(data.notes ?? {}), ...Object.keys(notes), ...Object.keys(planChanges)])) {
     const mark = data.marks[date], note = data.notes?.[date]
-    if (marks[date] !== mark || notes[date] !== note) changes.push({ date, mark, note, next: marks[date], noteChanged: notes[date] !== note })
+    if (marks[date] !== mark || notes[date] !== note || planChanges[date]) changes.push({ date, mark, note, next: marks[date], noteChanged: notes[date] !== note, ...planChanges[date] })
   }
   if (!changes.length) return {}
   changes.sort((a, b) => a.date.localeCompare(b.date))
@@ -81,7 +81,22 @@ export function calendarEdit(data, marks, notes = data.notes ?? {}) {
 export function undoCalendar(data, count = 1) {
   if (!data.edits?.length) return { ...data.undo, undo: null }
   const marks = { ...data.marks }, notes = { ...data.notes }
-  for (const { changes } of data.edits.slice(0, count)) {
+  const plans = { ...data.yearPlans }
+  for (const { changes, planDefaults } of data.edits.slice(0, count)) {
+    for (const { date, planBefore, planAfter } of changes) {
+      if (!planBefore && !planAfter) continue
+      const year = date.slice(0, 4)
+      const plan = plans[year] ?? planDefaults[year]
+      const value = plan.dates.includes(date) ? 'leave' : plan.off?.[date]
+      if (value !== planAfter) continue // A later plan edit takes precedence.
+      const dates = plan.dates.filter(d => d !== date)
+      const off = { ...plan.off }
+      delete off[date]
+      if (planBefore === 'leave') dates.push(date)
+      else if (planBefore) off[date] = planBefore
+      if (dates.length || Object.keys(off).length) plans[year] = { ...plan, dates: dates.sort(), off }
+      else delete plans[year]
+    }
     for (const { date, mark, note } of changes) {
       if (mark) marks[date] = mark
       else delete marks[date]
@@ -89,7 +104,7 @@ export function undoCalendar(data, count = 1) {
       else delete notes[date]
     }
   }
-  return { marks, notes, edits: data.edits.slice(count) }
+  return { marks, notes, yearPlans: plans, edits: data.edits.slice(count) }
 }
 
 export function contractAt(contracts, month) {
@@ -111,12 +126,13 @@ export function leaveBalance(marks, allowances, year) {
   return { year, used, left: limit == null ? null : limit - used }
 }
 
-export function rangePreview(data, from, to, kind) {
+export function rangePreview(data, from, to, kind, only) {
   if (!/^20\d\d-\d\d-\d\d$/.test(from) || !/^20\d\d-\d\d-\d\d$/.test(to) || to < from) return null
   const days = rangeDays(from, to)
   const months = [...new Set(days.map(d => d.date.slice(0, 7)))]
-  const marks = markDays(data.marks, days, from, to, kind)
-  const skipped = ['paid', 'unpaid', 'lieu'].includes(kind)
+  const eligible = only ? days.filter(d => only.has(d.date) && !data.marks[d.date] && d.regular) : days
+  const marks = markDays(data.marks, eligible, from, to, kind)
+  const skipped = only ? days.length - eligible.length : ['paid', 'unpaid', 'lieu'].includes(kind)
     ? days.filter(d => !d.regular || data.marks[d.date] === 'holiday').length : 0
   const impacts = months.map(month => {
     const contract = contractAt(data.contracts, month)

@@ -222,6 +222,26 @@ export function billingKey(data, month) {
   return JSON.stringify([data.name, type, base, Object.entries(data.marks).filter(([date]) => date.startsWith(month)).sort()])
 }
 
+function reportDifferences(since, oldHashes, oldBilling, hashes, billing) {
+  const worklogs = changedDates(oldHashes, hashes)
+  if (!worklogs.length && oldBilling === billing) return null
+  const fields = []
+  let calendar = []
+  if (oldBilling !== billing) {
+    try {
+      const before = JSON.parse(oldBilling)
+      const current = JSON.parse(billing)
+      for (const [i, label] of ['Report name', 'Contract type', 'Monthly rate'].entries()) {
+        if (before[i] !== current[i]) fields.push(label)
+      }
+      calendar = changedDates(Object.fromEntries(before[3]), Object.fromEntries(current[3]))
+    } catch {
+      fields.push('Previous billing details unavailable')
+    }
+  }
+  return { since, worklogs, fields, calendar }
+}
+
 export function invoiceLink(value) {
   if (typeof value !== 'string' || value.length > 2048) return null
   try {
@@ -236,22 +256,26 @@ export function closingProgress(data, result) {
   const record = data.closing?.[month] ?? {}
   const billing = billingKey(data, month)
   const hashes = data.history?.[month]?.hashes
-  const current = (key, days) => !!hashes && !!days && key === billing && !changedDates(days, hashes).length
-  const confirmed = !!record.confirmed && current(record.confirmBilling, record.confirmHashes)
-  const downloaded = !!record.downloaded && current(record.downloadBilling, record.downloadHashes)
+  const review = record.confirmed && reportDifferences('confirmation', record.confirmHashes, record.confirmBilling, hashes, billing)
+  const download = record.downloaded && reportDifferences('download', record.downloadHashes, record.downloadBilling, hashes, billing)
+  const confirmed = !!(record.confirmed && hashes && record.confirmHashes && !review)
+  const downloaded = !!(record.downloaded && hashes && record.downloadHashes && !download)
+  const reportChanges = record.sent
+    ? reportDifferences('submission', record.baseline, record.billing, hashes, billing)
+    : review || download || null
   const b2b = contractAt(data.contracts, month).type === 'B2B'
   const changedInvoice = b2b && record.issuedNet != null && record.issuedNet !== result.invoice
   const issued = !!data.issued?.[month] && !changedInvoice
   const steps = b2b ? ['Review', 'Report', 'Invoice', 'Email'] : ['Review', 'Report', 'Email']
   const next = record.sent ? 'Done' : !confirmed ? 'Review' : !downloaded ? 'Report'
     : b2b && !issued ? 'Invoice' : 'Email'
-  return { record, steps, next, confirmed, downloaded, changedInvoice, issued, billing, hashes }
+  return { record, steps, next, confirmed, downloaded, changedInvoice, issued, billing, hashes, reportChanges }
 }
 
 export function submissionChanged(data, month) {
   const record = data.closing?.[month]
-  return !!record?.sent && (record.billing !== billingKey(data, month) ||
-    changedDates(record.baseline, data.history?.[month]?.hashes).length > 0)
+  return !!record?.sent && !!reportDifferences('submission', record.baseline, record.billing,
+    data.history?.[month]?.hashes, billingKey(data, month))
 }
 
 export function closingStatus(data, month, saved, result) {
