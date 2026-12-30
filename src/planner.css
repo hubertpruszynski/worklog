@@ -41,10 +41,7 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
 .breakGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 16px 0 8px; max-height: 200px; overflow: auto; text-align: center }
 .breakGrid span { color: var(--muted); font-size: .82rem }
 .breakGrid b { background: var(--calendar); border-radius: 6px; min-height: 36px; display: grid; place-items: center; font-size: .87rem }
-.breakGrid .book, .breakKey .leaveKey::before { background: var(--ink); color: var(--surface) }
-.dark .breakGrid .book, .dark .breakKey .leaveKey::before { background: var(--lime); color: var(--brand) }
-.breakKey { display: flex; gap: 16px; margin-bottom: 12px; font-size: .81rem; color: var(--muted) }
-.breakKey span::before { content: ""; display: inline-block; vertical-align: middle; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; background: var(--calendar); outline: 1px solid var(--line) }
+.breakGrid + .calendarKey { margin-bottom: 12px }
 .breakDetail form { margin-top: 12px; gap: 10px }
 .planActions { margin-top: 10px; gap: 4px; flex-wrap: wrap }
 .planActions [role=alert] { flex-basis: 100% }
@@ -91,26 +88,22 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
 #panel-Year-plan h3 { margin: 0; font-size: 1.15rem }
 .annualFields { display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr 1.4fr; gap: 12px; align-items: end; flex: 1; min-width: 0 }
 .annualFields label { min-width: 0 }
-.yearKey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; font-size: .8rem; color: var(--muted) }
-.yearKey span:not(.schoolDay) { border-radius: 4px; padding: 0 5px }
-.yearKey .holidayHint, .annualGrid .holidayHint { background: var(--amber); color: var(--warning); font-weight: 600 }
-.yearKey .weekendHint, .annualGrid .weekendHint { background: color-mix(in srgb, var(--focus) 13%, var(--surface)); color: var(--ink) }
+.yearKey { margin-top: 10px }
 .annualResult { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(238px, 26%); gap: 24px; align-items: start }
 .annualGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 14px; font-size: .85rem }
 .annualGrid > div > div { margin-top: 4px; display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 2px; font-size: .8rem; line-height: 1.65 }
 .annualGrid span { color: var(--muted); border-radius: 4px }
-.annualGrid [data-pick] { color: var(--ink); background: transparent; padding: 0; min-height: 0; font: inherit; border: 0; border-radius: 4px }
-.annualGrid [data-pick]:is(:hover:enabled,:focus-visible) { outline: 2px solid var(--focus); outline-offset: -1px; background: var(--clear); color: var(--ink) }
+.annualGrid button:is([data-pick],.confirmedOff) { padding: 0; min-height: 0; font: inherit; border: 0; border-radius: 4px }
+.annualGrid [data-pick] { background: transparent; color: var(--ink) }
+.annualGrid button:is([data-pick],.confirmedOff):is(:hover:enabled,:focus-visible) { outline: 2px solid var(--ink); outline-offset: -1px }
 .mobilePlanTools { display: none }
 .annualGrid { user-select: none; -webkit-user-select: none }
-.annualGrid .book.planConflict, .annualGrid .plannedOff.planConflict { background: var(--missing); color: var(--red); box-shadow: inset 0 0 0 1px var(--red); text-decoration: underline }
+.annualGrid .planConflict { box-shadow: inset 0 0 0 2px var(--red); text-decoration: underline }
 .annualGrid [data-pick].dragDay { background: var(--focus); color: var(--surface) }
 .extendPlan { min-height: 36px; color: var(--success); background: var(--clear); font-size: .86rem; padding: 6px }
 .annualList .yearActions { flex-wrap: wrap }
 .annualList .yearActions button.plain { padding-inline: 5px }
 .annualGrid span:nth-child(-n+7) { font-weight: 600 }
-.schoolDay { text-decoration: underline; text-underline-offset: 2px }
-.dayTop .schoolDay { text-decoration-thickness: 2px; text-underline-offset: 3px }
 #holidays > label:not(.issued), #holidays .periodNav, #holidays > small:last-child { margin-top: 16px }
 #holidays .issued input { flex: none }
 #holidays label + small { display: block; margin-top: 6px }
@@ -121,22 +114,19 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
 .schoolPeriod form { padding: 6px 0 16px }
 .schoolDates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(158px,100%), 1fr)); gap: 12px }
 #holidays [role=status] { margin-top: 14px }
-.annualGrid .breakDay { background: var(--calendar); color: var(--ink); font-weight: 600 }
-.annualGrid .book { background: var(--ink); color: var(--surface); font-weight: 600 }
-.dark .annualGrid .book { background: var(--lime); color: var(--brand) }
-.annualGrid .plannedOff, .breakKey .offKey::before { box-shadow: inset 0 0 0 2px var(--focus) }
-.annualList .breakKey { flex-wrap: wrap; gap: 8px }
+.confirmedDetail { width: min(250px, 90vw); padding: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); font-size: .9rem }
+.confirmedDetail p { margin: 4px 0 }
+.confirmedDetail button.plain { display: flex; color: var(--focus); padding-inline: 0; margin-bottom: -8px }
 .annualList { padding-left: 18px; border-left: 1px solid var(--line) }
 .annualList p { font-size: .9rem; margin-top: 12px }
 .annualList form { margin-top: 8px; gap: 8px }
 .annualList .saveYear { width: 100%; margin-top: 10px }
 .yearActions { display: flex; justify-content: space-between; margin-inline: -8px; color: var(--focus) }
 .yearActions button.plain { min-height: 36px; font-size: .86rem; padding-inline: 8px }
-.yearKey .previewLeave, .annualGrid .previewLeave { background: var(--clear); outline: 1.5px dashed var(--focus); outline-offset: -1px; color: var(--focus); font-weight: 700 }
-.annualGrid .previewBreak { outline: 1px solid var(--focus); outline-offset: -1px }
-.annualGrid > div:has(.previewLeave, .previewBreak, .confirmDay) { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px }
-.annualGrid .book.confirmDay { background: var(--focus); color: var(--surface); font-weight: 700; box-shadow: inset 0 0 0 1px var(--ink) }
-.annualGrid:has(.confirmDay) .book:not(.confirmDay) { background: var(--calendar); color: var(--muted) }
+.annualGrid .previewBreak { outline: 1px solid var(--plan); outline-offset: -1px }
+.annualGrid > div:has(.previewLeave, .previewBreak, .confirmDay) { outline: 2px solid var(--plan); outline-offset: 3px; border-radius: 4px }
+.annualGrid .confirmDay { box-shadow: inset 0 0 0 2px var(--ink) }
+.annualGrid:has(.confirmDay) .plannedDay:not(.confirmDay) { opacity: .6 }
 #suggestions { display: flex; flex-direction: column; gap: 6px; min-height: 0; margin-top: 12px }
 #suggestions h4 { margin: 0 }
 .proposalList { overflow: auto; overscroll-behavior: contain; max-height: 40dvh; scroll-padding-block: 4px }
@@ -176,7 +166,7 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
   .annualFields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .annualFields label:nth-child(5) { grid-column: 1 / -1 }
   .proposal .previewInfo { display: block; grid-column: 1/-1; margin: 0 4px 4px }
-  .annualGrid [data-pick] { min-height: 30px; scroll-margin-top: 52px }
+  .annualGrid button:is([data-pick],.confirmedOff) { min-height: 30px; scroll-margin-top: 52px }
   .annualGrid .mobilePlanTools { display: flex; position: sticky; top: -4px; padding-block: 4px; grid-column: 1 / -1; background: var(--surface); z-index: 1; gap: 5px }
   .mobilePlanTools button { padding: 4px; font-size: .8rem }
   .mobilePlanTools button[aria-pressed=true] { background: var(--lime); color: var(--brand) }
@@ -184,15 +174,16 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
   .annualGrid .reviewYear span { color: var(--focus); font-weight: 600 }
 }
 @media (max-width: 600px) {
-  .yearKey { gap: 4px 8px }
+  .calendarKey.yearKey { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; font-size: .75rem }
+  .yearKey span { padding-inline: 1px }
   .yearToolbar .periodNav { flex: 1; min-width: 0; gap: 4px }
   .yearToolbar .periodNav > :first-child { flex: 1 }
   .yearToolbar .toggleSuggest { min-width: 0; padding-inline: 8px; font-size: .82rem }
   .yearToolbar select { padding-left: 6px; font-size: .85rem }
   .annualGrid { grid-template-columns: 1fr; gap: 22px }
-  .annualGrid [data-pick] { min-height: 38px }
+  .annualGrid button:is([data-pick],.confirmedOff) { min-height: 38px }
   .annualGrid > div > div { gap: 1px; font-size: .93rem }
-  .annualGrid span { align-self: center }
+  .annualGrid > div > div > span { display: grid; place-items: center }
   .annualFields { align-items: end }
   .annualFields label { font-size: .81rem }
   .annualFields :is(input, select) { padding-left: 6px }

@@ -1,16 +1,17 @@
 import { Button } from '@/components/ui/button'
 import { TripWeather } from './TripWeather.jsx'
-import { movedBreak } from './planner.js'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
+import { CalendarKey } from './CalendarKey.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { calendar, isSaturdayOff, leaveBalance, localDay, markLabel, monthName, rangeDays, shortDate, shift } from './month.js'
-import { annualPlan, applyYear, availableDaysOff, calendarEvent, carriedLeave, coversSeason, extendBreaks, longWeekends, resumeDraft, saturdayHolidays, seasonTargets, selectedBreaks, yearPlans } from './planner.js'
+import { annualPlan, applyYear, availableDaysOff, calendarEvent, carriedLeave, coversSeason, extendBreaks, movedBreak, resumeDraft, saturdayHolidays, seasonTargets, selectedBreaks, yearPlans } from './planner.js'
 import { regions } from './holidays.js'
 import { useHolidays } from './Holidays.jsx'
 import { Confirm, Form, Icon, downloadFile } from './ui.jsx'
-import { spanLabel, dateList } from './plannerLabels.js'
+import { spanLabel, dateList, dateTone, weekendHints } from './plannerLabels.js'
 
 function planTotals(days, paid) {
   return `${days} ${days === 1 ? 'day' : 'days'} off · ${paid} to book`
@@ -29,7 +30,7 @@ export function SaturdayHint({ dates, marks, show }) {
   }
 }
 
-function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess, preview, confirming, logged, options, relocate, moving, setMoving }) {
+function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess, preview, confirming, logged, options, relocate, moving, setMoving, showSaturday }) {
   const [drag, setDrag] = useState(null)
   const startDay = useRef('')
   const [anchor, setAnchor] = useState('')
@@ -79,16 +80,7 @@ function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess
     setRange(false)
     setAnchor('')
   }
-  const weekends = useMemo(() => {
-    const hints = new Map()
-    for (const o of longWeekends({ marks }, today, year)) {
-      if (o.reason) continue
-      for (const { date } of rangeDays(o.first, o.last)) {
-        hints.set(date, o.dates.includes(date) ? `Bridge day · ${o.length} days off for 1` : 'Long weekend')
-      }
-    }
-    return hints
-  }, [year, today, marks])
+  const weekends = useMemo(() => weekendHints(marks, year, today), [year, today, marks])
   function navigate(event) {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[event.key]
     if (!step || !event.target.dataset.pick) return
@@ -106,7 +98,7 @@ function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess
     <div className="mobilePlanTools">
       <Button className="reviewYear" onClick={() => document.getElementById('planTotals').focus()}>
         {moving ? 'Pick new start' : anchor ? `From ${shortDate(anchor)} · pick end` : range ? 'Pick start date' :
-          excess > 0 ? `${excess} over budget` : `${paid.size} leave · ${days.size} off`} <span>Review ↑</span>
+          excess > 0 ? `${excess} over budget` : days.size ? `${paid.size} leave · ${days.size} off` : 'No dates to book'} <span>Review ↑</span>
       </Button>
       <Button aria-pressed={range} onClick={() => { setMoving(''); setRange(!range && !moving); setAnchor('') }}>{range || moving ? 'Cancel' : 'Range'}</Button>
     </div>
@@ -127,18 +119,34 @@ function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess
             const conflict = logged[date] && (paid.has(date) || isSaturdayOff(off[date]))
             const dragging = movingFrom ? proposed?.dates?.includes(date) || date === moving :
               drag?.last && available(day) && !off[date] && (drag.first <= date && date <= drag.last || drag.last <= date && date <= drag.first)
-            const label = [date, markLabel(off[date]) || markLabel(marks[date]), holiday, school, weekend,
+            const kind = marks[date]
+            const planned = paid.has(date) || !!off[date]
+            const tone = dateTone(day, kind, weekend, school, planned, suggested && preview.dates.includes(date))
+            const confirmed = tone === 'confirmedOff'
+            const label = [date, confirmed && 'Confirmed', markLabel(off[date]) || markLabel(kind), holiday, school, weekend,
               conflict && 'Work already logged',
-              confirming?.has(date) ? 'Leave to confirm' : paid.has(date) ? 'Planned leave' : suggested && 'Suggested break'].filter(Boolean).join(' · ')
-            const style = [holiday ? 'holidayHint' : weekend && 'weekendHint', school && 'schoolDay',
-              paid.has(date) ? 'book' : days.has(date) && 'breakDay', off[date] && 'plannedOff',
-              confirming?.has(date) && 'confirmDay',
+              confirming?.has(date) ? 'Leave to confirm' : planned ? 'Planned leave' : suggested && 'Suggested break'].filter(Boolean).join(' · ')
+            const style = [tone, school && tone !== 'schoolDay' && 'schoolOverlap',
+              paid.has(date) && 'book', confirming?.has(date) && 'confirmDay',
               conflict && 'planConflict', (dragging || anchor === date) && 'dragDay',
-              suggested && (preview.dates.includes(date) ? 'previewLeave' : 'previewBreak')].filter(Boolean).join(' ')
+              suggested && tone !== 'previewLeave' && 'previewBreak'].filter(Boolean).join(' ')
+            if (confirmed) return <Popover key={date}>
+              <PopoverTrigger asChild>
+                <Button className={style} aria-label={label} title={label}>{+date.slice(-2)}</Button>
+              </PopoverTrigger>
+              <PopoverContent className="confirmedDetail">
+                <b>{shortDate(date)} · Confirmed</b>
+                <p>{markLabel(kind)}</p>
+                {school && <small>{school}</small>}
+                {isSaturdayOff(kind) && <Button className="plain" onClick={() => showSaturday({ holiday: kind.slice(4) })}>
+                  Saturday details <Icon name="right" />
+                </Button>}
+              </PopoverContent>
+            </Popover>
             return available(day)
               ? <Button key={date} data-pick={date} tabIndex={day === first ? 0 : -1} aria-label={label} title={label}
                   aria-pressed={paid.has(date) || !!off[date]} className={style} onClick={() => pick(date)}>{+date.slice(-2)}</Button>
-              : <span key={date} title={label} className={style}>{+date.slice(-2)}</span>
+              : <span key={date} title={label} className={style}>{+date.slice(-2)}{tone && <span className="sr"> · {label}</span>}</span>
           })}
         </div>
       </div>
@@ -293,17 +301,12 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
       <Button className="toggleSuggest" aria-expanded={suggesting} aria-controls={suggesting ? 'suggestions' : undefined}
         onClick={() => showSuggestions(!suggesting)}>{suggesting ? 'Back to plan' : 'Suggest'}</Button>
     </div>
-    <div className="yearKey">
-      <span className="holidayHint">Holiday</span><span className="weekendHint">Long weekend</span>
-      <span className="schoolDay">School break</span>
-      {suggesting && <span className="previewLeave">Suggested leave</span>}
-    </div>
+    <CalendarKey className="yearKey" />
     {carry && year === +today.slice(0, 4) && <small className="Short">{carry.left} carried days still unplanned by {shortDate(carry.deadline)}.</small>}
     <div className="annualResult">
-        <YearGrid {...{year, today, marks: data.marks, paid, days, off, toggle, excess, periods, preview, confirming, logged, options, relocate, moving, setMoving}} />
+        <YearGrid {...{year, today, marks: data.marks, paid, days, off, toggle, excess, periods, preview, confirming, logged, options, relocate, moving, setMoving, showSaturday}} />
         <div className="annualList">
-          <div className="breakKey"><span className="leaveKey">New leave</span><span>Already off</span>{offDates.length > 0 && <span className="offKey">Planned off</span>}</div>
-          <h3 role="status" id="planTotals" tabIndex={-1}>{planTotals(days.size, dates.length)}</h3>
+          <h3 role="status" id="planTotals" tabIndex={-1}>{days.size ? planTotals(days.size, dates.length) : 'No dates to book'}</h3>
           {moving && <Button className="plain" onClick={() => setMoving('')}>Pick a new start date · Cancel</Button>}
           <small>{valid && excess <= 0 && `${-excess} available${+reserve ? ` · ${reserve} in reserve` : ''}`}{data.planDrafts?.[year] && !unchanged && ' · Local draft'}</small>
           {conflicts.length > 0 && <small className="danger">Work logged: {dateList(conflicts.sort())}</small>}

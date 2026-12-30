@@ -96,7 +96,7 @@ export function Holidays({ data, commit, onError }) {
     <summary>School breaks & holidays <Icon name="right" /></summary>
     <label className="issued"><Checkbox checked={!!data.showSchool}
       onCheckedChange={checked => change({ showSchool: checked })} />Show school breaks in calendar and planner</label>
-    <small>Underlined dates are school breaks. They don’t change work hours, leave or invoices.</small>
+    <small>Violet dates mark school breaks. They don’t change work hours, leave or invoices.</small>
     <label>Winter break province
       <NativeSelect id="region" value={data.region ?? ''} onChange={e => change({ region: e.target.value })}>
         <option value="">National breaks only</option>{regions.map(r => <option key={r}>{r}</option>)}

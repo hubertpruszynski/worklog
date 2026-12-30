@@ -4,7 +4,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DatePicker } from '@/components/ui/date-picker'
 import { useState } from 'react'
-import { isSaturdayOff, labels, markLabel, monthName, rangePreview } from './month.js'
+import { isSaturdayOff, labels, markLabel, monthName, rangePreview, saturdaySources, shortDate } from './month.js'
 import { bookDates, plannedDates, planRange, yearPlans } from './planner.js'
 import { Amount, Dialog, Form, Icon, timestamp } from './ui.jsx'
 import { LeavePlanner } from './LeavePlanner.jsx'
@@ -35,20 +35,27 @@ export function MarkDays({ data, date, end, today, commit, close, history, confi
   const [planning, setPlanning] = useState(false)
   const [from, setFrom] = useState(date)
   const [to, setTo] = useState(end || date)
-  const planned = plannedDates(yearPlans(data))
+  const plans = yearPlans(data)
+  const planned = plannedDates(plans)
   const [schedule, setSchedule] = useState(end ? 'paid' : data.marks[date] || (planned.has(date) ? 'plan' : 'auto'))
   const [only, setOnly] = useState(true)
   const hasPlan = [...planned].some(d => d >= from && d <= to)
   const leave = schedule === 'paid' || schedule === 'unpaid'
   const plannedOnly = confirm || (leave && hasPlan && only)
   const editingPlan = schedule === 'plan' || schedule === 'remove'
+  const saturdays = !confirm && from === to ? saturdaySources(data.marks, from) : []
+  const source = saturdays.find(d => `sat:${d.date}` === schedule)
+  const checkPeriod = source && !source.date.startsWith(from.slice(0, 7)) && data.marks[from] !== schedule
+  const plannedOff = source && Object.values(plans).flatMap(plan => Object.entries(plan.off ?? {}))
+    .find(([date, kind]) => kind === schedule && date !== from)?.[0]
   const dates = editingPlan && from && to >= from ? planRange(data, from, to, today, schedule === 'remove') : []
   const preview = editingPlan ? null : rangePreview(data, from, to, schedule, plannedOnly ? planned : null)
   function changeStart(start) {
     if (to < start || to === from) setTo(start)
     setFrom(start)
   }
-  async function apply({ note }) {
+  async function apply({ note, approved }) {
+    if (checkPeriod && !approved) throw new Error('Confirm the settlement period first.')
     if (!editingPlan && !preview) throw new Error('Select a valid date range.')
     await commit(current => {
       const notes = { ...current.notes }
@@ -81,12 +88,16 @@ export function MarkDays({ data, date, end, today, commit, close, history, confi
       </div>
       <label>Schedule
         <NativeSelect name="kind" value={schedule} onChange={event => setSchedule(event.target.value)}>
-          {isSaturdayOff(schedule) && <option value={schedule}>{markLabel(schedule)}</option>}
+          {saturdays.map(({ date }) => <option key={date} value={`sat:${date}`}>{markLabel(`sat:${date}`)}</option>)}
           {!confirm && <option value="plan">Planned leave</option>}
           {!confirm && <option value="remove">Remove from plan</option>}
           {Object.entries(labels).filter(([key]) => !confirm || ['paid', 'unpaid'].includes(key)).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </NativeSelect>
       </label>
+      {source && <small>{shortDate(from)} off for {source.holiday} · {shortDate(source.date)}, {source.date.slice(0, 4)}.
+        {plannedOff && ` Replaces the planned day off on ${shortDate(plannedOff)}.`}</small>}
+      {checkPeriod && <label key={schedule} className="issued Short"><Checkbox name="approved" required />
+        I confirmed both dates are in the same settlement period.</label>}
       {leave && hasPlan && !confirm && <label className="issued"><Checkbox checked={only} onCheckedChange={checked => setOnly(checked)} />Only confirm planned leave in this range</label>}
       {editingPlan && <section className="impact" aria-live="polite">
         <b>{dates.length} {dates.length === 1 ? 'day' : 'days'} to {schedule === 'plan' ? 'add to' : 'remove from'} the year plan</b>

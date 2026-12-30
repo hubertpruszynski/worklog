@@ -139,6 +139,8 @@ Choose **Planned leave** to add available workdays to the year plan or **Remove 
 
 Paid leave, unpaid leave and **Time off for extra work** skip Saturdays, Sundays, Polish public holidays and manually marked holidays. A working-day override does not turn a weekend or Polish holiday into a leave day. Use time off for extra work for a day such as a Monday after working on Saturday. **Use calendar** restores the default Polish work calendar.
 
+To record a day off for a specific Saturday holiday, select one working day (including a past date) and choose **Edit day → Schedule**. For example, on December 22, 2026 choose **Day off for Sat, Dec 26**. **Year plan** highlights December 22 in green, even after it passes. Select December 22 and choose **Saturday details** to see the linked holiday in **Saturdays**. Holidays from the previous month require confirmation of the settlement period.
+
 Before saving, review the skipped days, hours and B2B invoice changes by month and the paid leave balance for each year. Exceeding an allowance shows a warning. Choose **Undo** after saving or **Undo last calendar change** in Quick actions. To undo several edits, open **Mark days → Calendar history** and select the oldest change to reverse. Worklog retains the last 20 edits to marks and notes.
 
 **Month totals** shows the hours left and the average needed over the remaining scheduled days, including today. Based on completed days, it estimates the date you will meet the plan or the shortfall at month-end. If you are ahead, it shows how much shorter today can be if you log eight hours on each later workday.
@@ -190,7 +192,9 @@ Include any carried days in the total allowance. Under **Carried leave**, enter 
 
 ### Plan leave
 
-Click **Plan leave** above the calendar or press `P` to open **Year plan**. Select individual days, drag across a range with a mouse, or tap **Range** and choose two dates on a phone. Tap **Review** to return to the totals. Colors mark public holidays and long weekends, and underlines mark school breaks. A warning identifies planned days with logged work in the available Jira history.
+Click **Plan leave** above the calendar or press `P` to open **Year plan**. Select individual days, drag across a range with a mouse, or tap **Range** and choose two dates on a phone. Tap **Review** to return to the totals. A warning identifies planned days with logged work in the available Jira history.
+
+The planner and monthly calendar share a date key: **amber** for holidays, **teal** for long weekends and potential bridge days, **violet** for school breaks, **dashed blue** for suggested leave, **solid blue** for planned dates and **green** for confirmed time off. Select a green date in Year plan to see whether it is paid leave, unpaid leave or time off in return for extra work or a Saturday holiday. On the monthly calendar, the date number shows leave and holiday information while the rest of the cell shows logged hours and warnings.
 
 To move a break, drag one of its planned paid days to a new date. Alternatively, open **Dates to book → Move** and select a new first day. Worklog keeps the number of paid days, skips weekends and public holidays and rejects collisions with other plans or booked days. Review the draft before saving. Moving a plan never edits booked leave.
 
@@ -208,7 +212,7 @@ Use **Find dates** to search up to two years at a time. Choose **Longest break**
 
 Review **Dates to book**. Hover over or focus **Confirm leave** to highlight the exact dates on the year calendar. **Confirm all leave** previews all eligible leave dates. Click to review the booking. The year planner skips past and unavailable dates. Planned days off for Saturday holidays stay separate from paid leave. One **Undo** reverses a whole booking.
 
-**School breaks & holidays.** In **Settings → Calendar**, enable **Show school breaks in calendar and planner**. Underlined dates show spring, summer and Christmas breaks. Select a province to include winter break. Select a day to see the name. The year planner can still prioritize school breaks when the general overlay is off.
+**School breaks & holidays.** In **Settings → Calendar**, enable **Show school breaks in calendar and planner** to see the name and date range above the month. Select a province to include winter break. A violet dot marks a school break when the date already has another color. The year planner can still prioritize school breaks when the general overlay is off.
 
 Use the year arrows in the same settings section to review sources, edit a date range or restore automatic dates. Corrections stay in the encrypted profile on this device. The built-in [MEN calendar](https://www.gov.pl/web/edukacja/kalendarz-roku-szkolnego) includes winter dates for all 16 provinces in 2026–2028 and national breaks for [2025/26](https://www.gov.pl/web/edukacja/kalendarz-roku-szkolnego-20252026) and [2026/27](https://www.gov.pl/web/edukacja/kalendarz-roku-szkolnego-20262027). Worklog uses [OpenHolidays](https://www.openholidaysapi.org/) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)) for missing dates only when the result is unambiguous. Missing dates can be entered manually.
 

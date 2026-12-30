@@ -3,6 +3,22 @@ import assert from 'node:assert/strict'
 import { addToPlan, annualPlan, applyYear, bookDates, bookSaturday, calendarEvent, carriedLeave, extendBreaks, longWeekends, movedBreak, plannedDates, planLeave, planRange, resumeDraft, saturdayHolidays, saturdayOptions, savedBreak, selectedBreaks, yearPlans } from '../src/planner.js'
 import { regions, winterBreak } from '../src/holidays.js'
 import { leaveBalance, rangePreview, report, undoCalendar } from '../src/month.js'
+import { dateTone, weekendHints } from '../src/plannerLabels.js'
+
+test('calendar colors distinguish booked leave from suggestions, plans and overlapping holiday hints', () => {
+  const marks = { '2026-12-22': 'sat:2026-12-26', '2026-12-30': 'paid' }
+  const hints = weekendHints(marks, 2026, '2026-12-29')
+  assert.ok(hints.has('2026-12-30'))
+  for (const [date, kind] of Object.entries(marks)) {
+    assert.equal(dateTone({}, kind, hints.get(date), date > '2026-12-22'), 'confirmedOff')
+  }
+  for (const kind of ['unpaid', 'lieu']) assert.equal(dateTone({}, kind, true, true), 'confirmedOff')
+  assert.equal(dateTone({}, undefined, true, true, true, true), 'plannedDay')
+  assert.equal(dateTone({}, undefined, true, true, false, true), 'previewLeave')
+  assert.equal(dateTone({ holiday: 'Christmas Day' }, undefined, true, true), 'holidayHint')
+  assert.equal(dateTone({}, undefined, true, true), 'weekendHint')
+  assert.equal(dateTone({}, undefined, false, true), 'schoolDay')
+})
 
 test('moving an entire break keeps the grabbed day anchored, skipping Polish holidays and weekends', () => {
   const today = '2027-01-01'
@@ -102,6 +118,24 @@ test('only Saturday holidays qualify; prioritize the same month, including dates
   assert.ok(dates.slice(3).every(d => d.later && d.date.startsWith('2027-01')))
   assert.ok(saturdayOptions({}, holiday, '2026-12-01').some(d => d.date === '2026-12-23'))
   assert.throws(() => bookSaturday({ marks: {} }, '2026-11-01', { date: '2026-11-02' }, '2026-11-01'))
+})
+
+test('calendar edits link one working day to a Saturday, including a past date before the holiday', () => {
+  const date = '2026-12-22', source = 'sat:2026-12-26'
+  const data = { marks: { [date]: 'lieu' }, contracts: { initial: { type: 'B2B', base: 2100000 } } }
+  const preview = rangePreview(data, date, date, source)
+  assert.equal(preview.impacts[0].hours, 0)
+  const saved = { ...data, ...bookDates(data, preview.marks) }
+  assert.equal(saturdayHolidays(saved.marks, 2026).at(-1).taken, date)
+  assert.ok(rangePreview(saved, date, date, source))
+  assert.equal(rangePreview(saved, '2027-01-04', '2027-01-04', source), null)
+  const undone = { ...saved, ...undoCalendar(saved) }
+  assert.deepEqual(undone.marks, data.marks)
+  assert.equal(rangePreview(undone, '2027-01-04', '2027-01-04', source).impacts[0].hours, -8)
+  assert.equal(rangePreview(data, date, '2026-12-23', source), null)
+  assert.equal(rangePreview(data, date, date, 'sat:2026-12-25'), null)
+  for (const invalid of ['2026-11-30', '2026-12-24', '2026-12-27', '2027-02-01'])
+    assert.equal(rangePreview(data, invalid, invalid, source), null)
 })
 
 test('a Saturday day off removes eight hours for both contracts, never pay or paid allowance', () => {

@@ -474,8 +474,8 @@ function Workspace({ session, updates, reset }) {
           <Button id="mark" onClick={() => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))}><Icon name="calendar" />Mark days</Button>
         </div>
       </div>}
-      <SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} />
       <Days key={month} todayView={onToday} available={available} direction={direction} result={result} known={known} today={today} period={period} edit={edit} confirmLeave={confirmLeave} sync={sync.state} write={write}
+        syncStatus={<SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} />}
         data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
         <aside key="totals" className="paper">
           <div className="row headingTotals"><h2>Month totals</h2><small>{record?.closed ? 'Closed' : record?.sent ? 'Submitted' : ''}</small></div>

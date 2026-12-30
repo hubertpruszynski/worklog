@@ -52,7 +52,18 @@ export const labels = {
 }
 
 export const isSaturdayOff = kind => kind?.startsWith('sat:')
-export const markLabel = kind => isSaturdayOff(kind) ? `Day off for ${shortDate(kind.slice(4))}` : labels[kind]
+export const markLabel = kind => isSaturdayOff(kind) ? `Day off for Sat, ${shortDate(kind.slice(4))}` : labels[kind]
+
+// Unlike planner suggestions, calendar edits can record a day already taken.
+export function saturdaySources(marks, date) {
+  const month = date.slice(0, 7)
+  const current = calendar(month)
+  if (marks[date] === 'holiday' || !current.some(d => d.date === date && d.regular)) return []
+  const used = new Set(Object.values(marks))
+  const previous = calendar(shift(`${month}-01`, -1).slice(0, 7))
+  return [...current, ...previous].filter(d => d.weekday === 6 && d.holiday &&
+    (!used.has(`sat:${d.date}`) || marks[date] === `sat:${d.date}`))
+}
 
 export function markDays(marks, days, from, to, kind) {
   const result = { ...marks }
@@ -128,6 +139,7 @@ export function leaveBalance(marks, allowances, year) {
 
 export function rangePreview(data, from, to, kind, only) {
   if (!/^20\d\d-\d\d-\d\d$/.test(from) || !/^20\d\d-\d\d-\d\d$/.test(to) || to < from) return null
+  if (isSaturdayOff(kind) && (from !== to || !saturdaySources(data.marks, from).some(d => `sat:${d.date}` === kind))) return null
   const days = rangeDays(from, to)
   const months = [...new Set(days.map(d => d.date.slice(0, 7)))]
   const eligible = only ? days.filter(d => only.has(d.date) && !data.marks[d.date] && d.regular) : days
@@ -204,7 +216,7 @@ export function report(month, entries, marks, contract, today = localDay(), { pr
     if (leave && seconds) status = 'On leave'
     const label = markLabel(kind) || holiday || (regular ? 'Working day' : 'Weekend')
     const gap = status === 'Short' || status === 'Missing' ? 28800 - seconds : 0
-    Object.assign(day, { logs, seconds, status, label, target, gap })
+    Object.assign(day, { logs, seconds, status, label, target, gap, kind })
   }
   const plan = Math.max(0, required * 3600 - (carry ?? 0))
   const due = month > today.slice(0, 7) ? 0 : Math.max(0, dueHours * 3600 - (carry ?? 0))

@@ -11,8 +11,8 @@ import { addToPlan, bookDates, bookSaturday, calendarEvent, longWeekends, planLe
 import { useHolidays } from './Holidays.jsx'
 import { Dialog, Form, Icon, Panel, Tabs, downloadFile } from './ui.jsx'
 import { Annual, SaturdayHint } from './AnnualPlan.jsx'
-
-import { spanLabel, dateList } from './plannerLabels.js'
+import { CalendarKey } from './CalendarKey.jsx'
+import { confirmedLeave, dateTone, spanLabel, dateList, weekendHints } from './plannerLabels.js'
 
 function showDetails(event) {
   if (!matchMedia('(max-width: 820px)').matches) return
@@ -29,22 +29,32 @@ function BackToChoices() {
     <Icon name="left" />All options</Button>
 }
 
-function BreakCalendar({ data, option, legend = 'Paid leave to add' }) {
+function BreakCalendar({ data, option, plans, today }) {
   const { school } = useHolidays(data, option.first.slice(0, 4), option.last.slice(0, 4))
   const days = rangeDays(option.first, option.last)
-  const schoolDates = days.filter(d => school(d.date)).map(d => d.date)
   const book = new Set(option.dates)
+  const firstYear = +option.first.slice(0, 4), lastYear = +option.last.slice(0, 4)
+  const weekends = useMemo(() => {
+    const hints = new Map()
+    for (let year = firstYear; year <= lastYear; year++)
+      for (const [d, label] of weekendHints(data.marks, year, today)) hints.set(d, label)
+    return hints
+  }, [firstYear, lastYear, data.marks, today])
+  const tones = days.map(day => {
+    const plan = plans[day.date.slice(0, 4)]
+    const planned = plan?.dates.includes(day.date) || plan?.off?.[day.date]
+    return dateTone(day, data.marks[day.date], weekends.get(day.date), school(day.date), planned, book.has(day.date))
+  })
   return <>
     <div className="breakGrid" aria-hidden="true">
       {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(day => <span key={day}>{day}</span>)}
       {Array.from({ length: (days[0].weekday + 6) % 7 }, (_, i) => <span key={i} />)}
-      {days.map(({ date, holiday }) => <b key={date} title={[holiday || shortDate(date), school(date)].filter(Boolean).join(' · ')}
-        className={`${book.has(date) ? 'book' : ''}${school(date) ? ' schoolDay' : ''}`}>
+      {days.map(({ date, holiday }, i) => <b key={date} title={[holiday || shortDate(date), school(date), weekends.get(date)].filter(Boolean).join(' · ')}
+        className={`${tones[i]} ${school(date) && tones[i] !== 'schoolDay' ? 'schoolOverlap' : ''}`}>
         {date === option.first || date.endsWith('-01') ? shortDate(date) : Number(date.slice(-2))}
       </b>)}
     </div>
-    <div className="breakKey">{book.size > 0 && <span className="leaveKey">{legend}</span>}<span>Already off</span></div>
-    {!!schoolDates.length && <small>School break (underlined): {dateList(schoolDates)}</small>}
+    <CalendarKey tones={new Set(tones)} breaks={[...new Set(days.map(d => school(d.date)).filter(Boolean))]} />
   </>
 }
 
@@ -96,7 +106,7 @@ function SaturdayBooking({ source, data, today, commit, done, suggested, plans, 
     <BackToChoices />
     <h3>{spanLabel(choice.first, choice.last)}</h3>
     <p>{choice.length} {choice.length === 1 ? 'day' : 'days'} off · No paid leave needed</p>
-    <BreakCalendar data={data} option={{ ...choice, dates: [choice.date] }} legend="Day off for holiday" />
+    <BreakCalendar {...{ data, plans, today }} option={{ ...choice, dates: [choice.date] }} />
     <Form key={choice.date} submit={apply} action={choice.mark === 'lieu' ? 'Link existing day off' :
       choice.mark === 'paid' ? 'Replace paid leave' : 'Book day off'}>
       <label>Day off for {shortDate(date)}
@@ -129,7 +139,8 @@ function Saturdays({ year, setYear, data, today, suggested, ...props }) {
   const holidays = useMemo(() => saturdayHolidays(data.marks, year), [data.marks, year])
   const [picked, pick] = useState(suggested?.holiday)
   const selected = holidays.find(h => h.date === picked) ??
-    holidays.find(h => !h.taken && shift(`${h.date.slice(0, 7)}-01`, 0, 2) > today) ?? holidays[0]
+    holidays.find(h => !h.taken && shift(`${h.date.slice(0, 7)}-01`, 0, 2) > today) ??
+    holidays.findLast(h => h.taken) ?? holidays[0]
   const booked = holidays.filter(h => h.taken).length
   const pending = holidays.filter(h => !h.taken && shift(`${h.date.slice(0, 7)}-01`, 0, 2) > today).length
   return <>
@@ -158,7 +169,7 @@ function Saturdays({ year, setYear, data, today, suggested, ...props }) {
   </>
 }
 
-function Option({ option, remaining = option.remaining, data, commit, done, showSaturday, plans, openYear, setAnnualYear }) {
+function Option({ option, remaining = option.remaining, data, today, commit, done, showSaturday, plans, openYear, setAnnualYear }) {
   const { first: start, last, length, cost, dates, reason } = option
   async function apply() {
     await commit(current => {
@@ -174,7 +185,7 @@ function Option({ option, remaining = option.remaining, data, commit, done, show
     <BackToChoices />
     <h3>{spanLabel(start, last)}</h3>
     <p>{length} day{length === 1 ? '' : 's'} off · {cost ? `${cost} paid leave day${cost === 1 ? '' : 's'}` : 'No extra leave'}</p>
-    <BreakCalendar data={data} option={option} />
+    <BreakCalendar {...{ data, plans, option, today }} />
     {reason && <p className="Short">{reason}</p>}
     {cost > 0 && !reason && <Form submit={apply} action="Book paid leave">
       <SaturdayHint dates={dates} marks={data.marks} show={showSaturday} />
@@ -251,7 +262,11 @@ export function LeavePlanner({ data, today, year, holiday, commit, close, done =
     setHolidayYear(+option.holiday.slice(0, 4))
     setTab('Saturdays')
   }
-  const [annualYear, setAnnualYear] = useState(year ?? Math.min(2099, Math.max(+data.month.slice(0,4), current + (today.slice(5,7) === '12' ? 1 : 0))))
+  const [annualYear, setAnnualYear] = useState(() => {
+    const confirmed = Object.entries(data.marks).some(([d, kind]) => d.startsWith(data.month) && confirmedLeave(kind))
+    const next = today.slice(5,7) === '12' && !confirmed ? current + 1 : current
+    return year ?? Math.min(2099, Math.max(+data.month.slice(0,4), next))
+  })
   const weekends = useMemo(() => longWeekends(data, today), [data.marks, data.allowances, today])
   const plans = useMemo(() => yearPlans(data), [data.plans, data.yearPlans, data.marks, data.allowances, data.region])
   function openYear(y) {
@@ -276,14 +291,14 @@ export function LeavePlanner({ data, today, year, holiday, commit, close, done =
   const [weekendYear, setWeekendYear] = useState(annualYear)
   const timeline = useMemo(() => tab !== 'Long weekends' ? [] :
     longWeekends(data, today, weekendYear).filter(o => !free || !o.cost), [tab, data.marks, data.allowances, today, weekendYear, free])
-  const props = { data, commit, done, showSaturday, plans, openYear, setAnnualYear, confirmLeave }
+  const props = { data, today, commit, done, showSaturday, plans, openYear, setAnnualYear, confirmLeave }
   return <Dialog view="planner" page={page} title="Plan leave" close={close} tabs={[tab, setTab]}>
     <Tabs label="Leave planner" names={plannerTabs} />
     <Panel name="Saturdays" active={tab}>
-      {tab === 'Saturdays' && <Saturdays year={holidayYear} setYear={setHolidayYear} {...props} today={today} suggested={suggested} />}
+      {tab === 'Saturdays' && <Saturdays year={holidayYear} setYear={setHolidayYear} {...props} suggested={suggested} />}
     </Panel>
     <Panel name="Year plan" active={tab}>
-      {tab === 'Year plan' && <Annual key={`${annualYear}:${JSON.stringify(plans[annualYear])}`} year={annualYear} today={today} {...props} />}
+      {tab === 'Year plan' && <Annual key={`${annualYear}:${JSON.stringify(plans[annualYear])}`} year={annualYear} {...props} />}
     </Panel>
     <Panel name="Find dates" active={tab}>
     <div className="planFields">

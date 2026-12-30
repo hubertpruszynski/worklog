@@ -2,10 +2,12 @@ import { Button } from '@/components/ui/button'
 import { useTouchDates } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { useDeferredValue, useEffect, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { duration, elapsed, isSaturdayOff, labels, markLabel, shortDate } from './month.js'
 import { yearPlans } from './planner.js'
 import { Dialog, Icon } from './ui.jsx'
+import { dateTone, spanLabel, weekendHints } from './plannerLabels.js'
+import { CalendarKey } from './CalendarKey.jsx'
 import { useHolidays } from './Holidays.jsx'
 import { DayCard } from './DayCard.jsx'
 import { dailyPace, finishTime } from './trends.js'
@@ -42,30 +44,33 @@ function Review({ result, selected, select, period, known, sync }) {
   </div>
 }
 
-function dayCaption({ target, label, gap, holiday }, status) {
+function dayCaption({ date, target, label, gap, holiday, kind }, status) {
   if (status === 'Short') return `${duration(gap).replace(/^0/, '')} short`
   if (status === 'Missing') return 'Missing'
   if (status === 'On leave') return 'Work on leave'
   if (target || label === 'Weekend') return ''
-  if (holiday || label === labels.holiday) return 'Holiday'
+  if (isSaturdayOff(kind)) return `For Sat ${kind.slice(4, 11) === date.slice(0, 7) ? Number(kind.slice(-2)) : shortDate(kind.slice(4))}`
+  if (label === labels.holiday) return 'Holiday'
+  if (holiday) return holiday === 'Second Day of Christmas' ? 'Boxing Day' : holiday
   return label === labels.lieu || label.startsWith('Day off for ') ? 'Time off' : label
 }
 
-function Day({ day, known, today, selected, select, edit, dim, school, planned }) {
+function Day({ day, known, today, selected, select, edit, dim, school, planned, tone, weekend }) {
   const { date, label, seconds, target, gap } = day
   const status = known ? day.status : 'Unavailable'
   const note = status === 'Short' ? `${compact(gap)} short` : status === 'On leave' ? 'Work on leave' : !target || !known || status === 'Today' ? label : status
   const warning = known && (gap || status === 'On leave')
-  const title = `${shortDate(date)}, ${label}, ${known ? elapsed(seconds) : 'No data'}${label === note ? '' : `, ${note}`}${school ? `, ${school}` : ''}${planned ? `, ${planned}` : ''}`
+  const title = [shortDate(date), label, known ? elapsed(seconds) : 'No data', label !== note && note, school, weekend, planned].filter(Boolean).join(', ')
   return <Button className={`day ${status.split(' ')[0]} ${target ? '' : 'off'} ${dim ? 'dim' : ''}`}
-    data-date={date} data-planned={planned || undefined} aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
+    data-date={date} data-planned={planned || undefined} data-saturday-off={isSaturdayOff(day.kind) || undefined}
+    aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
     title={`${title}. Double-click to edit.`} aria-label={title} aria-controls="details"
     onClick={event => select(day, event.shiftKey)} onDoubleClick={() => edit(date)}>
-    <span className="dayTop"><span className={school ? 'schoolDay' : ''}>{Number(date.slice(-2))}{date === today && <em>Today</em>}</span>
+    <span className="dayTop"><span className={tone ? tone + (school && tone !== 'schoolDay' ? ' schoolOverlap' : '') : undefined}>{Number(date.slice(-2))}{date === today && <em>Today</em>}</span>
       {warning ? <Icon name="alert" /> : (status === 'Complete' || status === 'Extra') && <Icon name="check" />}
       {!target && !warning && status !== 'Extra' && label !== 'Weekend' && <Icon name="calendar" />}
     </span>
-    <span className="dayNote">{dayCaption(day, status) || (planned && 'Planned')}</span>
+    <span className="dayNote">{dayCaption(day, status) || (planned && 'Planned') || (weekend?.startsWith('Bridge') && 'Bridge day')}</span>
     <strong>{known ? duration(seconds) : '—'}</strong>
   </Button>
 }
@@ -151,7 +156,7 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
     {label} · {known ? duration(seconds) : '—'}{target && ' / 08:00'}
     {known && gap > 0 && <b className={status}>{compact(gap)} {status === 'Missing' ? 'missing' : 'short'}</b>}
     {known && status === 'On leave' && <b className="On">Work logged on leave</b>}
-    {school && <span> · {school}</span>}
+    {school && <> · <span className="schoolDay">{school}</span></>}
   </div>
   const empty = pending ? <p className="pending" role="status"><span className="spinner" />Loading entries…</p>
     : !known ? <p>Worklogs unavailable.</p> : !logs.length ? <p>No time logged.</p> : null
@@ -214,15 +219,18 @@ function Today({ result, today, known, available, data, edit, write, card, plann
   </section>
 }
 
-export function Days({ result, known, today, todayView, available, period, edit, sync, children, data, choose, search, searchYear, closeSearch, jump, full, moveMonth, write, confirmLeave, direction }) {
+export function Days({ result, known, today, todayView, available, period, syncStatus, edit, sync, children, data, choose, search, searchYear, closeSearch, jump, full, moveMonth, write, confirmLeave, direction }) {
   const { days } = result
-  const plan = yearPlans(data)[data.month.slice(0, 4)]
+  const year = data.month.slice(0, 4)
+  const plan = yearPlans(data)[year]
+  const { school, periods } = useHolidays(data, year)
+  const weekends = useMemo(() => weekendHints(data.marks, +year, today), [data.marks, year, today])
   function planned(date) {
     if (!plan) return
     if (plan.dates.includes(date) && !data.marks[date]) return 'Planned leave'
     if (isSaturdayOff(plan.off?.[date])) return `Planned: ${markLabel(plan.off[date])}`
+    if (plan.off?.[date] === 'free') return 'Planned break'
   }
-  const { school } = useHolidays(data, data.month.slice(0, 4))
   const [date, setDate] = useState(data.selected?.[data.month] || '')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -287,9 +295,18 @@ export function Days({ result, known, today, todayView, available, period, edit,
     t: !full && children
   }
   const order = data.display?.order
-  if (todayView) return <Today {...{ today, result, known, available, data, edit, write, confirmLeave }}
-    planned={planned(today)} school={school(today)} card={sections.c} />
-  return <div className="layout" data-direction={direction}>
+  if (todayView) return <><div className="calendarContext">{syncStatus}</div>
+    <Today {...{ today, result, known, available, data, edit, write, confirmLeave }}
+      planned={planned(today)} school={school(today)} card={sections.c} /></>
+  const breaks = data.showSchool ? periods.filter(p => p.first <= days.at(-1).date && p.last >= days[0].date)
+    .map(p => `${p.label} · ${spanLabel(p.first, p.last, false)}`) : []
+  const tones = days.map(day => dateTone(day, day.kind, weekends.get(day.date), school(day.date), planned(day.date)))
+  return <>
+    <div className="calendarContext">
+      {syncStatus}
+      <CalendarKey tones={new Set(tones)} breaks={breaks} />
+    </div>
+    <div className="layout" data-direction={direction}>
     <section className="monthSheet" aria-label="Daily worklogs">
       {search ? <div className="row finder" onKeyDown={e => {
         if (e.key === 'Escape') closeSearch()
@@ -317,7 +334,8 @@ export function Days({ result, known, today, todayView, available, period, edit,
           {weekdays.map((name, i) => {
             const day = days[week * 7 + i - offset]
             return <td key={name} data-inrange={day && (day.date === touchDates.anchor || (day.date >= touchDates.from && day.date <= touchDates.to)) || undefined}>{day && <Day day={day} known={known} today={today} selected={selected === day} select={touchDates.choose} edit={edit}
-              planned={planned(day.date)} school={school(day.date)} dim={search && known && found[days.indexOf(day)] == null} />}</td>
+              planned={planned(day.date)} school={school(day.date)} tone={tones[week * 7 + i - offset]} weekend={weekends.get(day.date)}
+              dim={search && known && found[days.indexOf(day)] == null} />}</td>
           })}
           {weekly && <WeeklyBalance week={totals[week]} />}
         </tr>)}</tbody>
@@ -335,5 +353,5 @@ export function Days({ result, known, today, todayView, available, period, edit,
     <div className={order ? 'sidePanel customOrder' : 'sidePanel'}>
       {[...(order || 'tcd')].map(key => sections[key])}
     </div>
-  </div>
+  </div></>
 }

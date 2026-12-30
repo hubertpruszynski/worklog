@@ -1,6 +1,25 @@
 // Newest first. Profiles created before What's new have no seenRelease.
 export const releases = [
   {
+    version: 'v2.4.3',
+    changes: [
+      ['One calendar key', 'Holidays are amber, long weekends teal and school breaks violet. Dashed blue dates are suggestions, solid blue dates are planned and green dates are confirmed. Select a green date in Year plan to see the type of leave.'],
+      ['School breaks on the calendar', 'Turn on school breaks in Settings → Calendar to see their full date ranges above the month. A violet dot marks overlaps with other highlights.']
+    ]
+  },
+  {
+    version: 'v2.4.2',
+    changes: [
+      ['Confirmed days off', 'Year plan highlights the day you took off in green. Select the date to see the Saturday holiday it covers.']
+    ]
+  },
+  {
+    version: 'v2.4.1',
+    changes: [
+      ['Saturday holidays', 'Select a working day and choose Edit day → Schedule to link it to a specific Saturday holiday, even if you already took the day off.']
+    ]
+  },
+  {
     version: 'v2.4.0',
     changes: [
       ['Notifications', 'Open the bell to review reminders, mark them read or snooze until tomorrow. Enable leave alerts in Settings for Saturday holidays and unconfirmed trips.'],
@@ -111,7 +130,7 @@ export const releases = [
   {
     version: 'v1.10.0',
     changes: [
-      ['See school breaks', 'Turn on Settings → Calendar → School breaks & holidays. Choose a province for winter break and see underlined dates in the calendar and leave planner.'],
+      ['See school breaks', 'Turn on Settings → Calendar → School breaks & holidays. Choose a province for winter break and see the dates in the calendar and leave planner.'],
       ['Check holiday dates', 'Review and correct school breaks by year. OpenHolidays fills gaps in published MEN dates and checks Polish public holidays without changing required hours or invoices.']
     ]
   },
