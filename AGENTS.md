@@ -13,4 +13,5 @@ Keep the React app deployable as static Vite files under a dedicated HTTPS path.
 
 - For code changes, run `npm test` and `npm run build`. Use the [production preview](README.md#run-locally) for browser checks.
 - For calendar layout changes, check a six-week month on desktop and a narrow screen. On desktop, the full month must fit without scrolling. Selecting a day must not move the dates.
+- For calendar color changes, check a confirmed day off during a school break in the month, year plan and break preview. Verify [date precedence](DESIGN.md#components) in both themes and check that the month's worklog warning is still visible.
 - For changes to updates, caching, or profile storage, [verify an upgrade](README.md#verify-an-upgrade) with an existing profile.

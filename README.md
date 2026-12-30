@@ -135,7 +135,7 @@ All entries count toward the total and appear in the TSV. A separate warning abo
 
 Double-click a date or select **Edit day** to change the schedule or add a private note. Notes stay out of reports and email. To select a range, click the first day and Shift-click the last, or use **Mark days** and set both dates, even across months or years.
 
-Choose **Planned leave** to add available workdays to the year plan or **Remove from plan** to take them out. Dashed markers show tentative days. To book one day or a range, choose **Confirm leave** from the selected day or the planner, adjust **From** and **Through**, then select **Paid leave** or **Unpaid leave**. Only planned dates in that range are converted. **Undo** restores them to the plan.
+Choose **Planned leave** to add available workdays to the year plan or **Remove from plan** to take them out. The [calendar key](#plan-leave) distinguishes planned dates from suggestions. To book one day or a range, choose **Confirm leave** from the selected day or the planner, adjust **From** and **Through**, then select **Paid leave** or **Unpaid leave**. Only planned dates in that range are converted. **Undo** restores them to the plan.
 
 Paid leave, unpaid leave and **Time off for extra work** skip Saturdays, Sundays, Polish public holidays and manually marked holidays. A working-day override does not turn a weekend or Polish holiday into a leave day. Use time off for extra work for a day such as a Monday after working on Saturday. **Use calendar** restores the default Polish work calendar.
 
@@ -346,6 +346,7 @@ Open **Version history → Preview** to see who published a backup and what chan
 - `src/Overview.jsx` and `src/insights.js`: yearly history, leave, forecasts, weekly balances, project totals, duplicate checks and change comparisons. `src/Recap.jsx` and `src/recap.js` handle year-end highlights, printing and leave carryover. See `test/insights.test.js` and `test/recap.test.js`.
 - `src/Worklogs.jsx` handles annual Jira search and project comparison. `src/Trends.jsx` and `src/trends.js` cover work patterns, daily pace and B2B forecasts. See `test/trends.test.js`.
 - `src/LeavePlanner.jsx`, `src/AnnualPlan.jsx` and `src/planner.js`: comparing breaks, editing the annual plan and booking leave. See `test/planner.test.js`.
+- `src/CalendarKey.jsx` defines the shared calendar legend. `dateTone` in `src/plannerLabels.js` decides which status wins when dates overlap. See [calendar styling](DESIGN.md#components).
 - `src/Holidays.jsx` and `src/holidays.js`: school dates, provincial coverage, local corrections and public holiday comparison. See `test/holidays.test.js`.
 - `src/DayCard.jsx`, `src/namedays.txt`, `src/history.js`, `src/onthisday.json`, `src/funDays.js` and `src/weather.js`: offline name days and history, filtered celebrations, city lookup, weather and air quality. See `test/funDays.test.js` and `test/weather.test.js`.
 - `src/almanac.js`: daylight, Moon phase, private dates and Wikipedia birthdays.
