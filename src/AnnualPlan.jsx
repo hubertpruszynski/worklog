@@ -1,4 +1,6 @@
 import { Button } from '@/components/ui/button'
+import { TripWeather } from './TripWeather.jsx'
+import { movedBreak } from './planner.js'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -27,30 +29,51 @@ export function SaturdayHint({ dates, marks, show }) {
   }
 }
 
-function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess, preview, confirming, logged }) {
+function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess, preview, confirming, logged, options, relocate, moving, setMoving }) {
   const [drag, setDrag] = useState(null)
   const startDay = useRef('')
   const [anchor, setAnchor] = useState('')
   const [range, setRange] = useState(false)
+  useEffect(() => {
+    if (moving) {
+      setAnchor('')
+      setRange(false)
+      document.querySelector(`[data-pick="${moving}"]`)?.focus()
+    }
+  }, [moving])
+  const movingFrom = moving || (drag && paid.has(drag.first) ? drag.first : '')
+  const proposed = movingFrom && drag && movedBreak(options, movingFrom, drag.last, today, marks, off)
+  const suppress = useRef(false)
   function start(e) {
     const first = e.target.dataset.pick
-    if (range || !first || e.pointerType !== 'mouse' || e.button !== 0 || off[first]) return
+    suppress.current = false
+    if (range || moving || !first || (e.pointerType !== 'mouse' && !paid.has(first)) || e.button !== 0 || off[first]) return
     startDay.current = first
   }
   function move(e) {
     const first = startDay.current
     if (!first || e.buttons !== 1) return
-    const last = document.elementFromPoint(e.clientX, e.clientY)?.dataset.pick
-    if (!last || last === (drag?.last ?? first)) return
+    const last = document.elementFromPoint(e.clientX, e.clientY)?.dataset.pick || ''
+    if (last === (drag?.last ?? first)) return
     if (!drag) e.currentTarget.setPointerCapture(e.pointerId)
     setDrag({ first, last })
   }
   function finish() {
     startDay.current = ''
-    if (drag) toggle(drag.first, drag.last)
+    if (drag && drag.last && drag.last !== drag.first) {
+      if (movingFrom) relocate(proposed)
+      else toggle(drag.first, drag.last)
+    }
+    suppress.current = !!drag
     setDrag(null)
   }
   function pick(date) {
+    if (suppress.current) { suppress.current = false; return }
+    if (moving) {
+      relocate(movedBreak(options, moving, date, today, marks, off))
+      setMoving('')
+      return
+    }
     if (range && !anchor) return setAnchor(date)
     toggle(anchor || date, date)
     setRange(false)
@@ -82,10 +105,10 @@ function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess
     onPointerCancel={() => { startDay.current = ''; setDrag(null) }}>
     <div className="mobilePlanTools">
       <Button className="reviewYear" onClick={() => document.getElementById('planTotals').focus()}>
-        {anchor ? `From ${shortDate(anchor)} · pick end` : range ? 'Pick start date' :
+        {moving ? 'Pick new start' : anchor ? `From ${shortDate(anchor)} · pick end` : range ? 'Pick start date' :
           excess > 0 ? `${excess} over budget` : `${paid.size} leave · ${days.size} off`} <span>Review ↑</span>
       </Button>
-      <Button aria-pressed={range} onClick={() => { setRange(!range); setAnchor('') }}>{range ? 'Cancel' : 'Range'}</Button>
+      <Button aria-pressed={range} onClick={() => { setMoving(''); setRange(!range && !moving); setAnchor('') }}>{range || moving ? 'Cancel' : 'Range'}</Button>
     </div>
     {Array.from({ length: 12 }, (_, i) => {
       const m = `${year}-${String(i + 1).padStart(2, '0')}`
@@ -102,7 +125,8 @@ function YearGrid({ year, today, marks, periods, paid, days, off, toggle, excess
             const weekend = weekends.get(date)
             const suggested = preview && date >= preview.first && date <= preview.last
             const conflict = logged[date] && (paid.has(date) || isSaturdayOff(off[date]))
-            const dragging = drag && available(day) && !off[date] && (drag.first <= date && date <= drag.last || drag.last <= date && date <= drag.first)
+            const dragging = movingFrom ? proposed?.dates?.includes(date) || date === moving :
+              drag?.last && available(day) && !off[date] && (drag.first <= date && date <= drag.last || drag.last <= date && date <= drag.first)
             const label = [date, markLabel(off[date]) || markLabel(marks[date]), holiday, school, weekend,
               conflict && 'Work already logged',
               confirming?.has(date) ? 'Leave to confirm' : paid.has(date) ? 'Planned leave' : suggested && 'Suggested break'].filter(Boolean).join(' · ')
@@ -136,6 +160,13 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
   const [highlight, setHighlight] = useState('')
   const [hovered, setHovered] = useState('')
   const [extras, setExtras] = useState(initial?.off ?? {})
+  const [moving, setMoving] = useState('')
+  function relocate(proposal) {
+    if (!proposal) return setError('Choose an open period in this year without overlapping booked or planned days.')
+    setError('')
+    select(proposal.selection)
+    showSuggestions(false)
+  }
   const off = useMemo(() => availableDaysOff(data.marks, today, extras), [data.marks, today, extras])
   const offDates = Object.keys(off)
   const swaps = offDates.filter(date => isSaturdayOff(off[date]))
@@ -269,10 +300,11 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
     </div>
     {carry && year === +today.slice(0, 4) && <small className="Short">{carry.left} carried days still unplanned by {shortDate(carry.deadline)}.</small>}
     <div className="annualResult">
-        <YearGrid {...{year, today, marks: data.marks, paid, days, off, toggle, excess, periods, preview, confirming, logged}} />
+        <YearGrid {...{year, today, marks: data.marks, paid, days, off, toggle, excess, periods, preview, confirming, logged, options, relocate, moving, setMoving}} />
         <div className="annualList">
           <div className="breakKey"><span className="leaveKey">New leave</span><span>Already off</span>{offDates.length > 0 && <span className="offKey">Planned off</span>}</div>
           <h3 role="status" id="planTotals" tabIndex={-1}>{planTotals(days.size, dates.length)}</h3>
+          {moving && <Button className="plain" onClick={() => setMoving('')}>Pick a new start date · Cancel</Button>}
           <small>{valid && excess <= 0 && `${-excess} available${+reserve ? ` · ${reserve} in reserve` : ''}`}{data.planDrafts?.[year] && !unchanged && ' · Local draft'}</small>
           {conflicts.length > 0 && <small className="danger">Work logged: {dateList(conflicts.sort())}</small>}
           {excluded > 0 && <small className="Short">{excluded} past or unavailable dates excluded.</small>}
@@ -304,7 +336,7 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
             {suggestions.length > 1 && <Button className="primary" onClick={() => accept(suggestedDays)}>Apply all · {suggestedDays.length} days</Button>}
           </div> : <>
           <div className="yearActions">
-            <Button type="button" className="plain" disabled={!days.size} onClick={() => { select([]); setExtras({}) }}>Clear</Button>
+            <Button type="button" className="plain" disabled={!days.size} onClick={() => { setMoving(''); select([]); setExtras({}) }}>Clear</Button>
             {!!options.length && <Button className="plain" onClick={() => downloadFile(`time-off-${year}.ics`,
               new Blob([calendarEvent(options)], { type: 'text/calendar;charset=utf-8' }))}>Export .ics</Button>}
             {unchanged && options.filter(o => o.cost).length > 1 &&
@@ -317,12 +349,14 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
             <summary>Dates to book <Icon name="right" /></summary>
             <div className="bookDates" tabIndex={0} role="region" aria-label="Dates to book">
               {!options.length && <small>Pick dates on the calendar or choose Suggest to explore breaks.</small>}
-              {options.map(o => <p key={o.first}><b>{spanLabel(o.first, o.last)}</b>
+              {options.map(o => <div className="bookPeriod" key={o.first}><b>{spanLabel(o.first, o.last)}</b>
                 <small>{o.length} {o.length === 1 ? 'day' : 'days'} off · {o.cost ? `Book ${dateList(o.dates)}` : 'No paid leave'}</small>
                 {swaps.filter(d => d >= o.first && d <= o.last).map(d => <small key={d}>{shortDate(d)}: {markLabel(off[d])}</small>)}
+                {o.cost > 0 && <Button className="plain movePeriod" onClick={() => setMoving(o.dates[0])}>Move</Button>}
+                <TripWeather option={o} city={data.city} />
                 {o.cost > 0 && o.dates.every(d => saved?.dates.includes(d)) &&
                   <Button className="plain confirmDates" {...previewEvents(o.first)} onClick={() => confirmLeave(o.dates[0], o.dates.at(-1))}>Confirm leave <Icon name="right" /></Button>}
-              </p>)}
+              </div>)}
             </div>
           </details>
           {saved && !days.size ? <Confirm action="Remove plan" message={`Remove the saved ${year} plan? Booked leave stays on your calendar.`} onConfirm={save}>

@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { useTouchDates } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
@@ -7,6 +8,7 @@ import { yearPlans } from './planner.js'
 import { Dialog, Icon } from './ui.jsx'
 import { useHolidays } from './Holidays.jsx'
 import { DayCard } from './DayCard.jsx'
+import { dailyPace, finishTime } from './trends.js'
 import { analyze, balance, compact, matches, spaces, weeks as weekTotals } from './insights.js'
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -183,7 +185,36 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
   </>
 }
 
-export function Days({ result, known, today, period, edit, sync, children, data, choose, search, searchYear, closeSearch, jump, full, moveMonth, write, confirmLeave, direction }) {
+function Today({ result, today, known, available, data, edit, write, card, planned, confirmLeave, school }) {
+  const day = result.days.find(d => d.date === today)
+  const pace = available && dailyPace(result, data.history, today)
+  return <section className="todayPage">
+    <div className="todayHero">
+      <div className="row"><h1>Today</h1><span>{weekdays[(day.weekday + 6) % 7]}, {shortDate(today)}</span></div>
+      <p>{day.label}{school && ` · ${school}`}</p>
+      <div><strong>{known ? compact(day.seconds) : '—'}</strong> {day.target ? 'of 8 h' : 'logged'}</div>
+      {day.target && known && <progress aria-label="Daily hours" value={day.seconds} max="28800" />}
+      {pace && day.target && !data.display?.hideForecast && <p>{!pace.needed ? 'On track for today' :
+        finishTime(pace.needed, today, Date.now()) ? `${compact(pace.needed)} left today at your monthly pace` :
+          'Behind pace · check missing hours in the calendar'}</p>}
+      {day.status === 'On leave' && <p>Work logged on leave</p>}
+    </div>
+    <div className="row">
+      <Button onClick={() => edit(today)}><Icon name="edit" />Edit day</Button>
+      {write && <Button onClick={() => write(today)} className="primary">Log time</Button>}
+      {planned === 'Planned leave' && <Button onClick={() => confirmLeave(today, today)}>Confirm leave</Button>}
+    </div>
+    {planned && <p>{planned}</p>}
+    {data.notes?.[today] && <p className="privateNote"><b>Private note</b> {data.notes[today]}</p>}
+    {card}
+    <section className="paper">
+      <h2>Worklogs</h2>
+      {day.logs.length ? <Entries logs={day.logs} expandAll write={write} /> : <p>{known ? 'No time logged.' : 'Worklogs unavailable.'}</p>}
+    </section>
+  </section>
+}
+
+export function Days({ result, known, today, todayView, available, period, edit, sync, children, data, choose, search, searchYear, closeSearch, jump, full, moveMonth, write, confirmLeave, direction }) {
   const { days } = result
   const plan = yearPlans(data)[data.month.slice(0, 4)]
   function planned(date) {
@@ -196,11 +227,12 @@ export function Days({ result, known, today, period, edit, sync, children, data,
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState(false)
+  const touchDates = useTouchDates(edit, select, setExpanded, write, planned, confirmLeave, todayView)
   const start = useRef(null)
   function swipe(event) {
     const origin = start.current
     start.current = null
-    if (!origin || event.touches.length) return
+    if (!origin || event.touches.length || touchDates.suppress.current || touchDates.anchor) return
     const touch = event.changedTouches[0]
     const dx = touch.clientX - origin.clientX, dy = touch.clientY - origin.clientY
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 2) moveMonth(dx < 0 ? 1 : -1)
@@ -229,7 +261,7 @@ export function Days({ result, known, today, period, edit, sync, children, data,
   }, [jump, data.month])
   useEffect(() => {
     function keys(e) {
-      if (document.querySelector('dialog[open]') || e.target.matches('input, select, textarea') || e.altKey || e.metaKey || e.ctrlKey) return
+      if (todayView || document.querySelector('dialog[open]') || e.target.matches('input, select, textarea') || e.altKey || e.metaKey || e.ctrlKey) return
       const n = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 7, ArrowUp: -7 }[e.key]
       if (n) {
         e.preventDefault()
@@ -248,13 +280,15 @@ export function Days({ result, known, today, period, edit, sync, children, data,
   const weekly = !data.display?.hideWeekly
   const totals = weekly && known ? weekTotals(days, today) : []
   const sections = {
-    c: !full && !data.display?.hideDayCard && <DayCard key="card" date={selected.date} today={today} city={data.city}
+    c: !full && !data.display?.hideDayCard && <DayCard key="card" date={todayView ? today : selected.date} today={today} city={data.city}
       display={data.display} dates={data.personalDates} />,
     d: <Details key="details" day={selected} known={known} edit={edit} sync={sync} move={move} last={selected === days.at(-1)} note={data.notes?.[selected.date]}
       school={school(selected.date)} planned={planned(selected.date)} {...{ full, expanded, setExpanded, write, confirmLeave }} />,
     t: !full && children
   }
   const order = data.display?.order
+  if (todayView) return <Today {...{ today, result, known, available, data, edit, write, confirmLeave }}
+    planned={planned(today)} school={school(today)} card={sections.c} />
   return <div className="layout" data-direction={direction}>
     <section className="monthSheet" aria-label="Daily worklogs">
       {search ? <div className="row finder" onKeyDown={e => {
@@ -270,19 +304,33 @@ export function Days({ result, known, today, period, edit, sync, children, data,
         <Button className="yearSearch" onClick={() => searchYear(query)}>Search year</Button>
         <Button className="plain" aria-label="Close search" onClick={closeSearch}><Icon name="cross" /></Button>
       </div> : <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} />}
-      <table id="days" className={`weeks${weeks}`} aria-label="Monthly calendar" aria-busy={sync === 'loading'}
+      {touchDates.actions}
+      {touchDates.anchor && <Button className="rangePrompt" onClick={touchDates.cancel}>From {shortDate(touchDates.anchor)} · Pick end date or cancel</Button>}
+      <table ref={touchDates.table} id="days" className={`weeks${weeks}`} aria-label="Monthly calendar" aria-busy={sync === 'loading'}
+        data-range={touchDates.anchor || undefined}
+        onContextMenu={e => { if (touchDates.suppress.current) e.preventDefault() }}
+        onClickCapture={e => { if (touchDates.suppress.current && e.detail) { touchDates.suppress.current = false; e.stopPropagation() } }}
         onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}
         onTouchCancel={() => { start.current = null }} onTouchEnd={swipe}>
         <thead><tr>{weekdays.map(name => <th key={name} scope="col">{name}</th>)}{weekly && <th className="weekly" scope="col" title="Weekly balance through yesterday">Balance</th>}</tr></thead>
         <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>
           {weekdays.map((name, i) => {
             const day = days[week * 7 + i - offset]
-            return <td key={name}>{day && <Day day={day} known={known} today={today} selected={selected === day} select={select} edit={edit}
+            return <td key={name} data-inrange={day && (day.date === touchDates.anchor || (day.date >= touchDates.from && day.date <= touchDates.to)) || undefined}>{day && <Day day={day} known={known} today={today} selected={selected === day} select={touchDates.choose} edit={edit}
               planned={planned(day.date)} school={school(day.date)} dim={search && known && found[days.indexOf(day)] == null} />}</td>
           })}
           {weekly && <WeeklyBalance week={totals[week]} />}
         </tr>)}</tbody>
       </table>
+      {!full && <Button className="openDay" onClick={() => setExpanded(true)}
+        onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}
+        onTouchCancel={() => { start.current = null }}
+        onTouchEnd={e => {
+          if (start.current && !e.touches.length && start.current.clientY - e.changedTouches[0].clientY > 36) setExpanded(true)
+          start.current = null
+        }}>
+        <Icon name="down" />{shortDate(selected.date)} · Day details
+      </Button>}
     </section>
     <div className={order ? 'sidePanel customOrder' : 'sidePanel'}>
       {[...(order || 'tcd')].map(key => sections[key])}

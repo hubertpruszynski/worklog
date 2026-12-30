@@ -111,6 +111,12 @@ Press `/` to find worklogs by issue key, space, title or comment. Combine the te
 
 Open **Settings → Help** for keyboard shortcuts. Press **Cmd+K** or **Ctrl+K** for Quick actions, type to filter, then use the arrow keys and Enter. On a phone, tap the search icon in the top bar to open the actions from the bottom. Outside dialogs and text fields, `T` goes to today, `R` refreshes Jira and the arrow keys move by day or week. Left and right also work in the expanded day view.
 
+On phones, **Calendar**, **Today**, **Leave**, **Summary** and **Settings** open as full pages with the bottom bar always available. Use the back arrow or your browser’s Back button to return to the previous page. Rotating the phone keeps your current form open.
+
+Worklog remembers the active section and scroll position when you return during an unlocked session. Pull down from the top of Calendar or Today to refresh Jira. Hold a date for quick actions, then choose **Select range from here** and tap the end date, or hold and drag across the dates.
+
+**Today** follows the Warsaw date and shows logged time, the daily target, pace, notes and entries. Tap or swipe up on **Day details** below the calendar to expand a date. Swipe down on a dialog heading to close it. On supported phones, press and hold the installed Worklog icon to open Today, Plan leave or Monthly summary after unlocking.
+
 Click or tap anywhere in a date field to open the same calendar on desktop and mobile. Use the month and year menus to jump to a date, or move between days with the arrow keys and press Enter to select.
 
 A highlighted day number marks today. An outline marks the selected day. Swipe across the calendar on a touch screen to change months. Click **Current month** to return. Press `F` or use the expand icon in the header to hide the side panel and open selected days in a dialog. Press Escape to return. The status bar identifies a **Past month** or **Future month**. For a past B2B month, **Invoiced** means you checked **Invoice issued**.
@@ -186,6 +192,10 @@ Include any carried days in the total allowance. Under **Carried leave**, enter 
 
 Click **Plan leave** above the calendar or press `P` to open **Year plan**. Select individual days, drag across a range with a mouse, or tap **Range** and choose two dates on a phone. Tap **Review** to return to the totals. Colors mark public holidays and long weekends, and underlines mark school breaks. A warning identifies planned days with logged work in the available Jira history.
 
+To move a break, drag one of its planned paid days to a new date. Alternatively, open **Dates to book → Move** and select a new first day. Worklog keeps the number of paid days, skips weekends and public holidays and rejects collisions with other plans or booked days. Review the draft before saving. Moving a plan never edits booked leave.
+
+Choose **Past weather** for a break and search for a destination worldwide. Compare the same dates over 1–10 previous years (default 5), including adjacent days off. Open-Meteo receives the search query, then the selected coordinates and historical dates. This doesn't change your day card city. The comparison uses complete periods only, excludes the latest seven days for archive availability and skips years missing a February 29 endpoint. Daily highs, lows and sunshine are historical averages, not a forecast. A wet day has at least 1 mm of precipitation.
+
 Edits automatically resume on this device. **Save plan** makes the draft visible on the monthly calendar and eligible for Share sync. Compare leave days with total days off, including adjacent weekends. If one more day can extend a break, the planner offers that date. **Export .ics** downloads all current breaks as private, all-day events for Google Calendar or Apple Calendar.
 
 Use **Find dates** to search up to two years at a time. Choose **Longest break** to set a paid leave budget or **Fewest leave days** to set a minimum trip length, such as 14 consecutive days.
@@ -247,6 +257,12 @@ After email confirmation, review the timestamps and choose **Close month**. **Mo
 
 Later syncs compare each day's worklogs with the submitted report. Changes to your name, contract or calendar also trigger a warning. To correct a closed report, choose **Reopen month**, then **Undo email confirmation** and follow the steps again. Reopening alone keeps the submitted reference.
 
+## Notifications
+
+Open the bell in the header to review up to 100 notifications for this browser profile. Open an active item to address it, mark it read or unread, or snooze it until the next Warsaw date. **Snoozed** lets you wake a reminder early. Resolved items stay in history. The inbox works without browser notification permission.
+
+Turn on **Settings → Reminders → Leave reminders** for a daily browser reminder at or after 09:00 Warsaw time. It covers saved leave starting within 14 days that still needs confirmation and Saturday holidays without a booked day off in the current or previous month. Check the settlement period before taking the day in a later month.
+
 ## B2B invoice reminders
 
 1. In **Settings → Reminders**, switch **Invoice reminders** to **On** and allow browser notifications for the site. The switch takes effect immediately for your profile. You can turn it on or off without clicking **Save settings**.
@@ -271,6 +287,8 @@ Worklog encrypts each profile's token, settings, calendar changes, notes, reconc
 
 By default, Worklog asks for your password after each reload. On a trusted device, select **Keep me signed in** when creating or unlocking a profile. The browser remembers one profile across reloads, app updates and browser restarts until it locks. **Settings → Profile → Local security** lets you change your password or enable automatic locking after 5, 15, 30 or 60 minutes of inactivity. Both a password change and an idle lock end the remembered session and lock that profile across tabs.
 
+For Touch ID or Face ID, open **Settings → Profile → Local security**, confirm your local password and choose **Enable passkey unlock**. Lock Worklog to try it. This requires a platform authenticator with WebAuthn PRF. The device decides how to verify you and may offer a passcode. Worklog never receives biometric data. The wrapped key stays in this browser; your password still works. Changing it turns off passkey unlock. To require verification on every open, leave **Keep me signed in** unchecked.
+
 For a remembered session, IndexedDB stores a non-exportable Web Crypto key instead of your password. Anyone with access to that browser can open the profile. Other scripts on the same origin as `share.co3.io` (same protocol, host, and port) can use the key to read the data. A separate URL path does not isolate storage.
 
 Worklog syncs when you unlock a profile, switch months, reconnect to the internet, return to the tab after at least five minutes away, or click **Refresh**. Cached entries stay visible while the issue counter advances. **Cancel** stops the refresh without replacing the last complete result. Sync stops when you close the tab. Offline, you can review cached months, edit leave, and calculate invoice amounts. Exporting a TSV and preparing an email require a successful online refresh.
@@ -282,11 +300,12 @@ Save pending changes and open **Settings → Backup & sync**. Both methods encry
 #### Set up another device
 
 1. On the original device, save your settings and finish any pending Share sync. Open **Settings → Backup & sync → Set up another device → Create setup link**.
-2. Scan the locally generated QR code or choose **Copy setup link** and open the complete link privately on your other device. Large profiles may require the link. If Share sign-in drops the encrypted fragment, choose **Scan QR code** after signing in and scan the same code again, or paste the complete link. On the regular sign-in or first-run screen, choose **Use a setup QR code or link**. Camera frames are processed locally.
+2. With Share sync, scan the locally generated QR code or choose **Copy setup link**. Both use the same single-use ticket, valid for 10 minutes. Large profiles may require the link. Without Share, only the link is available and it can be reused for 10 minutes.
+   If Share sign-in drops the encrypted fragment, choose **Scan QR code** after signing in and scan the code again, or paste the complete link. On the regular sign-in or first-run screen, choose **Use a setup QR code or link**. Camera frames are processed locally.
    Choose **New profile from setup link** and enter the original device's **local password**, not the Share backup password.
 3. If linked to Share, Worklog opens the latest encrypted backup and reconnects sync automatically. Without Share, use an encrypted file for history, closing records and archived reports. Worklog does not overwrite an existing profile for the same Jira account.
 
-Unlike a backup, this link includes encrypted Jira credentials, the Jira editing preference, private dates, device preferences and any Share project credentials and backup password. It does not transfer a trusted session or browser permissions. The encrypted part follows `#` and is removed from the address bar when the app reads it. Keep the link separate from the password. It is reusable: changing the local password later does not revoke a link created with the old password.
+Unlike a backup, this link includes encrypted Jira credentials, the Jira editing preference, private dates, device preferences and any Share project credentials and backup password. It does not transfer a trusted session or browser permissions. The encrypted part follows `#` and is removed from the address bar when the app reads it. Keep the link separate from the password. Worklog consumes the Share ticket after password verification, before downloading the backup. If setup is interrupted at that point, the code expires or two devices try to claim it at once, generate a fresh link. Update both devices before pairing; links issued before v2.3 are no longer accepted.
 
 #### Download or restore a file
 
@@ -302,19 +321,23 @@ To restore, connect or unlock the same Jira account, choose **Restore from a fil
 
 While the calendar is open and unlocked, Worklog checks Share after edits, on returning to the app, on reconnection and every five minutes. It waits until you close dialogs before syncing automatically. Offline changes stay local until the next successful sync. **Sync now** checks immediately. A Jira refresh with unchanged totals and ordinary calendar navigation do not create backup versions.
 
-The Share status beside the calendar shows the last sync and opens **Backup & sync**. **Synced devices** lists browser profiles by platform, short ID and last check-in. Each profile updates its encrypted device record on a new version or at most once per hour otherwise. The list records activity, not live connections or access rights.
+The Share status beside the calendar shows the last sync and opens **Backup & sync**. **Synced devices** lists browser profiles by platform, short ID and last check-in. Encrypted check-ins report sync issues and the configured Jira token expiry date. The calendar flags another device's reported problem or token expiring within 14 days. Devices report changes and check in hourly while active. Offline devices cannot report new problems.
+
+Choose **Disconnect device** beside another profile to sign it out at its next online Share check in Worklog v2.3 or later. This clears remembered sign-in, saved Jira and Share credentials and cached Jira entries. Settings, leave and archived reports stay on the device. It does not revoke keys at Jira or Share, or remotely erase an offline device.
 
 After linking, independent edits merge automatically. For example, a note on one device and a leave day on another both survive. If two edits disagree, **Compare backups** lists the conflicting fields. Choose which device’s values to keep for those fields. The invoice, closing record and original report for one month stay together. If no common version can be identified, review the whole copies before choosing.
 
 While linked and online with Jira available, automatic sync fills missing monthly totals from the start of last year through this month. It saves each completed month, so interrupted work can resume. Every backup includes all saved years. Check coverage in **Year overview**; a backup can be created before all totals have loaded.
 
-Each upload writes a separate encrypted file under `worklog-backups/` for the Jira account. Worklog downloads, decrypts and compares it with the original data before retaining the latest five versions. Sync rechecks retained copies after 24 hours or if a file changes size. A failed check blocks upload and cleanup. Cleanup also waits until conflicts are resolved. **Version history** shows the publishing device and changes for new versions. Use **Preview** to restore an older version as a new copy.
+Each upload writes a separate encrypted file under `worklog-backups/` for the Jira account. Worklog downloads, decrypts and compares it with the original data before retaining the latest five versions. Sync rechecks retained copies after 24 hours or if a file changes size. A failed check blocks upload and cleanup. Cleanup also waits until conflicts are resolved.
+
+Open **Version history → Preview** to see who published a backup and what changed. **Restore one setting** lets you select a change such as a rate, a note, a day off or a yearly plan without replacing the rest of the profile. **Restore this version** restores the whole backup. Both actions create a new version. If another device publishes changes during review, sync and preview again.
 
 **Disconnect Share** stops syncing on this device, removes its saved Share credentials and tries to remove its device record when online. Remote backups remain. Reconnect to replace the API key. A 30-day reminder is available in **Settings → Reminders**.
 
 ## Project structure
 
-- `src/main.jsx`, `src/Account.jsx`, `src/Days.jsx`, `src/Summary.jsx`, and `src/ui.jsx`: React views and forms. `src/CalendarEdits.jsx` handles marking days and undo, `src/BackupSettings.jsx` handles file backup and device setup, and `src/Invoices.jsx` handles invoice confirmations and notifications.
+- `src/main.jsx`, `src/Account.jsx`, `src/Days.jsx`, `src/Summary.jsx`, and `src/ui.jsx`: React views and forms. `src/Mobile.jsx` handles gestures and navigation memory. `src/CalendarEdits.jsx` handles marking days and undo, `src/BackupSettings.jsx` handles file backup and device setup, and `src/Invoices.jsx` handles invoice confirmations and browser reminders. `src/Inbox.jsx` and `src/notices.js` manage notification history.
 - `src/month.js`: calendar, hour targets, invoice calculations, TSV export, and email text. `test/worklog.test.js` covers the business rules and Jira responses.
 - `src/Overview.jsx` and `src/insights.js`: yearly history, leave, forecasts, weekly balances, project totals, duplicate checks and change comparisons. `src/Recap.jsx` and `src/recap.js` handle year-end highlights, printing and leave carryover. See `test/insights.test.js` and `test/recap.test.js`.
 - `src/Worklogs.jsx` handles annual Jira search and project comparison. `src/Trends.jsx` and `src/trends.js` cover work patterns, daily pace and B2B forecasts. See `test/trends.test.js`.

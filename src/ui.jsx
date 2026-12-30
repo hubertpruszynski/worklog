@@ -58,8 +58,9 @@ function expandFrom(dialog, origin) {
   ], { ...options, duration: 320 })
 }
 
-export function Dialog({ view, title, close, children, origin, tools, tabs }) {
+export function Dialog({ view, title, close, children, origin, tools, tabs, page }) {
   const ref = useRef(null)
+  const swipe = useRef(null)
   const motion = useRef(null)
   const previous = useRef(document.activeElement)
   const sheet = view === 'commands' && matchMedia('(max-width: 720px)').matches
@@ -86,6 +87,15 @@ export function Dialog({ view, title, close, children, origin, tools, tabs }) {
     animation.onfinish = close
   }
   const body = <div id={`${prefix}content`}>{children}</div>
+  const content = tabs ? <TabRoot asChild value={tabs[0]} onValueChange={tabs[1]} orientation={view === 'settings' ? 'vertical' : 'horizontal'}>{body}</TabRoot> : body
+  if (page) return <main className="mobilePage" data-view={view} aria-labelledby="pageTitle">
+    <div className="row heading">
+      <Button className="plain" aria-label="Back" onClick={page}><Icon name="left" /></Button>
+      <h1 id="pageTitle" tabIndex={-1}>{title}</h1>
+      {tools}
+    </div>
+    {content}
+  </main>
   return <Modal open onOpenChange={open => { if (!open) dismiss() }}>
     <Content showCloseButton={false} asChild {...(sheet && { side: 'bottom' })} aria-describedby={undefined}
       onOpenAutoFocus={focus} onCloseAutoFocus={event => {
@@ -97,12 +107,22 @@ export function Dialog({ view, title, close, children, origin, tools, tabs }) {
       }}
       onPointerDownOutside={event => event.preventDefault()}>
     <dialog open tabIndex={-1} id={`${prefix}modal`} ref={ref} data-view={view}>
-    <div className="row heading">
+    <div className="row heading"
+      onTouchStart={e => {
+        swipe.current = e.touches.length === 1 && !e.target.closest('button,input,select,a') &&
+          matchMedia('(max-width: 730px)').matches ? e.touches[0] : null
+      }}
+      onTouchEnd={e => {
+        const from = swipe.current
+        swipe.current = null
+        const to = e.changedTouches[0]
+        if (from && !e.touches.length && to.clientY - from.clientY > Math.max(50, Math.abs(to.clientX - from.clientX) * 2)) dismiss()
+      }}>
       <Title>{title}</Title>
       {tools}
       <Button className="plain" aria-label="Close" id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></Button>
     </div>
-    {tabs ? <TabRoot asChild value={tabs[0]} onValueChange={tabs[1]} orientation={view === 'settings' ? 'vertical' : 'horizontal'}>{body}</TabRoot> : body}
+    {content}
     </dialog>
     </Content>
   </Modal>

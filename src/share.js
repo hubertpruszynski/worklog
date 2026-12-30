@@ -1,5 +1,5 @@
 import { backup, decryptRecord, encryptRecord, maxBytes, portable, restore } from './backup.js'
-import { isSaturdayOff } from './month.js'
+import { isSaturdayOff, shift } from './month.js'
 
 export const versionLimit = 5
 
@@ -37,6 +37,37 @@ function fields(data) {
   for (const m of Object.keys({ ...issued, ...closing, ...reports })) {
     result.set(`billing/${m}`, { issued: issued[m], closing: closing[m], reports: reports[m] })
   }
+  return result
+}
+
+const settings = { name: 'Name', theme: 'Theme', extra: 'Jira issue keys', invoiceUrl: 'Invoicing app',
+  invoiceStart: 'Invoice tracking', contracts: 'Contract and rate', allowances: 'Leave limit',
+  carryover: 'Carried leave', yearPlans: 'Year plan', notes: 'Note', marks: 'Calendar' }
+
+export function changedSettings(data, saved) {
+  const before = fields(data), after = fields(saved)
+  return [...new Set([...before.keys(), ...after.keys()])].flatMap(key => {
+    const [field, date] = key.split('/')
+    if (!settings[field] || JSON.stringify(before.get(key)) === JSON.stringify(after.get(key))) return []
+    return [{ key, label: [settings[field], date].filter(Boolean).join(' · '), value: after.get(key) }]
+  })
+}
+
+export function restoreSetting(data, saved, key) {
+  const item = changedSettings(data, saved).find(d => d.key === key)
+  if (!item) throw new Error('Review this version again.')
+  const [field, id] = key.split('/')
+  const result = portable(data)
+  if (!id) result[field] = item.value
+  else {
+    const next = { ...result[field] }
+    if (item.value === undefined) delete next[id]
+    else next[id] = item.value
+    if (field === 'marks' && isSaturdayOff(item.value) && Object.values(next).filter(v => v === item.value).length > 1)
+      throw new Error('That Saturday is already assigned. Remove the other date first.')
+    result[field] = next
+  }
+  if (field === 'extra') result.history = {}
   return result
 }
 
@@ -146,7 +177,7 @@ function deviceName(id) {
 
 function activityFor(config, share, choice) {
   const device = deviceName(share.deviceId)
-  if (choice) return { device, changes: ['Version restored or conflict resolved'] }
+  if (choice) return { device, changes: [choice.restored ? `Restored ${choice.restored}` : 'Version restored or conflict resolved'] }
   if (!config.base) return { device, changes: ['Initial backup'] }
   const labels = { marks: 'Calendar', yearPlans: 'Year plan', contracts: 'Contract', notes: 'Note', allowances: 'Leave limit',
     carryover: 'Carried leave', billing: 'Billing', extra: 'Jira issues', invoiceUrl: 'Invoicing app', invoiceStart: 'Invoice tracking' }
@@ -174,8 +205,26 @@ async function storage(config, accountId, signal) {
     if (!response.ok) throw new Error(`Share returned HTTP ${response.status}. Check the project and try again.`)
     return response
   }
+  async function rows() {
+    const files = await (await request()).json()
+    const path = `${folder}${config.deviceId}.revoked`
+    if (config.deviceId && files.some(f => f.path === path)) {
+      const notice = await decryptRecord(await (await request(path)).blob(), config.password)
+      if (notice.accountId !== accountId || notice.disconnect !== config.deviceId) throw new Error('Invalid device request.')
+      throw new DeviceRevoked('This device was disconnected remotely.')
+    }
+    return files
+  }
   async function list() {
-    return versionList(await (await request()).json(), folder)
+    const files = await rows()
+    return { ...versionList(files, folder), devices: files.filter(f => f.path.startsWith(folder) &&
+      /^[a-f0-9]{32}\.(device|revoked)$/.test(f.path.slice(folder.length))) }
+  }
+  async function put(name, file) {
+    const form = new FormData()
+    form.append('file', file, name)
+    const result = await (await request(folder + name, 'PUT', form)).json()
+    if (result.path !== folder + name || result.size !== file.size) throw new Error('Share could not verify the upload.')
   }
   async function read(version) {
     if (version.size > maxBytes) throw new Error('This backup exceeds 50 MB.')
@@ -192,10 +241,7 @@ async function storage(config, accountId, signal) {
     const sequence = (index.versions[0]?.sequence ?? 0) + 1
     const name = `${sequence}-${Date.now()}-${id}${index.revision ? '_' + index.revision : ''}.backup`
     const path = folder + name
-    const form = new FormData()
-    form.append('file', file, name)
-    const saved = await (await request(path, 'PUT', form)).json()
-    if (saved.path !== path || saved.size !== file.size) throw new Error('Share could not verify the upload.')
+    await put(name, file)
     const next = await list()
     const version = next.versions.find(v => v.id === id && v.size === file.size)
     if (!version) throw new Error('Backup missing from Share. Sync again.')
@@ -213,29 +259,81 @@ async function storage(config, accountId, signal) {
     }
     return { next, id, sequence, warning }
   }
-  return { list, read, upload, request, folder }
+  return { list, read, upload, request, folder, put, rows }
+}
+
+export class DeviceRevoked extends Error {}
+
+export function deviceWarning(record, today) {
+  if (record.revoked) return ''
+  const { expires, issue } = record
+  const expiry = /^20\d\d-\d\d-\d\d$/.test(expires) && expires <= shift(today, 14)
+    ? `Jira token ${expires < today ? 'expired' : 'expires'} ${expires}` : ''
+  return [typeof issue === 'string' && issue, expiry].filter(Boolean).join(' · ')
+}
+
+export async function revokeDevice(share, accountId, id, signal) {
+  if (id === share.deviceId || !/^[a-f0-9]{32}$/.test(id)) throw new Error('Choose a different device.')
+  const store = await storage(share, accountId, signal)
+  const rows = await store.rows()
+  if (!rows.some(r => r.path === `${store.folder}${id}.device`)) throw new Error('Device no longer registered.')
+  await store.put(`${id}.revoked`, await encryptRecord({ accountId, disconnect: id }, share.password))
+}
+
+export async function checkAccess(share, accountId, signal) {
+  await (await storage(share, accountId, signal)).rows()
+}
+
+// Only a random component of the transfer key goes to Share. No profile or token.
+export async function issueTicket(share, accountId, secret, expires) {
+  const store = await storage(share, accountId, AbortSignal.timeout(20000))
+  const id = `${expires}-${crypto.randomUUID().replaceAll('-', '')}`
+  await store.rows()
+  await store.put(`${id}.ticket`, new Blob([secret]))
+  return { project: share.project, apiKey: share.apiKey, accountId, id }
+}
+
+export async function claimTicket(ticket) {
+  const { id, accountId } = ticket
+  const message = 'Setup code expired, already used or scanned twice. Create a new code.'
+  if (!/^\d{13}-[a-f0-9]{32}$/.test(id) || Number(id.slice(0, 13)) <= Date.now()) throw new Error(message)
+  const store = await storage(ticket, accountId, AbortSignal.timeout(30000))
+  const path = `${store.folder}${id}.ticket`
+  const claim = `${id}-${crypto.randomUUID().replaceAll('-', '')}.claim`
+  const valid = files => files.some(f => f.path === path && f.size === 32)
+  if (!valid(await store.rows())) throw new Error(message)
+  // Share DELETE is idempotent. Publish a unique claim before checking a single
+  // directory snapshot for both the live ticket and competing scanners.
+  await store.put(claim, new Blob(['1']))
+  const files = await store.rows()
+  const claims = files.filter(f => f.path.startsWith(`${store.folder}${id}-`) && f.path.endsWith('.claim'))
+  if (!valid(files) || claims.length !== 1 || claims[0].path !== store.folder + claim) throw new Error(message)
+  const key = await (await store.request(path)).arrayBuffer()
+  await store.request(path, 'DELETE')
+  if (key.byteLength !== 32 || Date.now() >= Number(id.slice(0, 13))) throw new Error(message)
+  await store.request(store.folder + claim, 'DELETE').catch(() => {})
+  return key
 }
 
 // Presence is separate from immutable profile versions: a second reader does not
 // create a version, invalidate a merge base or count against backup retention.
-export async function registerDevice(share, accountId, signal) {
-  const { request, folder } = await storage(share, accountId, signal)
+export async function registerDevice(share, accountId, signal, status = {}) {
+  const { put } = await storage(share, accountId, signal)
   const id = share.deviceId
-  const file = await encryptRecord({ accountId, id, name: deviceName(id), time: share.lastSync }, share.password)
-  const form = new FormData()
-  form.append('file', file, `${id}.device`)
-  await request(`${folder}${id}.device`, 'PUT', form)
+  const file = await encryptRecord({ accountId, id, name: deviceName(id), time: Date.now(),
+    expires: status.expires, issue: status.issue }, share.password)
+  await put(`${id}.device`, file)
 }
 
-export async function listDevices(share, accountId, signal) {
-  const { request, folder } = await storage(share, accountId, signal)
+export async function listDevices(share, accountId, signal, files) {
+  const { request, folder, rows } = await storage(share, accountId, signal)
   const devices = []
-  const rows = await (await request()).json()
-  for (const { path, size } of rows) {
+  files ??= await rows()
+  for (const { path, size } of files) {
     if (!path.startsWith(folder) || !/^[a-f0-9]{32}\.device$/.test(path.slice(folder.length)) || size > 4096) continue
     const record = await decryptRecord(await (await request(path)).blob(), share.password)
     if (record.accountId === accountId && path === `${folder}${record.id}.device` && typeof record.name === 'string'
-      && Number.isSafeInteger(record.time)) devices.push(record)
+      && Number.isSafeInteger(record.time)) devices.push({ ...record, revoked: files.some(f => f.path === `${folder}${record.id}.revoked`) })
   }
   return devices.sort((a,b) => b.time - a.time)
 }
@@ -276,6 +374,10 @@ export async function deviceConfig(data) {
 export async function syncShare(data, config, signal, choice) {
   const store = await storage(config, data.accountId, signal)
   let index = await store.list()
+  if (choice?.setting) {
+    if (index.heads.length !== 1 || index.revision !== config.head) throw new Error('Sync first before restoring a single setting.')
+    choice = { revision: choice.revision, saved: restoreSetting(data, choice.saved, choice.setting), restored: choice.setting }
+  }
   const latest = index.heads[0]
   if (choice && choice.revision !== index.revision) throw new Error('Share changed. Sync again before choosing a version.')
   if (config.head && !latest) throw new Error('No backups found in the linked project. Check Share before reconnecting.')
@@ -354,6 +456,15 @@ export async function syncShare(data, config, signal, choice) {
     share.sequence = latest.sequence
   }
   share.lastSync = Date.now()
+  if (!config.cleanup || share.lastSync - config.cleanup >= hour) {
+    for (const file of await store.rows()) {
+      if (file.path.startsWith(store.folder) && /^\d{13}-[a-f0-9]{32}(\.ticket|-[a-f0-9]{32}\.claim)$/.test(file.path.slice(store.folder.length))
+          && Number(file.path.slice(store.folder.length, store.folder.length + 13)) < share.lastSync) {
+        await store.request(file.path, 'DELETE').catch(() => {})
+      }
+    }
+    share.cleanup = share.lastSync
+  }
   share.lastBackup = index.versions.find(v => v.id === share.head).time
   share.checks = {}
   for (const v of index.versions) {

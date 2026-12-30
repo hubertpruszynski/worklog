@@ -1,8 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addToPlan, annualPlan, applyYear, bookDates, bookSaturday, calendarEvent, carriedLeave, extendBreaks, longWeekends, plannedDates, planLeave, planRange, resumeDraft, saturdayHolidays, saturdayOptions, savedBreak, selectedBreaks, yearPlans } from '../src/planner.js'
+import { addToPlan, annualPlan, applyYear, bookDates, bookSaturday, calendarEvent, carriedLeave, extendBreaks, longWeekends, movedBreak, plannedDates, planLeave, planRange, resumeDraft, saturdayHolidays, saturdayOptions, savedBreak, selectedBreaks, yearPlans } from '../src/planner.js'
 import { regions, winterBreak } from '../src/holidays.js'
 import { leaveBalance, rangePreview, report, undoCalendar } from '../src/month.js'
+
+test('moving an entire break keeps the grabbed day anchored, skipping Polish holidays and weekends', () => {
+  const today = '2027-01-01'
+  const days = ['2027-07-05', '2027-07-06', '2027-07-07', '2027-09-10']
+  const options = selectedBreaks({}, today, 2027, days)
+  const move = (date, marks = {}, off = {}) => movedBreak(options, '2027-07-06', date, today, marks, off)
+  assert.deepEqual(move('2027-11-12').selection, ['2027-09-10', '2027-11-10', '2027-11-12', '2027-11-15'])
+  assert.equal(move('2027-11-12', { '2027-11-15': 'paid' }), null)
+  assert.equal(move('2027-11-12', {}, { '2027-11-10': 'sat:2027-12-25' }), null)
+  assert.equal(move('2027-09-09'), null)
+  assert.equal(move('2027-12-31'), null)
+  assert.equal(move('2028-01-05'), null)
+  assert.deepEqual(options[0].dates, days.slice(0, 3))
+})
 
 test('a local draft replays additions and removals without replacing remote leave or a Saturday swap', () => {
   const saved = { dates: ['2027-01-04','2027-01-07'], off: { '2027-01-05': 'sat:2026-12-26' } }

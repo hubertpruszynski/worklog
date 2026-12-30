@@ -40,7 +40,7 @@ export default defineConfig({
       return [{ tag: 'meta', attrs: {
         'http-equiv': 'Content-Security-Policy',
         // Radix inserts style elements for scroll locking using the device's scrollbar width.
-        content: "default-src 'self'; img-src 'self' data:; style-src-elem 'self' 'unsafe-inline'; connect-src 'self' https://api.atlassian.com https://openholidaysapi.org https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://raw.githubusercontent.com/james-see/everydayisaholiday/main/docs/holidays.json https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/births/; object-src 'none'; base-uri 'none'; form-action 'none'"
+        content: "default-src 'self'; img-src 'self' data:; style-src-elem 'self' 'unsafe-inline'; connect-src 'self' https://api.atlassian.com https://openholidaysapi.org https://api.open-meteo.com https://archive-api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://raw.githubusercontent.com/james-see/everydayisaholiday/main/docs/holidays.json https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/births/; object-src 'none'; base-uri 'none'; form-action 'none'"
       }, injectTo: 'head-prepend' }]
     }
   }]

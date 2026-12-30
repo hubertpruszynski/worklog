@@ -1,12 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { localDay, monthName } from './month.js'
 import { QRCodeSVG } from 'qrcode.react'
 import { Form, Icon, timestamp, downloadFile } from './ui.jsx'
 import { backup, restore } from './backup.js'
-import { deviceLink } from './device.js'
+import { deviceLink, setupLifetime } from './device.js'
 
 // Keep each QR module a whole number of pixels wide for camera readers.
 function fitCode(svg) {
@@ -18,23 +18,35 @@ function fitCode(svg) {
 export function DeviceSetup({ data, vault, cloud }) {
   const [link, setLink] = useState('')
   const [status, setStatus] = useState('')
+  const [expires, setExpires] = useState(0)
+  useEffect(() => {
+    if (!link) return
+    const timer = setTimeout(() => { setLink(''); setStatus('This code has expired.') }, expires - Date.now())
+    return () => clearTimeout(timer)
+  }, [link, expires])
   async function copy() {
     try { await navigator.clipboard.writeText(link); setStatus('Link copied.') }
     catch { setStatus('Select the link and copy it manually.') }
   }
   return <details onToggle={e => { if (!e.currentTarget.open) { setLink(''); setStatus('') } }}>
     <summary id="deviceSetup">Set up another device <Icon name="right" /></summary>
-    <small>Open this link on your own device and unlock with your current local password. It contains encrypted credentials, including Jira and any Share connection. Keep the link private. It stays valid with this password.</small>
-    <small>{data.share ? 'The new device downloads the latest Share backup.' : 'History, month closing and archived reports require Share or an encrypted backup file.'}</small>
+    <small>Use your current local password on the other device. Keep this transfer private. It includes encrypted Jira credentials.</small>
+    <small>{data.share ? 'Single-use QR and link · valid for 10 minutes. The new device downloads the latest Share backup.' :
+      'Connect Share for a single-use QR. Without Share, links can be reused for 10 minutes and exclude history, closing and reports.'}</small>
     {link ? <>
-      {link.length <= 2953 ? <div className="setupCode">
+      <strong>{data.share ? 'One use · ' : ''}Expires {timestamp(expires)}</strong>
+      {data.share && (link.length <= 2953 ? <div className="setupCode">
         <QRCodeSVG ref={fitCode} value={link} level="L" marginSize={4} title="Scan on your other device to start setup" />
         <small>Scan with your camera, then enter your local password. If Share asks you to sign in, scan again inside Worklog.</small>
-      </div> : <small>This profile is too large for a QR code. Copy the encrypted link instead.</small>}
+      </div> : <small>This profile is too large for a QR code. Copy the encrypted link instead.</small>)}
       <label>Encrypted setup link<Input readOnly value={link} onFocus={e => e.target.select()} /></label>
       <Button onClick={copy}>Copy setup link</Button><small role="status">{status}</small>
     </> : cloud.conflict || cloud.busy ? <small>Finish syncing Share first.</small> :
-      <Form action="Create setup link" submit={async () => setLink(await deviceLink(vault, data))} />}
+      <Form action="Create setup link" submit={async () => {
+        const end = Date.now() + setupLifetime
+        const url = await deviceLink(vault, data, end)
+        setStatus(''); setExpires(end); setLink(url)
+      }}>{status && <small role="status">{status}</small>}</Form>}
   </details>
 }
 

@@ -9,7 +9,6 @@
   .displayOptions { grid-template-columns: 1fr }
   .compact #days button.day { min-height: 52px }
   .compact .day strong { font-size: .86rem }
-  dialog[data-view=summary][open] { margin-bottom: 0; width: 100%; max-width: 100%; max-height: 98dvh; border-radius: 16px 16px 0 0 }
   .send { padding-block: 10px max(12px, env(safe-area-inset-bottom)) }
   .send .row { flex-wrap: nowrap }
   .send .row button { padding-inline: 8px }
@@ -666,7 +665,7 @@ details + details { border-top: 0 }
   .annualGrid [data-pick].dragDay { transition: none }
 }
 
-.actions button[aria-pressed], nav button:has(> svg:only-child) { width: 44px; padding: 0; flex: none }
+.actions button[aria-pressed], header nav button:has(> svg:only-child) { width: 44px; padding: 0; flex: none }
 .actions [aria-pressed=true] { border-color: var(--focus); background: var(--clear) }
 #syncState button.plain { min-height: 24px; padding: 0 6px; text-decoration: underline }
 .headingTotals, .command, .checklist > div { justify-content: space-between }
@@ -844,3 +843,117 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   .settingsPicker { padding-bottom: 6px }
 }
 .carrySettings[open] { padding-bottom: 12px }
+
+.restoreOne { display: grid; gap: 8px; padding-block: 14px; margin-block: 12px; border-block: 1px solid var(--line) }
+.restoreOne select { width: 100%; max-width: 100% }
+.shareBackup .checklist dt { flex: 1 1 170px }
+.shareBackup .checklist dd { margin: 0 }
+button.openDay { display: none }
+.todayPage, .todayTools { max-width: 640px; margin: auto }
+.todayTools, .todayHero .row { justify-content: space-between }
+.todayTools + #syncState { max-width: 640px; margin: 4px auto 16px }
+.todayPage { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) }
+.todayHero { padding: 22px; background: var(--brand); border-radius: 16px; color: white; border: 1px solid #394646 }
+.todayHero .row { margin-bottom: 6px }
+.todayHero p { color: #d3ded7; font-size: .92rem }
+.todayHero strong { display: inline-block; font-size: 2rem; color: var(--lime); margin: 12px 0 4px; letter-spacing: -.03em }
+.todayHero progress { width: 100%; display: block; margin-bottom: 10px; height: 8px; accent-color: var(--lime) }
+.todayPage .entries { margin: 12px 0 0 }
+.todayPage .row { flex-wrap: wrap }
+.noComments .todayPage .comment { display: none }
+@media screen and (max-width: 730px) {
+  header { padding-top: env(safe-area-inset-top) }
+  #workspace { padding: 14px 0 calc(var(--dock) + 18px) }
+  .bar:has(nav) { min-height: 68px; justify-content: space-between }
+  .bar:has(nav) .brand { flex-direction: row; gap: 14px }
+  .bar:has(nav) strong { font-size: 1.06rem }
+  .bar nav { gap: 6px }
+  header :is(.fullToggle,#settings), #workspace #planLeave { display: none }
+  #workspace .actions:has(#thisMonth) #thisMonth { flex-basis: auto }
+  button.openDay { display: flex; width: 100%; margin-top: 8px; touch-action: pan-x pinch-zoom }
+  .openDay svg { transform: rotate(180deg) }
+  dialog[open] > .heading { touch-action: pan-x pinch-zoom }
+  .toastViewport { bottom: var(--dock) }
+}
+@media screen {
+  :root { --dock: calc(66px + env(safe-area-inset-bottom)) }
+  :root:has(.mobileNav) { scroll-padding-bottom: var(--dock) }
+  .mobileNav { display: flex; position: fixed; bottom: 0; inset-inline: 0; z-index: 20; height: var(--dock); gap: 2px;
+    background: var(--surface); border-top: 1px solid var(--line); padding: 5px 5px calc(5px + env(safe-area-inset-bottom)) }
+  .mobileNav button { height: 100%; padding: 2px; min-width: 0; flex: 1; flex-direction: column; font-size: .75rem; color: var(--muted);
+    gap: 4px; border: 0; background: transparent; letter-spacing: -.01em }
+  .mobileNav button:hover:enabled { background: var(--hover) }
+  .mobileNav button[aria-current]:enabled { background: var(--lime); color: var(--brand) }
+  .mobileNav svg { display: block !important; height: 20px; width: 20px }
+  .mobilePage { display: flex; flex-direction: column; height: calc(100dvh - var(--dock)); overflow: hidden;
+    background: var(--surface); padding-top: env(safe-area-inset-top) }
+  .mobilePage > .heading { flex: none; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; margin: 0;
+    padding: 8px 16px 8px 4px; background: var(--surface); border: none }
+  .mobilePage .heading button.plain { flex: none; width: 44px; height: 44px; padding: 0 }
+  .mobilePage h1 { font-size: 1.35rem; outline: none }
+  .mobilePage :is(#planner-content, #content) > [role=tablist] { margin-top: 0 }
+  .mobilePage #planner-content { padding: 0 12px 10px }
+  .mobilePage[data-view=summary] { display: block; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 62px 150px }
+  .mobilePage[data-view=summary] .heading { position: sticky; top: 0; z-index: 2 }
+  .mobilePage[data-view=summary] #content { padding-inline: 16px }
+  .mobilePage .send { bottom: 0; padding-block: 10px }
+  .mobilePage .settingsSearch { flex: 1 }
+  @media (max-height: 540px) {
+    .mobilePage > .heading { padding-block: 0 }
+    .mobilePage[data-view=summary] .heading { position: static }
+  }
+  @media (min-width: 480px) and (max-height: 540px) {
+    .mobilePage #planner-content [role=tablist] { display: flex }
+  }
+}
+@media screen and (max-width: 359px) {
+  .bar:has(nav) .brand { flex-direction: column; gap: 4px }
+  .mobileNav button { font-size: .7rem }
+}
+
+#bell { flex: none; position: relative; width: 44px; padding: 0 }
+#bell b { position: absolute; top: -5px; right: -4px; background: var(--lime); color: var(--brand); font-size: .74rem; min-width: 18px; border-radius: 12px }
+[data-view=inbox] .filters { flex-wrap: wrap; gap: 6px; margin-bottom: 12px }
+.filters [aria-pressed=true] { background: var(--ink); color: var(--surface) }
+.inboxItem { border-top: 1px solid var(--line); padding: 16px 0 }
+.inboxItem[data-unread=true] small { color: var(--focus); font-weight: 600 }
+.inboxItem > b, .inboxItem > button.plain { display: block; padding: 4px 0; min-height: 36px; text-align: left; font-weight: 600 }
+.inboxItem p { font-size: .92rem }
+.inboxItem .row { flex-wrap: wrap; gap: 12px }
+.inboxItem .row button { padding: 0; font-size: .875rem; color: var(--focus) }
+.biometric { display: grid; gap: 8px; padding-top: 16px }
+#passkey { padding: 0; margin: 0; gap: 10px }
+#days .day { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none }
+#days td[data-inrange] .day { background: var(--lime); color: var(--brand); box-shadow: inset 0 0 0 2px var(--focus) }
+.rangePrompt { width: 100%; margin-bottom: 8px; color: var(--focus) }
+.pullRefresh { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); pointer-events: none;
+  padding: 10px 16px; background: var(--lime); color: var(--brand); border-radius: 20px; z-index: 25; white-space: nowrap }
+[data-view=day-actions] #content { display: grid; gap: 8px }
+#root:has(.mobileNav) { overflow-x: clip }
+@media screen and (max-width: 730px) {
+  html:has(.mobileNav) { overscroll-behavior-y: contain }
+  .bar:has(nav) { column-gap: 6px }
+}
+@media (max-width: 380px) {
+  .bar:has(nav) .brand { flex-direction: column; gap: 4px }
+  .bar nav { gap: 3px }
+}
+
+.annualGrid .book { cursor: grab; touch-action: none }
+.annualGrid .book:active { cursor: grabbing }
+.annualGrid .book.dragDay { background: var(--focus); color: var(--surface) }
+.bookPeriod { padding: 10px 0; font-size: .9rem }
+.bookPeriod + .bookPeriod { border-top: 1px solid var(--line) }
+.bookPeriod :is(b, small) { display: block }
+.bookPeriod button.plain, button.tripButton { padding: 0; font-size: .85rem; margin-right: 10px; min-height: 38px; color: var(--focus) }
+.tripButton svg { width: 16px }
+.planActions { flex-wrap: wrap }
+.tripWeather form, .tripWeather label { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 12px 0 }
+.tripWeather form input { min-width: 0 }
+.tripWeather small { display: block; margin-top: 6px }
+.tripWeather > button { text-align: left; justify-content: flex-start; padding-inline: 0; width: 100%; color: var(--focus) }
+.tripWeather th, .tripWeather td { text-align: right; padding-block: 8px; border-bottom: 1px solid var(--line) }
+.tripWeather th:first-child { text-align: left }
+.tripWeather table { border-collapse: collapse; width: 100%; font-size: .85rem; margin-bottom: 16px }
+.weatherStats { display: flex; justify-content: space-between; gap: 8px; background: var(--clear); font-size: .82rem; padding: 12px; border-radius: 10px; margin: 16px 0 }
+.weatherStats b { display: block; font-size: 1.08rem }

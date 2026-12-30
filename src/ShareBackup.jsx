@@ -1,7 +1,9 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useEffect, useState } from 'react'
-import { differences, listDevices, versionLimit } from './share.js'
+import { changedSettings, deviceWarning, differences, listDevices, revokeDevice, versionLimit } from './share.js'
+import { localDay } from './month.js'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Confirm, Form, Icon, timestamp } from './ui.jsx'
 
 function Connect({ cloud }) {
@@ -25,6 +27,9 @@ function Connect({ cloud }) {
 function VersionChoice({ cloud, data }) {
   const { config, saved, version, revision, heads, conflict, busy, overlaps } = cloud
   const changes = differences(data, saved)
+  const options = !conflict && data.share && changedSettings(data, saved)
+  const [field, setField] = useState('')
+  const setting = options && options.find(o => o.key === field)
   function choice(useShare, action) {
     const message = overlaps ? `Keep the ${useShare ? 'Share' : 'local'} values for conflicting changes and merge the rest?`
       : useShare ? 'Replace settings, calendar and archived reports on this device with this version?'
@@ -42,6 +47,19 @@ function VersionChoice({ cloud, data }) {
       <small>All other changes will be combined.</small></> : changes.length ? <><b>Differences from this device</b><ul>{changes.map(change => <li key={change}>{change}</li>)}</ul></>
       : <small>Settings, calendar, totals and reports match.</small>}
     <small>Your current month, selected dates, amount visibility and credentials stay on this device.</small>
+    {options.length > 0 && <div className="restoreOne">
+      <label>Restore one setting
+        <NativeSelect value={field} onChange={event => setField(event.target.value)}>
+          <option value="">Choose a change…</option>
+          {options.map(o => <option key={o.key} value={o.key}>{o.label}{o.value === undefined ? ' (remove)' : ''}</option>)}
+        </NativeSelect>
+      </label>
+      {setting && <Confirm action="Restore setting"
+        message={`Restore ${setting.label} from version ${version.sequence}? All other settings stay as they are. This creates a new Share version.`}
+        onConfirm={() => cloud.run({ config, choice: { revision, saved, setting: field } })}>
+        <Button disabled={busy}>Restore setting</Button>
+      </Confirm>}
+    </div>}
     <div className="row">
       {choice(true, conflict ? 'Use Share version' : 'Restore this version')}
       {conflict && choice(false, 'Keep this device')}
@@ -53,6 +71,13 @@ function VersionChoice({ cloud, data }) {
 function Devices({ data }) {
   const [status, setStatus] = useState('Loading devices…')
   const [devices, setDevices] = useState([])
+  async function revoke(id) {
+    try {
+      await revokeDevice(data.share, data.accountId, id, AbortSignal.timeout(15000))
+      setDevices(current => current.map(d => d.id === id ? { ...d, revoked: true } : d))
+      setStatus('Disconnect requested. Offline devices receive it when they reconnect.')
+    } catch (e) { setStatus(e.message) }
+  }
   useEffect(() => {
     const controller = new AbortController()
     listDevices(data.share, data.accountId, controller.signal).then(result => {
@@ -62,10 +87,15 @@ function Devices({ data }) {
     return () => controller.abort()
   }, [data.share, data.accountId])
   return <>
-    <small>Last seen updates hourly and after changes. Old browsers or offline disconnects can leave outdated entries.</small>
+    <small>Last reported status. An offline device can’t send updates. Remote disconnect requires Worklog 2.3 or later.</small>
     <div role="status">{status}</div>
     <dl className="checklist">{devices.map(d => <div key={d.id}>
-      <dt>{d.name}{d.id === data.share.deviceId && ' (this device)'}</dt><dd>{timestamp(d.time)}</dd>
+      <dt>{d.name}{d.id === data.share.deviceId && ' (this device)'}<small>{timestamp(d.time)}</small>
+        <small className="Short">{deviceWarning(d, localDay())}</small></dt>
+      <dd>{d.revoked ? 'Disconnect requested' : d.id !== data.share.deviceId &&
+        <Confirm action="Disconnect device" message={`When ${d.name} next checks Share, Worklog will sign it out and remove its saved Jira and Share credentials. Local settings and archives stay. This does not revoke the API keys at their providers.`} onConfirm={() => revoke(d.id)}>
+          <Button className="danger">Disconnect device</Button>
+        </Confirm>}</dd>
     </div>)}</dl>
   </>
 }
@@ -88,7 +118,7 @@ export function ShareBackup({ data, cloud }) {
       <summary>Synced devices <Icon name="right" /></summary>
       {showDevices && <Devices data={data} />}
     </details>}
-    {version && <VersionChoice data={data} cloud={cloud} />}
+    {version && <VersionChoice key={version.id} data={data} cloud={cloud} />}
     {!share && !version && <Connect cloud={cloud} />}
     {(share || conflict) && <>
       <details key={conflict ? 'review' : 'history'} open={conflict && cloud.heads?.length > 1}>

@@ -1,6 +1,7 @@
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { leaveNotices, snoozed } from './notices.js'
 import { contractAt, dueInvoices, hoursCheckDue, localDay, monthName, reminderDue, report } from './month.js'
 import { compact, previousBalance } from './insights.js'
 import { identity, jira, worklogs } from './jira.js'
@@ -24,7 +25,7 @@ function useHoursReminder(data, today, tag, commit, available) {
     if (checking.current || !navigator.onLine || !data.token || window.Notification?.permission !== 'granted' ||
       !hoursCheckDue(data, now) || localDay(now) !== today) return
     const month = today.slice(0, 7)
-    if (data.month === month && !available) return
+    if (snoozed(data, `hours:${month}`, today) || (data.month === month && !available)) return
     checking.current = true
     try {
       let entries
@@ -41,7 +42,7 @@ function useHoursReminder(data, today, tag, commit, available) {
       const { deficit } = report(month, entries, data.marks, { type: 'UoP' }, today, previousBalance(data, month))
       setError('')
       if (!deficit) return
-      await commit({ hoursNotified: today })
+      await commit({ hoursNotified: today, hoursShort: deficit })
       try {
         await notify(`${tag}:hours`, `${monthName(month)}: ${compact(deficit)} still to log through yesterday.`)
       } catch {
@@ -75,6 +76,7 @@ export function useInvoices(data, profile, commit, available) {
   const desktop = useRef(null)
   const tag = `worklog:${new URL('.', location.href).pathname}:${profile}`
   const due = dueInvoices(data, today)
+  const leave = useMemo(() => leaveNotices(data, today), [today, data.marks, data.yearPlans, data.plans])
   const hoursError = useHoursReminder(data, today, tag, commit, available)
 
   const check = useEffectEvent(async () => {
@@ -83,12 +85,25 @@ export function useInvoices(data, profile, commit, available) {
     if (date !== today) return setToday(date)
     if (busy.current || window.Notification?.permission !== 'granted') return
     const personal = personalEvents(data.personalDates, today)
-    const birthdayDue = reminderDue({ reminders: data.personalReminders, notified: data.personalNotified }, personal, now)
-    const invoiceDue = reminderDue(data, due, now)
-    if (!birthdayDue && !invoiceDue) return
+    const birthdayDue = !snoozed(data, `personal:${date}`, today) && reminderDue({ reminders: data.personalReminders, notified: data.personalNotified }, personal, now)
+    const invoices = due.filter(m => !snoozed(data, `invoice:${m}`, today))
+    const invoiceDue = reminderDue(data, invoices, now)
+    const pending = leave.filter(n => !snoozed(data, n.id, today))
+    const leaveDue = reminderDue({ reminders: data.leaveReminders, notified: data.leaveNotified }, pending, now)
+    if (!birthdayDue && !invoiceDue && !leaveDue) return
 
     busy.current = true
     try {
+      if (leaveDue) {
+        await commit({ leaveNotified: date })
+        try {
+          await notify(`${tag}:leave`, pending.map(n => n.title).join('\n'))
+          setError('')
+        } catch {
+          await commit({ leaveNotified: null })
+          setError('Could not show the leave reminder. Check browser notifications.')
+        }
+      }
       if (birthdayDue) {
         await commit({ personalNotified: date })
         try {
@@ -103,7 +118,7 @@ export function useInvoices(data, profile, commit, available) {
       // Reserve today's reminder in the encrypted profile. A stale tab cannot claim it.
       await commit({ notified: date })
       try {
-        desktop.current = await notify(tag, `Please issue your invoice${due.length > 1 ? 's' : ''} for ${due.map(monthName).join(', ')}.`)
+        desktop.current = await notify(tag, `Please issue your invoice${invoices.length > 1 ? 's' : ''} for ${invoices.map(monthName).join(', ')}.`)
         setError('')
       } catch {
         await commit({ notified: null })
@@ -126,7 +141,7 @@ export function useInvoices(data, profile, commit, available) {
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('focus', check)
     }
-  }, [today, data.reminders, data.issued, data.marks, data.contracts, data.personalReminders, data.personalDates])
+  }, [today, data.reminders, data.issued, data.marks, data.contracts, data.personalReminders, data.personalDates, data.leaveReminders, leave])
 
   const active = data.reminders && due.length > 0
   useEffect(() => {
@@ -138,7 +153,7 @@ export function useInvoices(data, profile, commit, available) {
       .catch(() => {})
   }, [active, data.notified, tag])
 
-  return { today, due, error: hoursError || (active || data.personalReminders ? error : '') }
+  return { today, due, leave, error: hoursError || (active || data.personalReminders || data.leaveReminders ? error : '') }
 }
 
 export function InvoiceIssued({ data, commit, issueDate, changedInvoice = false }) {
@@ -168,11 +183,11 @@ export function InvoiceIssued({ data, commit, issueDate, changedInvoice = false 
   </>
 }
 
-export function ReminderSettings({ enabled, commit, hours = false, personal = false }) {
+export function ReminderSettings({ enabled, commit, hours = false, personal = false, leave = false }) {
   const [permission, setPermission] = useState(window.Notification?.permission)
   const [error, setError] = useState('')
   const on = !!enabled && window.Notification?.permission === 'granted'
-  const title = personal ? 'Private dates' : hours ? 'Missing hours reminders' : 'Invoice reminders'
+  const title = leave ? 'Leave reminders' : personal ? 'Private dates' : hours ? 'Missing hours reminders' : 'Invoice reminders'
   async function toggle() {
     setError('')
     try {
@@ -181,13 +196,14 @@ export function ReminderSettings({ enabled, commit, hours = false, personal = fa
         setPermission(result)
         if (result !== 'granted') return
       }
-      await commit({ [personal ? 'personalReminders' : hours ? 'hoursReminders' : 'reminders']: !on })
+      await commit({ [leave ? 'leaveReminders' : personal ? 'personalReminders' : hours ? 'hoursReminders' : 'reminders']: !on })
     } catch (e) { setError(e.message) }
   }
   return <section className="preference reminders">
     <div>
       <b>{title}</b>
-      <small>{personal ? 'At 09:00 on birthdays and anniversaries saved in Day card settings. Notifications include names.' :
+      <small>{leave ? 'At 09:00 for unclaimed Saturday holidays and unconfirmed leave starting within 14 days.' :
+        personal ? 'At 09:00 on birthdays and anniversaries saved in Day card settings. Notifications include names.' :
         hours ? 'Daily at 09:00 from the third-to-last workday if you’re short on hours through yesterday.' :
         'Daily at 09:00 from your last workday until you mark the invoice as issued.'}</small>
     </div>

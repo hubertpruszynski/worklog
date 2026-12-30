@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { usePageTab } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -226,11 +227,11 @@ function Archive({ data, result, record, available, ready, go, update, busy, err
   </>
 }
 
-export function Summary({ data, snapshot, go, commit, entries, result, known, contract, available: synced, sync, refresh, close }) {
+export function Summary({ data, snapshot, go, commit, entries, result, known, contract, available: synced, sync, refresh, close, page }) {
   const { month, name } = data
   const [copied, setCopied] = useState('')
   const [error, setError] = useState('')
-  const [tab, setTab] = useState('Summary')
+  const [tab, setTab] = usePageTab('summary', 'Summary')
   const [selected, select] = useState(null)
   const [busy, setBusy] = useState(false)
   const { projects, duplicates } = analyze(entries)
@@ -250,7 +251,7 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
   const heading = useRef(null)
   useEffect(() => {
     if (heading.current && tab === 'Summary') {
-      heading.current.closest('dialog').scrollTop = 0
+      heading.current.closest('[data-view=summary]').scrollTop = 0
       heading.current.focus({ preventScroll: true })
     }
   }, [step])
@@ -309,7 +310,7 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
   const times = [[b2b ? 'Hours & amount confirmed' : 'Hours confirmed', record.confirmed],
     ['TSV downloaded', record.downloaded], ['Invoice issued', b2b && (record.issuedAt || data.issued?.[month]), record.issuedNet],
     ['Email sent', sent]]
-  return <Dialog view="summary" title={monthName(month)} close={close} tabs={[tab, setTab]}>
+  return <Dialog view="summary" page={page} title={monthName(month)} close={close} tabs={[tab, setTab]}>
     <Tabs label="Monthly summary" names={['Summary', 'Breakdown']} />
     <Panel name="Summary" active={tab}>
       {closed ? <Archive {...{ data, result, record, available, ready, go, update, busy, error }} /> : <>

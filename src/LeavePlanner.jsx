@@ -1,4 +1,6 @@
 import { Button } from '@/components/ui/button'
+import { TripWeather } from './TripWeather.jsx'
+import { usePageTab } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -118,6 +120,7 @@ function SaturdayBooking({ source, data, today, commit, done, suggested, plans, 
     </Form>
     {choice.date >= today && <div className="row planActions">
       <PlanButton key={choice.date} option={{ first: choice.date, last: choice.date }} saturday={date} {...{ plans, openYear, setAnnualYear, commit }} />
+      <TripWeather option={choice} city={data.city} />
     </div>}
   </section>
 }
@@ -187,6 +190,7 @@ function Option({ option, remaining = option.remaining, data, commit, done, show
     </Form>}
     <div className="row planActions">
       {!reason && <PlanButton {...{ option, plans, openYear, setAnnualYear, commit }} />}
+      <TripWeather option={option} city={data.city} />
       <Button className="plain" onClick={() => downloadFile(`time-off-${start}.ics`,
         new Blob([calendarEvent(option)], { type: 'text/calendar;charset=utf-8' }))}>Download .ics</Button>
     </div>
@@ -237,11 +241,11 @@ function Options({ options, children, timeline, ...props }) {
 
 const plannerTabs = ['Year plan', 'Find dates', 'Long weekends', 'Saturdays']
 
-export function LeavePlanner({ data, today, year, commit, close, done = close, initialTab, confirmLeave }) {
-  const [tab, setTab] = useState(initialTab ?? plannerTabs[0])
+export function LeavePlanner({ data, today, year, holiday, commit, close, done = close, initialTab, confirmLeave, page }) {
+  const [tab, setTab] = usePageTab('planner', plannerTabs[0], initialTab)
   const current = +today.slice(0, 4)
   const [holidayYear, setHolidayYear] = useState(year ?? Math.max(current, +data.month.slice(0, 4)))
-  const [suggested, suggest] = useState()
+  const [suggested, suggest] = useState(holiday ? { holiday } : undefined)
   function showSaturday(option) {
     suggest(option)
     setHolidayYear(+option.holiday.slice(0, 4))
@@ -273,7 +277,7 @@ export function LeavePlanner({ data, today, year, commit, close, done = close, i
   const timeline = useMemo(() => tab !== 'Long weekends' ? [] :
     longWeekends(data, today, weekendYear).filter(o => !free || !o.cost), [tab, data.marks, data.allowances, today, weekendYear, free])
   const props = { data, commit, done, showSaturday, plans, openYear, setAnnualYear, confirmLeave }
-  return <Dialog view="planner" title="Plan leave" close={close} tabs={[tab, setTab]}>
+  return <Dialog view="planner" page={page} title="Plan leave" close={close} tabs={[tab, setTab]}>
     <Tabs label="Leave planner" names={plannerTabs} />
     <Panel name="Saturdays" active={tab}>
       {tab === 'Saturdays' && <Saturdays year={holidayYear} setYear={setHolidayYear} {...props} today={today} suggested={suggested} />}

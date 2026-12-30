@@ -45,10 +45,10 @@ export function remember(vault) {
   })
 }
 
-export async function derive(password, salt) {
+export async function derive(password, salt, wrappable = false) {
   const material = await crypto.subtle.importKey('raw', bytes.encode(password), 'PBKDF2', false, ['deriveKey'])
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000 },
-    material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+    material, { name: 'AES-GCM', length: 256 }, wrappable, ['encrypt', 'decrypt'])
 }
 
 export async function createVault(accountId, password, number) {
@@ -77,6 +77,7 @@ export async function latest(vault) {
   })
   if (!record || record.revision <= vault.revision) return
   const { data } = await decrypt(record, vault.key, false)
+  vault.passkey = record.passkey
   vault.revision = record.revision
   return data
 }
@@ -107,14 +108,54 @@ export function change(record, replacement, revoke = false) {
   })
 }
 
-export async function save(vault, data, revoke = false) {
+export async function save(vault, data, revoke = false, passkey = vault.passkey) {
   const { id, number, salt, key } = vault
   const iv = random(12)
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes.encode(JSON.stringify(data)))
   const revision = vault.revision + 1
-  await change(vault, { id, number, salt, iv, ciphertext, revision, updated: Date.now() }, revoke)
+  await change(vault, { id, number, salt, iv, ciphertext, revision, updated: Date.now(), passkey: revoke ? undefined : passkey }, revoke)
   vault.revision = revision
   locks?.postMessage(revoke ? id : { id, revision })
+}
+
+// Only a verified platform credential with PRF output can unwrap the local profile key.
+async function wrappingKey({ credential, input }, created) {
+  const response = created?.getClientExtensionResults().prf?.results ? created :
+    await navigator.credentials.get({ publicKey: {
+      challenge: random(32), userVerification: 'required',
+      allowCredentials: [{ type: 'public-key', id: credential, transports: ['internal'] }],
+      extensions: { prf: { eval: { first: input } } }
+    } })
+  const secret = response?.getClientExtensionResults().prf?.results?.first
+  if (!secret) throw new Error('This passkey does not support local unlock (WebAuthn PRF). Use your password.')
+  return crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['wrapKey', 'unwrapKey'])
+}
+
+export async function enrollPasskey(vault, password) {
+  const record = (await profiles()).records.find(r => r.id === vault.id)
+  const key = await derive(password, vault.salt, true)
+  await decrypt(record, key, false)
+  const input = random(32)
+  const created = await navigator.credentials.create({ publicKey: {
+    challenge: random(32), rp: { name: 'CO3 Worklog' },
+    user: { id: random(32), name: `Worklog profile ${vault.number}`, displayName: `Worklog profile ${vault.number}` },
+    pubKeyCredParams: [-7, -257].map(alg => ({ type: 'public-key', alg })),
+    authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
+    extensions: { prf: { eval: { first: input } } }
+  } })
+  if (!created?.getClientExtensionResults().prf?.enabled) throw new Error('Local passkey unlock is not supported on this device.')
+  const passkey = { input, credential: created.rawId, iv: random(12) }
+  const wrapping = await wrappingKey(passkey, created)
+  passkey.wrapped = await crypto.subtle.wrapKey('raw', key, wrapping, { name: 'AES-GCM', iv: passkey.iv, additionalData: bytes.encode(vault.id) })
+  return passkey
+}
+
+export async function unlockPasskey(record) {
+  const { passkey } = record
+  const key = await crypto.subtle.unwrapKey('raw', passkey.wrapped, await wrappingKey(passkey),
+    { name: 'AES-GCM', iv: passkey.iv, additionalData: bytes.encode(record.id) },
+    'AES-GCM', false, ['encrypt', 'decrypt'])
+  return decrypt(record, key)
 }
 
 export async function changePassword(vault, current, password) {

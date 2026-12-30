@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 
 globalThis.window = {}
 globalThis.location = { href: 'https://share.co3.io/worklog/' }
-const { syncShare, versionPreview, versionList, expiredVersions, differences, deviceConfig, connectDevice, registerDevice, listDevices, forgetDevice } = await import('../src/share.js')
+const { syncShare, versionPreview, versionList, expiredVersions, differences, deviceConfig, connectDevice, registerDevice,
+  listDevices, forgetDevice, issueTicket, claimTicket, revokeDevice, DeviceRevoked, deviceWarning, changedSettings } = await import('../src/share.js')
 const { backup, restore } = await import('../src/backup.js')
 
 const config = { project: 'my-project', apiKey: 'example-api-key', password: 'a test password' }
@@ -36,6 +37,58 @@ function mockShare(t) {
   })
   return files
 }
+
+test('one-use tickets reject expiry, replay and competing claims', async t => {
+  const files = mockShare(t)
+  const secret = crypto.getRandomValues(new Uint8Array(32))
+  const ticket = await issueTicket(config, profile.accountId, secret, Date.now() + 600000)
+  assert.deepEqual(new Uint8Array(await claimTicket(ticket)), secret)
+  assert.equal(files.size, 0)
+  await assert.rejects(claimTicket(ticket), /already used/)
+  const past = await issueTicket(config, profile.accountId, secret, Date.now() - 10)
+  await assert.rejects(claimTicket(past), /expired/)
+  const next = await issueTicket(config, profile.accountId, secret, Date.now() + 600000)
+  const results = await Promise.allSettled([claimTicket(next), claimTicket(next)])
+  assert.ok(results.filter(r => r.status === 'fulfilled').length <= 1)
+  await syncShare(profile, config, signal)
+  assert.ok(![...files.keys()].some(path => path.includes(past.id)))
+})
+
+test('reported issues are encrypted; remote disconnect stops reads and uploads for just that device', async t => {
+  const files = mockShare(t)
+  const first = (await syncShare(profile, config, signal)).patch.share
+  const other = { ...profile, ...await connectDevice(config, profile.accountId) }
+  const second = (await syncShare(other, other.share, signal)).patch.share
+  await registerDevice(second, profile.accountId, signal, { issue: 'Jira sync failed', expires: '2027-01-03' })
+  const [record] = await listDevices(first, profile.accountId, signal)
+  assert.equal(deviceWarning(record, '2026-12-30'), 'Jira sync failed · Jira token expires 2027-01-03')
+  assert.equal(deviceWarning(record, '2026-11-30'), 'Jira sync failed')
+  assert.ok(!(await [...files.values()].at(-1).text()).includes('Jira sync failed'))
+  await assert.rejects(revokeDevice(first, profile.accountId, first.deviceId, signal), /different/)
+  await revokeDevice(first, profile.accountId, second.deviceId, signal)
+  await assert.rejects(versionPreview({ ...profile, share: second }, second.head, signal), DeviceRevoked)
+  await assert.rejects(syncShare({ ...other, name: 'Stale' }, second, signal), DeviceRevoked)
+  assert.equal((await syncShare(profile, first, signal)).versions.length, 1)
+  assert.equal((await listDevices(first, profile.accountId, signal))[0].revoked, true)
+})
+
+test('restore only one dated setting as a new version while retaining current changes and archives', async t => {
+  mockShare(t)
+  const a = { ...profile, marks: { '2026-12-08': 'paid' } }
+  const first = await syncShare(a, config, signal)
+  const b = { ...profile, theme: 'dark', marks: { '2026-12-08': 'unpaid', '2026-12-09': 'paid' } }
+  Object.assign(b, (await syncShare(b, first.patch.share, signal)).patch)
+  const preview = await versionPreview(b, first.revision, signal)
+  assert.deepEqual(changedSettings(b, preview.saved).map(o => o.key).sort(), ['marks/2026-12-08', 'marks/2026-12-09', 'theme'])
+  const edit = { ...preview, setting: 'marks/2026-12-08' }
+  const result = await syncShare(b, b.share, signal, edit)
+  assert.equal(result.versions.length, 3)
+  const saved = await connectDevice(config, profile.accountId)
+  assert.equal(saved.theme, 'dark')
+  assert.deepEqual(saved.marks, { '2026-12-08': 'paid', '2026-12-09': 'paid' })
+  assert.deepEqual(saved.reports, b.reports)
+  await assert.rejects(syncShare(b, b.share, signal, edit), /Sync first/)
+})
 
 test('encrypted device records track readers without creating backups; version history identifies the editor', async t => {
   const files = mockShare(t)

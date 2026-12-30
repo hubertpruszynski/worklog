@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { usePageTab } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,7 +8,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { localDay, monthName, shift } from './month.js'
 import { jira, identity } from './jira.js'
-import { createVault, unlock, save, change, remember, locks, changePassword } from './vault.js'
+import { createVault, unlock, save, change, remember, locks, changePassword, enrollPasskey, unlockPasskey } from './vault.js'
 import { Confirm, Form, Dialog, Icon, Panel, Tabs, timestamp } from './ui.jsx'
 import { Sidebar } from '@/components/ui/sidebar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -90,6 +91,14 @@ export function Gate({ records, open, reset, link, receive, discard }) {
   const [setup, setSetup] = useState(!records.length && !link)
   const [index, setIndex] = useState(link ? -1 : 0)
   const [error, setError] = useState('')
+  const [verifying, setVerifying] = useState(false)
+  async function verify() {
+    setVerifying(true)
+    setError('')
+    try { await enter(await unlockPasskey(records[index]), false) }
+    catch { setError('Could not verify this passkey. Try again or use your local password.') }
+    finally { setVerifying(false) }
+  }
   async function enter(session, trusted) {
     if (trusted) {
       try { await remember(session.vault) }
@@ -152,12 +161,15 @@ export function Gate({ records, open, reset, link, receive, discard }) {
         {index >= 0 && <DeleteProfile record={records[index]} reset={reset} setError={setError} />}
       </>}>
         <label>Local profile
-          <NativeSelect value={index} onChange={event => setIndex(Number(event.target.value))}>
+          <NativeSelect value={index} disabled={verifying} onChange={event => setIndex(Number(event.target.value))}>
             {link && <option value="-1">New profile from setup link</option>}
             {records.map((record, i) => <option key={record.id} value={i}>Profile {record.number} · {timestamp(record.updated)}</option>)}
           </NativeSelect>
         </label>
         {index === -1 && <small>Use the local password from your other device. If Share is connected, Worklog will download the latest encrypted backup.</small>}
+        {records[index]?.passkey && <Button type="button" disabled={verifying} onClick={verify}>
+          {verifying ? 'Verifying…' : 'Unlock with Touch ID or Face ID'}
+        </Button>}
         <label>Local password<Input type="password" required name="password" autoComplete="current-password" autoFocus /></label>
         <KeepSignedIn />
       </Form>}
@@ -195,7 +207,7 @@ const settingsIndex = [
   ['Jira', 'Email, API token & expiry', '[name=address]', 'atlassian credentials disconnect'],
   ['Jira', 'Extra issue keys', '[name=keys]', 'worklogs'],
   ['Jira', 'Add, edit and delete worklogs', '[data-field=writeWorklogs]', 'write permissions log time remove'],
-  ['Reminders', 'Invoice, hours, private dates & backups', '.preference', 'notifications alerts'],
+  ['Reminders', 'Invoices, hours, leave, private dates & backups', '.preference', 'notifications alerts saturday holidays planned leave'],
   ['Backup & sync', 'Share sync & version history', '.shareBackup', 'cloud project'],
   ['Backup & sync', 'Encrypted file', '.shareBackup + details', 'restore export import password'],
   ['Profile', 'Theme', '#theme', 'dark light system'],
@@ -207,7 +219,7 @@ const settingsIndex = [
   ['Day card', 'Fun holidays', '#showFunDays', 'unusual funny celebrations'],
   ['Calendar', 'School breaks & holidays', '#region', 'winter region province leave summer calendar public OpenHolidays MEN'],
   ['Settings', 'Updates & what’s new', '#checkUpdates', 'version'],
-  ['Profile', 'Local security', '#security', 'password idle lock inactivity'],
+  ['Profile', 'Local security', '#security', 'password idle lock inactivity passkey touch id face id biometrics'],
   ['Profile', 'Delete local profile', '#delete'],
   ['Help', 'Keyboard shortcuts', 'h2', 'keys navigation'],
   ['Help', 'Data sources', '#sources', 'credits licenses Wikipedia Open-Meteo CAMS GeoNames SunCalc OpenHolidays MEN']
@@ -259,13 +271,45 @@ function Display({ data, tab, save, onError }) {
   </>
 }
 
-export function Settings({ data, cloud, contract, session, commit, stop, close, updates, updateApp, showNews, reset, initialTab }) {
+function Biometrics({ vault, update }) {
+  const enabled = !!vault.passkey
+  const [supported, setSupported] = useState(null)
+  useLayoutEffect(() => {
+    async function check() {
+      try {
+        const api = window.PublicKeyCredential
+        const caps = await api?.getClientCapabilities?.()
+        setSupported(!!await api?.isUserVerifyingPlatformAuthenticatorAvailable?.() && caps?.['extension:prf'] !== false)
+      } catch { setSupported(false) }
+    }
+    check()
+  }, [])
+  async function change({ password }) {
+    try {
+      await update(enabled ? null : await enrollPasskey(vault, password))
+    } catch (e) {
+      if (e.name === 'NotAllowedError') throw new Error('Verification cancelled or unavailable. You can still use your password.')
+      throw e
+    }
+  }
+  return <section className="biometric">
+    <b>Touch ID or Face ID</b>
+    <small>{enabled ? 'Enabled in this browser. Lock Worklog to try it. Changing your local password turns it off.' :
+      supported === false ? 'This browser needs a platform passkey with PRF support.' :
+        'Use a passkey for this profile. Your device may offer its passcode instead. Your local password still works.'}</small>
+    {(enabled || supported) && <Form key={String(enabled)} id="passkey" submit={change} action={enabled ? 'Disable passkey unlock' : 'Enable passkey unlock'}>
+      {!enabled && <label>Local password<Input name="password" type="password" autoComplete="current-password" required /></label>}
+    </Form>}
+  </section>
+}
+
+export function Settings({ data, cloud, contract, session, commit, updatePasskey, stop, close, updates, updateApp, showNews, reset, initialTab, page }) {
   const { vault, trusted } = session
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
-  const [tab, setTab] = useState(initialTab || (data.token ? 'Profile' : 'Jira'))
+  const [tab, setTab] = usePageTab('settings', data.token ? 'Profile' : 'Jira', initialTab)
   const body = useRef(null)
-  useLayoutEffect(() => { body.current.scrollTop = 0 }, [tab])
+  useLayoutEffect(() => { if (!page) body.current.scrollTop = 0 }, [tab, page])
   const [query, setQuery] = useState('')
   const year = data.month.slice(0, 4)
   const matches = settingsIndex.filter(item => query.toLowerCase().trim().split(/\s+/).every(word => item.join(' ').toLowerCase().includes(word)))
@@ -334,6 +378,7 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
     const changedKeys = extra.join() !== data.extra.join()
     await commit(current => ({
       name, contracts, allowances, carryover, address, token, writeWorklogs: !!fields.writeWorklogs,
+      ...(token && { remoteDisconnected: false }),
       expires: fields.expires, invoiceUrl: invoiceUrl ?? current.invoiceUrl,
       ...(changedKeys && { extra, history: Object.fromEntries(Object.entries(current.history ?? {})
         .map(([month, saved]) => [month, { ...saved, stale: true }])) })
@@ -345,7 +390,7 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
     await commit({ token: '', expires: '', writeWorklogs: false, snapshot: null, cache: [] })
     close()
   }
-  return <Dialog view="settings" title="Settings" close={close} tabs={[tab, setTab]} tools={
+  return <Dialog view="settings" page={page} title="Settings" close={close} tabs={[tab, setTab]} tools={
     <Input className="settingsSearch" aria-label="Search settings" type="search" placeholder="Search settings" value={query}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => {
         if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
@@ -416,6 +461,7 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
     <Panel name="Reminders" active={tab}>
       {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
       <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
+      <ReminderSettings leave enabled={data.leaveReminders} commit={commit} />
       <ReminderSettings personal enabled={data.personalReminders} commit={commit} />
       <label className="issued"><Checkbox checked={!!data.backupReminder}
         onCheckedChange={checked => commit({ backupReminder: checked }).catch(e => setError(e.message))} />Remind me in Worklog to back up every 30 days</label>
@@ -449,6 +495,7 @@ export function Settings({ data, cloud, contract, session, commit, stop, close, 
           </NativeSelect>
         </label>
         <small>Auto-lock also ends Keep me signed in. Changing your password locks all tabs.</small>
+        <Biometrics vault={vault} update={updatePasskey} />
         {dirty ? <small>Save settings first.</small> : <Form id="passwordChange" submit={password} action="Change password and lock">
           <label>Current password<Input name="current" type="password" required autoComplete="current-password" /></label>
           <label>New local password<Input name="password" type="password" required minLength="10" autoComplete="new-password" /></label>

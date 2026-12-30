@@ -261,6 +261,20 @@ export function availableDaysOff(marks, today, off = {}) {
   return available
 }
 
+// Anchor the grabbed day and keep the number of paid days, not the weekend padding.
+export function movedBreak(options, from, to, today, marks, off) {
+  const source = options.find(o => o.dates.includes(from))
+  if (!source || from.slice(0, 4) !== to.slice(0, 4) || to < today) return null
+  const other = options.filter(o => o !== source).flatMap(o => o.dates)
+  const days = rangeDays(`${from.slice(0,4)}-01-01`, `${from.slice(0,4)}-12-31`).filter(day => day.regular)
+  const index = days.findIndex(d => d.date === to) - source.dates.indexOf(from)
+  if (index < 0) return null
+  const dates = days.slice(index, index + source.dates.length).map(d => d.date)
+  if (dates.length !== source.dates.length || dates[0] < today ||
+    rangeDays(dates[0], dates.at(-1)).some(d => marks[d.date] || off[d.date] || other.includes(d.date))) return null
+  return { dates, selection: [...other, ...dates].sort() }
+}
+
 // A manual plan can contain single days. Count adjoining time off only once.
 export function selectedBreaks(marks, today, year, dates, off = {}) {
   const selected = new Set(dates)

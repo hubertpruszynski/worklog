@@ -4,7 +4,11 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty, CommandShortcut } from '@/components/ui/command'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Toast } from '@/components/ui/toast'
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Bell } from 'lucide-react'
+import { Inbox } from './Inbox.jsx'
+import { PageMemory, PullRefresh } from './Mobile.jsx'
+import { noticeList, snoozed } from './notices.js'
 import { createRoot } from 'react-dom/client'
 import { Gate, Settings } from './Account.jsx'
 import { Days } from './Days.jsx'
@@ -16,11 +20,12 @@ import { Simulator, Summary, Totals } from './Summary.jsx'
 import { Forecast, Overview } from './Overview.jsx'
 import { useInvoices } from './Invoices.jsx'
 import { AmountVisibility, Dialog, Icon, timestamp } from './ui.jsx'
-import { localDay, monthName, shift, contractAt, report, undoCalendar } from './month.js'
+import { localDay, monthName, shift, contractAt, report, undoCalendar, hoursCheckDue } from './month.js'
 import { locks, profiles, remember, touchSession } from './vault.js'
 import { previousBalance, snapshotFor, submissionChanged } from './insights.js'
 import { useWorklog } from './useWorklog.js'
 import { useShare } from './useShare.js'
+import { deviceWarning } from './share.js'
 import { useUpdates } from './useUpdates.js'
 import { takeDeviceLink } from './device.js'
 import { personalEvents } from './almanac.js'
@@ -30,6 +35,12 @@ import './style.css'
 
 const root = document.documentElement
 const darkMode = window.matchMedia('(prefers-color-scheme: dark)')
+const phone = window.matchMedia('(max-width: 730px)')
+const mobilePages = ['planner', 'summary', 'settings']
+function watchPhone(change) {
+  phone.addEventListener('change', change)
+  return () => phone.removeEventListener('change', change)
+}
 function applyTheme() {
   const { theme } = root.dataset
   root.classList.toggle('dark', theme === 'dark' || (theme !== 'light' && darkMode.matches))
@@ -65,7 +76,7 @@ function Tool({ title, ...props }) {
   </Tooltip>
 }
 
-function Header({ name, settings, lock, update, commands, full, toggleFull, privateMode, togglePrivacy }) {
+function Header({ name, settings, lock, update, commands, full, toggleFull, privateMode, togglePrivacy, inbox, unread }) {
   const label = full ? 'Exit full-screen calendar' : 'Full-screen calendar'
   return <header>
     <div className="wrap bar">
@@ -78,6 +89,9 @@ function Header({ name, settings, lock, update, commands, full, toggleFull, priv
       {name && <>
         <span id="user">{name}</span>
         <nav>
+          <Tool id="bell" title="Notifications" aria-label={`Notifications · ${unread} unread`} onClick={inbox}>
+            <Bell />{unread > 0 && <b>{unread > 9 ? '9+' : unread}</b>}
+          </Tool>
           <Tool id="privacy" title={privateMode ? 'Turn off Private mode to show amounts' : 'Turn on Private mode to hide amounts'}
             aria-label="Private mode" aria-pressed={privateMode} onClick={togglePrivacy}>
             <Icon name={privateMode ? 'eye-off' : 'eye'} /><span>Private mode</span>
@@ -96,7 +110,7 @@ function Header({ name, settings, lock, update, commands, full, toggleFull, priv
 
 function SyncState({ sync, snapshot, known, select, alerts }) {
   const notes = {
-    disconnected: 'Disconnected. Add a token in Settings.',
+    disconnected: sync.remote ? 'Disconnected remotely. Reconnect Jira and Share in Settings.' : 'Disconnected. Add a token in Settings.',
     loading: sync.message || 'Refreshing Jira…', offline: 'Offline. Reconnect to refresh.',
     failed: `Sync failed. ${sync.message}`, ready: 'Jira synced', cancelled: sync.message
   }
@@ -157,9 +171,18 @@ function useIdleLock(minutes, vault, lock) {
 }
 
 function Workspace({ session, updates, reset }) {
-  const { data, sync, available, refresh, refreshWritten, commit, stop, cancel } = useWorklog(session)
-  const [dialog, setDialog] = useState(null)
-  const cloud = useShare(data, commit, !!dialog, available)
+  const navigation = useRef({})
+  const { data, sync, available, refresh, refreshWritten, commit, stop, cancel, disconnectRemote } = useWorklog(session, reset)
+  const [dialog, setOverlay] = useState(() => {
+    const view = window.history.state?.worklog
+    return phone.matches && mobilePages.includes(view) ? { view, page: true } : null
+  })
+  // Keep the same component tree while the device rotates or the window resizes.
+  function setDialog(next) {
+    setOverlay(next && { ...next, page: mobilePages.includes(next.view) && (phone.matches || !!dialog?.page) })
+  }
+  const cloud = useShare(data, commit, !!dialog, available, sync.state, disconnectRemote)
+  const [todayView, setTodayView] = useState(() => phone.matches && window.history.state?.worklog === 'today')
   const [error, setError] = useState('')
   const [jump, setJump] = useState(null)
   const [search, setSearch] = useState(false)
@@ -206,8 +229,14 @@ function Workspace({ session, updates, reset }) {
   const snapshot = snapshotFor(data)
   const known = !!snapshot
   const entries = known ? snapshot.entries : []
-  const { today, due, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
+  const { today, due, leave, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
   const currentMonth = today.slice(0, 7)
+  const onToday = todayView && currentMonth === month
+  const mobile = useSyncExternalStore(watchPhone, () => phone.matches)
+  const page = dialog?.page ? dialog.view : null
+  const showDock = mobile || !!page
+  const destination = page || (onToday ? 'today' : 'calendar')
+  const otherDevice = data.share && cloud.devices.find(d => deviceWarning(d, today))
   const carry = carriedLeave(data, today)
   const vacation = nextLeave(data.marks, today)
   const personal = personalEvents(data.personalDates, today)
@@ -238,6 +267,7 @@ function Workspace({ session, updates, reset }) {
   }
   const choose = date => commit(current => ({ selected: { ...current.selected, [date.slice(0, 7)]: date } })).catch(e => setError(e.message))
   function go(date) {
+    setTodayView(false)
     close()
     setJump({ date })
     choose(date)
@@ -262,6 +292,7 @@ function Workspace({ session, updates, reset }) {
     setError('')
     try {
       if (next !== month) {
+        setTodayView(false)
         setDirection(next > month ? 'forward' : 'back')
         setSearch(false)
         setJump(previous => previous?.date.startsWith(next) ? previous : null)
@@ -271,20 +302,82 @@ function Workspace({ session, updates, reset }) {
     }
     catch (e) { setError(e.message) }
   }
+  async function showToday() {
+    setFull(false)
+    setSearch(false)
+    await select(currentMonth)
+    close()
+    setTodayView(true)
+  }
+  function calendar() {
+    close()
+    setTodayView(false)
+    setFull(false)
+  }
+  const restorePage = useEffectEvent(() => {
+    const view = window.history.state?.worklog
+    if (view === 'today') showToday()
+    else if (mobilePages.includes(view)) setDialog({ view })
+    else calendar()
+  })
+  useEffect(() => {
+    if (!showDock) return
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    window.addEventListener('popstate', restorePage)
+    return () => {
+      window.history.scrollRestoration = previous
+      window.removeEventListener('popstate', restorePage)
+    }
+  }, [showDock])
+  useLayoutEffect(() => {
+    if (!showDock || (dialog && !page)) return
+    const stack = window.history
+    if ((stack.state?.worklog ?? 'calendar') !== destination) {
+      stack.pushState({ worklog: destination }, '')
+    }
+    const memory = navigation.current
+    const key = `${destination}:${month}`
+    window.scrollTo(0, memory[key] || 0)
+    document.getElementById('pageTitle')?.focus({ preventScroll: true })
+    const screen = document.querySelector('.mobilePage, #workspace')
+    if (screen && memory.previous && memory.previous !== destination && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const order = ['calendar', 'today', 'planner', 'summary', 'settings']
+      const x = order.indexOf(destination) > order.indexOf(memory.previous) ? 14 : -14
+      screen.animate([{ opacity: .65, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: 185, easing: 'ease-out' })
+    }
+    memory.previous = destination
+    function saveScroll() { memory[key] = window.scrollY }
+    if (page) return
+    window.addEventListener('scroll', saveScroll)
+    return () => window.removeEventListener('scroll', saveScroll)
+  }, [showDock, destination])
+  const pageBack = page && (() => window.history.back())
+  useEffect(() => {
+    const url = new URL(location.href)
+    const view = url.searchParams.get('open')
+    if (!view) return
+    url.searchParams.delete('open')
+    window.history.replaceState(null, '', url)
+    if (view === 'today') showToday()
+    if (view === 'planner' || view === 'summary') setDialog({ view })
+  }, [])
   function move(offset) {
     const next = shift(`${month}-01`, 0, offset).slice(0, 7)
     if (next >= '2000-01' && next <= '2099-12') select(next)
   }
   const actions = [
-    ['Find worklogs and filter days', () => setSearch(true), '/'],
+    ['Notifications', () => setDialog({ view: 'inbox' })],
+    ['Find worklogs and filter days', () => { setTodayView(false); setSearch(true) }, '/'],
     ['Search worklogs across the year', () => searchYear(), 'Y'],
     ['Go to today', () => go(today), 'T'],
+    [onToday ? 'Show calendar' : 'Today overview', onToday ? calendar : showToday],
     ...(sync.state === 'loading' ? [['Cancel sync', cancel]] : data.token ? [['Refresh Jira', refresh, 'R']] : []),
     ['Monthly summary', () => setDialog({ view: 'summary' })],
     ['Year overview', () => setDialog({ view: 'year' })],
     [`${lastYear} in review`, openRecap],
     ['Plan leave', () => setDialog({ view: 'planner' }), 'P'],
-    [full ? 'Exit full-screen calendar' : 'Full-screen calendar', () => setFull(!full), 'F'],
+    [full ? 'Exit full-screen calendar' : 'Full-screen calendar', () => { setTodayView(false); setFull(!full) }, 'F'],
     ...result.invoice != null ? [['Unpaid leave calculator', simulate]] : [],
     ['Mark days', () => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))],
     ...data.undo || data.edits?.length ? [['Undo last calendar change', undoLast]] : [],
@@ -295,6 +388,10 @@ function Workspace({ session, updates, reset }) {
   useEffect(() => {
     function keys(e) {
       if (document.querySelector('dialog[open]') || e.target.matches('input,textarea,select') || e.altKey || e.repeat) return
+      if (page) {
+        if (e.key === 'Escape' && !document.querySelector('[role=alertdialog],[role=listbox],[role=menu]')) pageBack()
+        return
+      }
       const run = full && e.key === 'Escape' ? () => setFull(false)
         : e.metaKey || e.ctrlKey ? e.key.toLowerCase() === 'k' && (() => setDialog({ view: 'commands' }))
         : actions.find(([, , key]) => key === e.key.toUpperCase())?.[1]
@@ -305,28 +402,61 @@ function Workspace({ session, updates, reset }) {
   })
   const record = data.closing?.[month]
   const changed = submissionChanged(data, month)
+  const pendingInvoices = due.filter(m => !snoozed(data, `invoice:${m}`, today))
+  const active = [...leave, ...due.map(m => ({ id: `invoice:${m}`, title: `Invoice due · ${monthName(m)}`,
+    detail: 'Confirm the invoice after issuing it.', view: 'summary', month: m }))]
+  const priorShort = data.inbox?.some(n => n.id === `hours:${currentMonth}` && !n.resolved)
+  const short = month === currentMonth && available ? result.deficit : priorShort || (data.hoursNotified === today && data.hoursShort)
+  if (short && (priorShort || hoursCheckDue({ marks: data.marks, hoursReminders: true }, Date.now()))) {
+    active.push({ id: `hours:${currentMonth}`, title: `Missing hours · ${monthName(currentMonth)}`,
+      detail: 'Check the hours still to log through yesterday.', view: 'summary', month: currentMonth })
+  }
+  if (personal.length) active.push({ id: `personal:${today}`, title: 'Private dates', detail: `Open the calendar for ${personal.length} ${personal.length === 1 ? 'occasion' : 'occasions'} on ${today}.`, date: today })
+  if (data.token && data.expires && data.expires <= shift(today, 14)) active.push({ id: `expiry:${data.expires}`, title: 'Check your Jira token',
+    detail: `Expiry date: ${data.expires}`, view: 'settings', tab: 'Jira' })
+  if (data.share ? cloud.error || cloud.warning || cloud.conflict : data.backupReminder && Date.now() - (data.lastBackup || 0) >= 30 * 86400000) {
+    active.push({ id: 'backup', title: data.share ? 'Check Share sync' : 'Backup due', detail: 'Review Backup & sync in Settings.', view: 'settings', tab: 'Backup & sync' })
+  }
+  const items = noticeList(active, data.inbox, today)
+  const notices = JSON.stringify(items)
+  useEffect(() => {
+    if (JSON.stringify(data.inbox ?? []) !== notices) commit({ inbox: items }).catch(e => setError(e.message))
+  }, [notices, commit])
+  function openNotice(n) {
+    if (n.month) select(n.month, true)
+    else if (n.view) setDialog(n)
+    else go(n.date)
+  }
   const alerts = <>
+    {otherDevice && <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>
+      {otherDevice.name} · {deviceWarning(otherDevice, today)}</Button>}
     {currentMonth.endsWith('-01') && data.recapSeen !== lastYear && <Button className="plain recapLink" onClick={openRecap}>{lastYear} in review</Button>}
     {vacation && <Button className="plain" onClick={() => go(vacation.date)}>{vacation.text}</Button>}
-    {!!personal.length && <Button className="plain" onClick={() => go(today)}>Private dates today: {personal.length}</Button>}
+    {!!personal.length && !snoozed(data, `personal:${today}`, today) && <Button className="plain" onClick={() => go(today)}>Private dates today: {personal.length}</Button>}
     {carry?.soon && <Button className="plain Short" onClick={() => setDialog({ view: 'planner', tab: 'Year plan', year: +today.slice(0, 4) })}>
       {carry.left} carried leave {carry.left === 1 ? 'day' : 'days'} · {carry.deadline < today ? 'deadline passed' : `use by ${carry.deadline}`}</Button>}
     {changed ? <Button className="plain Short" onClick={() => setDialog({ view: 'summary' })}>Changed after submission</Button> : null}
-    {data.token && data.expires && data.expires <= shift(today, 14) && <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Jira' })}>
+    {data.token && data.expires && data.expires <= shift(today, 14) && !snoozed(data, `expiry:${data.expires}`, today) && <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Jira' })}>
       Token {data.expires < today ? 'expired' : 'expires'} {data.expires}</Button>}
     {data.share ?
       <Button className={`plain ${cloud.conflict || cloud.error || cloud.warning ? 'Short' : ''}`} title={`Last Share sync: ${timestamp(data.share.lastSync)}`}
         onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>{cloud.conflict ? 'Compare backups' : cloud.error || cloud.warning ? 'Check Share sync'
           : cloud.filling ? `Loading ${cloud.filling}` : cloud.busy ? 'Syncing Share…' : !navigator.onLine ? 'Share offline' :
             `Share · ${localDay(data.share.lastSync) === today ? new Date(data.share.lastSync).toLocaleTimeString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }) : timestamp(data.share.lastSync)}`}</Button>
-      : data.backupReminder && Date.now() - Math.max(data.lastBackup || 0, data.share?.lastSync || 0) >= 30 * 86400000 &&
+      : data.backupReminder && !snoozed(data, 'backup', today) && Date.now() - Math.max(data.lastBackup || 0, data.share?.lastSync || 0) >= 30 * 86400000 &&
         <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>Backup due</Button>}
   </>
-  return <AmountVisibility value={!!data.hideAmounts}>
-    <Header name={name} privateMode={!!data.hideAmounts} togglePrivacy={toggle} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setDialog({ view: 'commands' })} full={full} toggleFull={() => setFull(!full)} />
+  return <AmountVisibility value={!!data.hideAmounts}><PageMemory value={page ? navigation.current : null}>
+    {!page && <>
+    <Header name={name} privateMode={!!data.hideAmounts} togglePrivacy={toggle} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setDialog({ view: 'commands' })} full={full} toggleFull={() => { setTodayView(false); setFull(!full) }}
+      inbox={() => setDialog({ view: 'inbox' })} unread={items.filter(n => !n.read).length} />
     <main className={`wrap${full ? ' full' : ''}${display.compact ? ' compact' : ''}${display.hideComments ? ' noComments' : ''}`} id="workspace">
+      {mobile && !dialog && data.token && sync.state !== 'loading' && <PullRefresh refresh={refresh} />}
       <p role="alert">{error || reminderError}</p>
-      <div className="toolbar">
+      {onToday ? <div className="row todayTools">
+        <Button className="plain" onClick={calendar}><Icon name="left" />Calendar</Button>
+        <Button onClick={sync.state === 'loading' ? cancel : refresh} disabled={!data.token}><Icon name="sync" />{sync.state === 'loading' ? 'Cancel' : 'Refresh'}</Button>
+      </div> : <div className="toolbar">
         <div className="row month periodNav">
           <h1 id="title"><Button className="plain" title="Year overview" aria-label={`${monthName(month)} · Year overview`}
             onClick={() => setDialog({ view: 'year' })}>{monthName(month)} <Icon name="down" /></Button></h1>
@@ -335,17 +465,17 @@ function Workspace({ session, updates, reset }) {
         </div>
         <div className="row actions">
           {period && <Tool id="thisMonth" title="Go to today (T)" onClick={() => go(today)}>Current month</Tool>}
-          {due.length > 0 && <Button className="invoiceDue" onClick={() => select(due[0], true)}>
-            <Icon name="alert" />Invoice due: {monthName(due[0])}{due.length > 1 && ` +${due.length - 1}`}
+          {pendingInvoices.length > 0 && <Button className="invoiceDue" onClick={() => select(pendingInvoices[0], true)}>
+            <Icon name="alert" />Invoice due: {monthName(pendingInvoices[0])}{pendingInvoices.length > 1 && ` +${pendingInvoices.length - 1}`}
           </Button>}
           <Tool aria-label="Find worklogs" title="Find worklogs (/) · Search year (Y)" aria-pressed={search} onClick={() => setSearch(!search)}><Icon name="search" /></Tool>
           <Tool id="refresh" title={sync.state === 'loading' ? 'Cancel' : 'Refresh Jira (R)'} disabled={!data.token} onClick={sync.state === 'loading' ? cancel : refresh}><Icon name="sync" />{sync.state === 'loading' ? 'Cancel' : <span>Refresh</span>}</Tool>
           {!display.hidePlanner && <Tool id="planLeave" title="Plan leave (P)" onClick={() => setDialog({ view: 'planner' })}>Plan leave</Tool>}
           <Button id="mark" onClick={() => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))}><Icon name="calendar" />Mark days</Button>
         </div>
-      </div>
+      </div>}
       <SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} />
-      <Days key={month} direction={direction} result={result} known={known} today={today} period={period} edit={edit} confirmLeave={confirmLeave} sync={sync.state} write={write}
+      <Days key={month} todayView={onToday} available={available} direction={direction} result={result} known={known} today={today} period={period} edit={edit} confirmLeave={confirmLeave} sync={sync.state} write={write}
         data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
         <aside key="totals" className="paper">
           <div className="row headingTotals"><h2>Month totals</h2><small>{record?.closed ? 'Closed' : record?.sent ? 'Submitted' : ''}</small></div>
@@ -356,18 +486,27 @@ function Workspace({ session, updates, reset }) {
         </aside>
       </Days>
     </main>
+    </>}
+    {showDock && <nav className="mobileNav" aria-label="Worklog">
+      <Button aria-current={destination === 'calendar' ? 'page' : undefined} onClick={calendar}><Icon name="month" />Calendar</Button>
+      <Button aria-current={destination === 'today' ? 'page' : undefined} onClick={showToday}><Icon name="today" />Today</Button>
+      {!display.hidePlanner && <Button aria-current={page === 'planner' ? 'page' : undefined} onClick={() => setDialog({ view: 'planner' })}><Icon name="leave" />Leave</Button>}
+      <Button aria-current={page === 'summary' ? 'page' : undefined} onClick={() => setDialog({ view: 'summary' })}><Icon name="bar-chart" />Summary</Button>
+      <Button aria-current={page === 'settings' ? 'page' : undefined} onClick={() => setDialog({ view: 'settings' })}><Icon name="tune" />Settings</Button>
+    </nav>}
     {dialog?.view === 'year' && <Overview data={data} today={today} available={available} refresh={refresh} sync={sync} commit={commit} close={close} go={go} term={dialog.term} recap={dialog.recap} select={next => { close(); select(next) }} plan={year => setDialog({ view: 'planner', year })} />}
-    {dialog?.view === 'planner' && <LeavePlanner data={data} today={today} year={dialog.year} initialTab={dialog.tab} commit={save} close={close} confirmLeave={confirmLeave} />}
+    {dialog?.view === 'inbox' && <Inbox items={items} today={today} commit={commit} open={openNotice} close={close} />}
+    {dialog?.view === 'planner' && <LeavePlanner page={pageBack} data={data} today={today} year={dialog.year} holiday={dialog.holiday} initialTab={dialog.tab} commit={save} close={close} confirmLeave={confirmLeave} />}
     {dialog?.view === 'commands' && <Commands actions={actions} close={close} />}
-    {dialog?.view === 'settings' && <Settings key={month} initialTab={dialog.tab} data={data} cloud={cloud} contract={contract} session={session} commit={save} stop={stop} close={close} updates={updates} updateApp={update} showNews={() => setNews(releases)} reset={reset} />}
+    {dialog?.view === 'settings' && <Settings page={pageBack} key={month} initialTab={dialog.tab} data={data} cloud={cloud} contract={contract} session={session} commit={save} updatePasskey={passkey => commit({}, { passkey })} stop={stop} close={close} updates={updates} updateApp={update} showNews={() => setNews(releases)} reset={reset} />}
     {dialog?.view === 'history' && <CalendarHistory edits={data.edits} undo={undo} close={close} />}
     {dialog?.view === 'simulator' && result.invoice != null && <Simulator key={month} contract={contract} result={result} close={close} />}
     {dialog?.view === 'mark' && <MarkDays key={dialog.confirm ? 'confirm' : 'mark'} data={data} date={dialog.date} end={dialog.end} today={today} commit={save} close={close} history={history} confirm={dialog.confirm} confirmLeave={confirmLeave} />}
     {dialog?.view === 'worklog' && <WorklogEditor key={month} data={data} date={dialog.date} log={dialog.log} available={available} close={close} done={written} />}
-    {dialog?.view === 'summary' && <Summary key={month} data={data} snapshot={snapshot} go={go} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
+    {dialog?.view === 'summary' && <Summary page={pageBack} key={month} data={data} snapshot={snapshot} go={go} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
     {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
     {toast && !dialog && <Toast key={toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>{toast.text}</Toast>}
-  </AmountVisibility>
+  </PageMemory></AmountVisibility>
 }
 
 function App() {

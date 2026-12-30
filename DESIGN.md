@@ -64,6 +64,10 @@ Use the local shadcn/ui controls in `src/components/ui/` and the shared dialog a
 
 Use Quick actions as a searchable dialog on desktop and a bottom sheet on phones. Use the shared shadcn/ui DatePicker on every device. The entire field opens one calendar with month and year menus; native date inputs can open a second picker. Give destructive actions a separate confirmation with a clear cancel action. Use a brief toast for save feedback and keep Undo directly accessible.
 
+On phones, use full pages for Calendar, Today, Leave, Summary and Settings. Anchor the navigation above the bottom safe area and keep every icon and label visible at 320 px. Highlight the current page. Leave, Summary and Settings have a back arrow that follows browser history. Keep page or dialog presentation stable during rotation so drafts survive. Today prioritizes logged time, the daily target and the next action. Swipe up on Day details to expand a date or down on a dialog heading to dismiss it. Keep tap targets for both gestures.
+
+Use a short directional transition between dock pages unless reduced motion is enabled. Restore the selected tab and scroll position on return. Pull to refresh only at the top. Holding a day opens quick actions; holding and dragging highlights the range before opening the editor. Keep Refresh and Mark days available without gestures.
+
 ## Components
 
 Keep the sync timestamp beside its status. Missing data uses a dash, zero logged time uses `00:00`. Use visible keyboard focus and labeled icon buttons. Outline the selected date immediately. Mark today independently with a lime-on-ink date, preserving warning tints. Outside the current month, offer “Current month” and identify the period and any confirmed past invoice alongside the hours status. Respect reduced motion for progress indicators and entry feedback.
@@ -83,6 +87,8 @@ In finished years, use Recap for one highlight at a time: an oversized lime valu
 Show Plan leave above the month by default. Across Find dates and Long weekends, align days off and leave cost in separate columns. Show one selected break beside the list, with a calendar distinguishing new paid days from existing time off. Stack the list above the calendar and collapse the search period on narrow screens.
 
 Year plan is the home for both saved and new plans. Keep dates stationary as the selection changes. Tint holidays and long weekends, and underline school breaks independently of leave colors. Show suggestion filters only after Suggest. Preview on hover, focus or tap, with a dashed outline for proposed days and a solid fill for selected days. Keep Apply distinct from saving and booking. On phones, show the exact suggested dates and keep the count and Review action visible while scrolling. Mark tentative dates on the month calendar with a dashed line, preserve daily warnings and expose Confirm leave from the calendar and planner. Name school breaks in day details and the accessible date label.
+
+Dragging a selected paid day previews the new dates for the whole break. Offer Move as a keyboard and tap alternative. Keep historical weather behind a per-break action and show the dates, destination and available years alongside the comparison.
 
 Keep the forecast beside month totals. Show the previous balance and adjusted plan below the unadjusted requirement. Replace closing steps with the submitted figures and a separate Jira comparison when closed. In full-screen mode, hide the side panel and show selected days in a dialog. On narrow screens, leave the seven date columns intact and show weekly balances in Monthly summary. Keep project details and sync changes collapsed until requested.
 

@@ -18,6 +18,8 @@ Apply the same Saturday holiday policy to B2B and UoP. Link each statutory Satur
 
 Plan continuous breaks by maximizing days off within a paid leave budget or minimizing paid leave for a minimum length. Break ties with lower cost or a longer break respectively. Include adjacent weekends and holidays within the search range. Existing time off costs nothing extra, explicit working days break the streak, and each year's remaining allowance limits new paid dates. Offer up to five distinct, non-overlapping alternatives. Apply only the chosen new dates.
 
+Move a planned break within its year by anchoring the selected date and preserving the number of paid weekdays. Do not move confirmed days or overwrite other plans. Offer optional historical weather for the whole break at a destination independent of the day card. Compare complete periods from the same calendar dates, never substituting a date for leap day.
+
 Year plan resumes local edits over the saved selection. Preserve independent additions from other devices. Only explicit saves share the draft. Keep manual dates fixed and subtract them and the reserve from the budget before suggesting additional leave. Previewing a suggestion does not change the selection. Applying one or all adds dates without saving or booking. Flag work on selected dates and avoid recommending a one-day extension on a date with known work. Export each break as a separate private event in one calendar file.
 
 Fit the full minimum number of consecutive calendar days inside each requested season before maximizing total days off. Count existing time off and selected dates toward that minimum. If both cannot fit, prefer a specific summer month, then regional winter break, then general summer school holidays. Identify unmet preferences. With neither preference, maximize days in non-overlapping breaks that meet the minimum and require new leave. Break ties in favor of Christmas and school holidays, then fewer trips. When dates are unavailable, use December 23–31 and July–August as planning estimates only.
@@ -42,7 +44,9 @@ Jira editing requires opt-in, an online sync and explicit confirmation for every
 
 Only an explicitly created setup link can transfer credentials and device preferences. Encrypt it with the current local password, consume it from the URL fragment and require the password even on a trusted device. Preserve existing profiles. Initial Share recovery must read one unambiguous backup without writing to Share. Keep persistent sign-in and notification permission specific to the target device.
 
-Generate setup QR codes locally from the encrypted link. Give each syncing profile a new device ID. Keep encrypted check-ins separate from backup retention, record the publishing device and changed fields in each new version, and recheck retained backups during sync after 24 hours or a size change. Stop before publishing or pruning on verification failure.
+Expire setup links after ten minutes. With Share, generate a QR locally for the same single-use link. Claim its ticket only after password verification and reject concurrent claims. Without Share, offer a time-limited link only. Give each syncing profile a new device ID.
+
+Keep encrypted check-ins separate from backup retention. Report the last known sync issue and token expiry. A remote disconnect clears the saved credentials, cached worklogs and remembered session on the next online check. Preserve settings and archives. Record the publishing device and changed fields in each new version, and recheck retained backups during sync after 24 hours or a size change. Stop before publishing or pruning on verification failure. Restore individual settings only against the reviewed revision; keep closing records and archived reports together.
 
 Resume month closing at the first incomplete step: confirm hours and any B2B net amount, download the current TSV, confirm the invoice for B2B, then prepare and manually confirm the email. Let users copy invoice fields and optionally open their invoicing app without transferring billing data. Record the issued amount and require new confirmation if it changes.
 
@@ -52,8 +56,12 @@ Share sync is optional and disabled by default. Use a private project and a sepa
 
 Require a password on open by default. Offer “Keep me signed in” at setup and unlock for one trusted browser profile across updates. Lock, inactivity expiry and a password change all revoke the remembered session. Check for new versions every four hours while open and on demand in Settings. Let the user activate an available update.
 
+On supported devices, allow a platform passkey to unlock the local profile after user verification. Require the current password to enroll. Keep the WebAuthn PRF-wrapped key local, retain password access and clear the binding on password change or remote disconnection.
+
 Track B2B invoices from the current Warsaw month on first use, independently of the displayed month. Invoices become due on the last scheduled working day, excluding leave and time off for extra work. If there are no scheduled workdays, use the first day of the next month. Show the in-app alert even when browser notifications are off or permission is denied. Carry outstanding invoices forward until the user confirms each one in the Invoice step of Monthly summary. Keep Month totals free of invoice confirmations and show the recorded net amount and confirmation time in the closed month's summary.
 
 Browser reminders require opt-in in Settings, notification permission, and an open, unlocked tab. Send one reminder per day at or after 09:00 Warsaw time covering all outstanding invoices.
+
+The local notification center works independently of browser permission. Keep the latest 100 items, including resolved reminders. Snoozing suppresses the reminder until the next Warsaw date. Alert for unconfirmed planned leave within 14 days and unclaimed Saturday holidays in this or the preceding month. Group these in a separate opt-in daily browser notification.
 
 Offer a separate daily hours reminder from the third-to-last scheduled workday through month-end. Check fresh data for the current Warsaw month against the target through yesterday, regardless of the viewed month.

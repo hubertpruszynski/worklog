@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { jira, identity, worklogs } from './jira.js'
 import { latest, locks, save } from './vault.js'
+import { checkAccess, DeviceRevoked } from './share.js'
 import { cacheMonth, compareEntries, monthTotal, savedTotal, snapshotFor } from './insights.js'
 
-export function useWorklog({ vault, data: initial }) {
+export function useWorklog({ vault, data: initial }, reset) {
   const [data, setData] = useState(initial)
   const [sync, setSync] = useState({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const controller = useRef(null)
   const recentWrites = useRef(new Map())
   const pending = useRef(Promise.resolve(initial))
+  const revoked = useRef(false)
   const { address, token, accountId, month, extra } = data
 
   // Merge against the latest saved profile, including edits made during a sync.
@@ -23,11 +25,27 @@ export function useWorklog({ vault, data: initial }) {
     pending.current = task.catch(() => previous)
     return task
   }, [])
-  const commit = useCallback(patch => enqueue(async current => {
+  const commit = useCallback((patch, { passkey } = {}) => enqueue(async current => {
+    if (revoked.current) throw new Error('This device was disconnected.')
     const updated = { ...current, ...typeof patch === 'function' ? patch(current) : patch }
-    await save(vault, updated)
+    await save(vault, updated, false, passkey)
+    if (passkey !== undefined) vault.passkey = passkey
     return updated
   }), [enqueue, vault])
+
+  const disconnectRemote = useCallback(async () => {
+    if (revoked.current) return
+    revoked.current = true
+    controller.current?.abort()
+    try {
+      const current = await pending.current
+      await save(vault, { ...current, share: null, token: '', expires: '', writeWorklogs: false,
+        snapshot: null, cache: [], remoteDisconnected: true }, true)
+      reset()
+    } catch {
+      location.reload()
+    }
+  }, [vault, reset])
 
   useEffect(() => {
     function receive({ data: message }) {
@@ -88,7 +106,7 @@ export function useWorklog({ vault, data: initial }) {
 
   useEffect(() => {
     if (!token || !navigator.onLine) {
-      setSync({ state: token ? 'offline' : 'disconnected' })
+      setSync({ state: token ? 'offline' : 'disconnected', remote: data.remoteDisconnected })
       return
     }
     const current = new AbortController()
@@ -96,6 +114,14 @@ export function useWorklog({ vault, data: initial }) {
     const { signal } = current
     setSync({ state: 'loading' })
     async function readMonth() {
+      if (data.share?.deviceId) {
+        try { await checkAccess(data.share, accountId, AbortSignal.any([signal, AbortSignal.timeout(6000)])) }
+        catch (error) {
+          if (error instanceof DeviceRevoked) return disconnectRemote()
+          // A Share outage must not prevent an independent Jira refresh.
+        }
+        if (signal.aborted) return
+      }
       const request = jira({ address, token }, signal, (attempt, delay) => {
         if (!signal.aborted) setSync({ state: 'loading', message: `Retry ${attempt} of 2 in ${Math.ceil(delay / 1000)} s…` })
       })
@@ -125,9 +151,9 @@ export function useWorklog({ vault, data: initial }) {
       setSync({ state: 'failed', message: error.message })
     })
     return () => current.abort()
-  }, [address, token, accountId, month, extra, attempt, commit])
+  }, [address, token, accountId, month, extra, attempt, commit, data.remoteDisconnected])
 
   const available = sync.state === 'ready' && sync.snapshot === data.snapshot &&
     data.snapshot?.month === month && navigator.onLine
-  return { data, sync, available, refresh, refreshWritten, commit, stop, cancel }
+  return { data, sync, available, refresh, refreshWritten, commit, stop, cancel, disconnectRemote }
 }

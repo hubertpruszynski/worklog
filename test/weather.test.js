@@ -1,10 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { airLabel, cities, outlook } from '../src/weather.js'
+import { airLabel, cities, outlook, pastPeriods, pastWeather } from '../src/weather.js'
 
 const signal = new AbortController().signal
 const city = { latitude: 52.41, longitude: 16.93 }
+
+test('historical trips use complete years, preserve New Year and never move leap day to March', () => {
+  assert.deepEqual(pastPeriods('2027-12-30', '2028-01-03', '2027-01-08', 2), [
+    { start: '2025-12-30', end: '2026-01-03' },
+    { start: '2024-12-30', end: '2025-01-03' }
+  ])
+  assert.deepEqual(pastPeriods('2028-02-29', '2028-03-02', '2027-10-10', 5), [
+    { start: '2024-02-29', end: '2024-03-02' }
+  ])
+})
+
+test('past weather counts wet days against the actual number of days and skips incomplete years', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    const params = new URL(url).searchParams
+    const year = params.get('start_date').slice(0, 4)
+    const time = [`${year}-02-28`, ...(year === '2024' ? ['2024-02-29'] : []), `${year}-03-01`]
+    return Response.json({ daily: {
+      time, temperature_2m_max: time.map(() => 8), temperature_2m_min: time.map(() => -2),
+      precipitation_sum: [0.9, 1, 3].slice(0, time.length), sunshine_duration: time.map(() => year === '2023' ? null : 5400)
+    } })
+  })
+  const rows = await pastWeather(city, pastPeriods('2026-02-28', '2026-03-01', '2026-01-01', 3), signal)
+  assert.deepEqual(rows, [
+    { year: '2025', days: 2, wet: 1, high: 8, low: -2, sun: 1.5 },
+    { year: '2024', days: 3, wet: 2, high: 8, low: -2, sun: 1.5 }
+  ])
+})
 
 test('the offline name day calendar covers every date including leap day', () => {
   const rows = readFileSync(new URL('../src/namedays.txt', import.meta.url), 'utf8').split('\n\n')[0].split('\n')

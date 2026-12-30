@@ -1,6 +1,30 @@
 // Newest first. Profiles created before What's new have no seenRelease.
 export const releases = [
   {
+    version: 'v2.4.0',
+    changes: [
+      ['Notifications', 'Open the bell to review reminders, mark them read or snooze until tomorrow. Enable leave alerts in Settings for Saturday holidays and unconfirmed trips.'],
+      ['Move a break', 'Drag a planned day in Year plan to move the whole block of paid days, or choose Move and pick a new start. Booked leave stays put.'],
+      ['Past weather', 'Compare daily temperatures, wet days and sunshine for the same dates over up to ten years, anywhere in the world.'],
+      ['Touch ID and Face ID', 'Enable local passkey unlock in Settings → Profile → Local security on supported devices.'],
+      ['On your phone', 'Hold a date for quick actions or drag after holding to select a range. Pull down to refresh the calendar or Today. Return to the tab and position you left.']
+    ]
+  },
+  {
+    version: 'v2.3.1',
+    changes: [
+      ['Mobile navigation', 'Leave, Summary and Settings now open as full pages. Switch sections from the bottom bar or go back to the previous page. The Summary icon is visible again.']
+    ]
+  },
+  {
+    version: 'v2.3.0',
+    changes: [
+      ['Today on your phone', 'See today’s worklogs, hours and notes from the bottom bar. Swipe up on Day details to expand a date or down on a panel heading to close it. Supported installed apps also offer shortcuts.'],
+      ['Pair and manage devices', 'Share setup codes expire after 10 minutes and work once. Under Backup & sync, review other devices’ reported token or sync problems and request a remote disconnect.'],
+      ['Restore one change', 'Preview a previous Share version and pick an individual setting, note or calendar day to bring back.']
+    ]
+  },
+  {
     version: 'v2.2.2',
     changes: [
       ['See what changed', 'Monthly summary now shows which worklog dates, calendar marks or billing details changed since confirmation, download or submission. Jira changes between syncs are listed separately.'],
