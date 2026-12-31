@@ -20,6 +20,8 @@
   "logged": "Logged",
   "required": "Required",
   "plan": "Plan: {time}",
+  "unadjustedPlan": "Plan without adjustment: {time}",
+  "unconfirmedBalance": "{month} · balance unconfirmed",
   "leave": "Leave",
   "paid": "{count} paid",
   "unpaid": "{count} unpaid",

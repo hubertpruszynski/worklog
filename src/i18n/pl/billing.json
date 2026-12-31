@@ -22,6 +22,8 @@
   "logged": "Zarejestrowano",
   "required": "Wymagane",
   "plan": "Plan pracy: {time}",
+  "unadjustedPlan": "Plan bez korekty: {time}",
+  "unconfirmedBalance": "{month} · saldo niepotwierdzone",
   "leave": "Urlop",
   "paid": "Płatny: {count}",
   "unpaid": "Bezpłatny: {count}",

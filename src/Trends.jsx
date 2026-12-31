@@ -31,8 +31,8 @@ function Heatmap({ dates, go, disabled, names, selected }) {
           <span key={d.date}>{monthName(d.date.slice(0,7)).slice(0,3)}</span>)}</div>
         <div className="heat" role="group" aria-label={t('year.heatmap')} onKeyDown={navigate}>
           {Array.from({ length: offset }, (_, i) => <span key={i} />)}
-          {dates.map(({date, seconds}) => {
-            const label = `${longDate(date)} · ${seconds == null ? t('year.unknownHours') : compact(seconds)}`
+          {dates.map(({date, seconds, stale}) => {
+            const label = `${longDate(date)} · ${seconds == null ? t(stale ? 'year.outdated' : 'year.unknownHours') : compact(seconds)}`
             return <button key={date} type="button" aria-label={label} title={label} tabIndex={picked === date ? 0 : -1}
               aria-pressed={picked === date} data-level={seconds == null ? '-' : !seconds ? 0 : seconds < 14400 ? 1 : seconds < 28800 ? 2 : seconds === 28800 ? 3 : 4}
               onClick={() => setPicked(date)} onFocus={() => setPicked(date)} />
@@ -41,10 +41,11 @@ function Heatmap({ dates, go, disabled, names, selected }) {
       </div>
     </div>
     <div className="row heatScale">
-      <Button className="plain" disabled={disabled} onClick={() => go(picked)}>{shortDate(picked)} · {active.seconds == null ? '—' : compact(active.seconds)} <Icon name="right" /></Button>
+      <Button className="plain" disabled={disabled} onClick={() => go(picked)}>{shortDate(picked)} · {active.seconds == null ? t(active.stale ? 'year.outdated' : 'year.unknownHours') : compact(active.seconds)} <Icon name="right" /></Button>
       <Button className="plain largeDates" aria-pressed={largeDates} onClick={() => setLargeDates(!largeDates)}>
         <Icon name={largeDates ? 'shrink' : 'expand'} />{t('common.largeDates')}
       </Button>
+      <small><i data-level="-" />{t('year.unknownHours')}</small>
       <small>{compact(0)} <i data-level="0"/><i data-level="1"/><i data-level="2"/><i data-level="3"/><i data-level="4"/> {t('year.overEight')}</small>
     </div>
   </>
@@ -79,7 +80,7 @@ export function Patterns({ data, year, today, go, load, disabled }) {
       ({ month: `${year-1}${m.month.slice(4)}` })))}>{t('year.loadPrior', { year: year - 1 })}</Button>}
     <table className="projectDiff"><thead><tr><th>{t('year.month')}</th><th>{year-1}</th><th>{year}</th><th>{t('year.balance')}</th></tr></thead>
       <tbody>{months.map(m => <tr key={m.month}>
-        <th>{monthName(m.month).slice(0,3)}</th><td>{hours(m.prior)}</td><td>{hours(m.logged)}</td>
+        <th>{monthName(m.month).slice(0,3)}</th><td>{hours(m.prior)}</td><td>{m.stale ? t('year.outdated') : hours(m.logged)}</td>
         <td>{m.change != null && <svg viewBox="-50 0 100 8" aria-hidden="true">
           <rect y="0" x={Math.min(0, m.change / peak * 50)} width={Math.abs(m.change) / peak * 50} height="8" fill={m.change < 0 ? 'var(--warning)' : 'var(--success)'} />
           <path d="M0 0v8" stroke="var(--muted)" /></svg>}

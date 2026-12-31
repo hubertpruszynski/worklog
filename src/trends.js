@@ -41,7 +41,7 @@ export function workPatterns({ history, marks }, year, today) {
     let logged = 0, required = 0
     for (const { date, weekday, target } of report(month, [], marks, {}, today).days) {
       const seconds = known && date <= today ? row.daily[date] ?? 0 : null
-      dates.push({ date, seconds })
+      dates.push({ date, seconds, stale: !!row?.stale && date <= today })
       if (seconds == null) { run = 0; continue }
       logged += seconds
       if (target && date < today) required += shiftSeconds
@@ -60,7 +60,7 @@ export function workPatterns({ history, marks }, year, today) {
     total += logged
     const prior = history?.[`${year - 1}${month.slice(4)}`]
     const active = month === today.slice(0, 7) ? row?.daily?.[today] ?? 0 : 0
-    months.push({ month, logged: known ? logged : null, change: known ? logged - active - required : null,
+    months.push({ month, stale: !!row?.stale, logged: known ? logged : null, change: known ? logged - active - required : null,
       prior: prior?.daily && !prior.stale ? prior.total : null })
   }
   const ranked = weekdays.map(({seconds, count}, day) => ({ day, count, average: count ? Math.round(seconds/count) : 0 }))

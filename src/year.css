@@ -102,7 +102,7 @@ dialog[data-view=year] [role=tablist] button.plain { font-size: .86rem; padding-
 .heat { grid-auto-flow: column; grid-auto-columns: 1fr }
 .heat button, .heatScale i { display: block; min-height: 0; padding: 0; background: var(--calendar); border: 0; border-radius: 2px }
 .heat button:is(:hover:enabled,:focus-visible,[aria-pressed=true]) { outline: 2px solid var(--ink); outline-offset: 0; z-index: 1 }
-.heat [data-level="-"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line) }
+.patterns [data-level="-"] { background: transparent; box-shadow: inset 0 0 0 1px var(--field-border) }
 .patterns [data-level="1"] { background: color-mix(in srgb, var(--success) 22%, var(--calendar)) }
 .patterns [data-level="2"] { background: color-mix(in srgb, var(--success) 48%, var(--calendar)) }
 .patterns [data-level="3"] { background: color-mix(in srgb, var(--success) 74%, var(--calendar)) }

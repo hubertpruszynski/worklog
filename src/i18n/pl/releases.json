@@ -1,4 +1,12 @@
 {
+  "settingsDraftTitle": "Zapis ustawień z każdej zakładki",
+  "settingsDraftText": "Możesz zapisać lub odrzucić zmiany bez przełączania zakładek. Jeśli spróbujesz wyjść bez zapisu, Worklog poprosi o potwierdzenie.",
+  "monthReviewTitle": "Łatwiej sprawdzisz zamknięty miesiąc",
+  "monthReviewText": "Widać, czy ostatnia synchronizacja zgadza się z wysłanym raportem. Wpisy z Jiry są wyżej w panelu dnia. Na telefonie widać całe potwierdzenie wysyłki e-maila.",
+  "yearCoverageTitle": "Widać, które miesiące wymagają odświeżenia",
+  "yearCoverageText": "Suma roczna pomija nieaktualne godziny. Mapa aktywności odróżnia brak danych od dni z zerową liczbą godzin. Przy niepotwierdzonym saldzie możesz przejść do poprzedniego miesiąca.",
+  "leaveActionsTitle": "Zaplanuj najbliższą przerwę",
+  "leaveActionsText": "Długie weekendy zaczynają się od najbliższego dostępnego terminu. W planie rocznym przyciski pozostają widoczne po powiększeniu dat. Podsumowanie sobót uwzględnia też minione święta bez przypisanego dnia wolnego.",
   "plannerLayoutTitle": "Więcej miejsca na planowanie urlopu",
   "plannerLayoutText": "Na laptopie przycisk wpisywania urlopu mieści się w oknie planu rocznego. W planerze i na mapie aktywności możesz powiększyć pola dat. Na ekranach dotykowych większe pola są włączone domyślnie.",
   "monthProgressTitle": "Od razu widać, ile godzin zostało",

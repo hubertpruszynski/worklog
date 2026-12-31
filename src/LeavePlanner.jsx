@@ -148,6 +148,7 @@ function Saturdays({ year, setYear, data, today, suggested, ...props }) {
     holidays.findLast(h => h.taken) ?? holidays[0]
   const booked = holidays.filter(h => h.taken).length
   const pending = holidays.filter(h => !h.taken && shift(`${h.date.slice(0, 7)}-01`, 0, 2) > today).length
+  const past = holidays.length - booked - pending
   return <>
     <div className="row weekendFilter">
       <div className="row periodNav">
@@ -155,7 +156,8 @@ function Saturdays({ year, setYear, data, today, suggested, ...props }) {
       <Button aria-label={t('planner.previousYear')} disabled={year <= 2000} onClick={() => setYear(year - 1)}><Icon name="left" /></Button>
       <Button aria-label={t('planner.nextYear')} disabled={year >= 2099} onClick={() => setYear(year + 1)}><Icon name="right" /></Button>
       </div>
-      <b>{t('planner.saturdayTotal', { count: holidays.length, booked, pending })}</b>
+      <b>{t('planner.saturdayTotal', { count: holidays.length, booked, pending })}
+        {past > 0 && <> · {t('planner.unassigned', { count: past })}</>}</b>
     </div>
     <small>{holidays.length ? t('planner.agreeFirst') : t('planner.noSaturdays')}</small>
     {selected && <div className="planOptions">
@@ -295,7 +297,7 @@ export function LeavePlanner({ data, today, year, holiday, commit, close, done =
   const result = useMemo(() => !error && planLeave(data, from, to, goal, amount),
     [error, data.marks, data.allowances, from, to, goal, amount])
   const [free, setFree] = useState(false)
-  const [weekendYear, setWeekendYear] = useState(annualYear)
+  const [weekendYear, setWeekendYear] = useState(() => weekends.length ? Number(weekends[0].first.slice(0, 4)) : annualYear)
   const timeline = useMemo(() => tab !== 'Long weekends' ? [] :
     longWeekends(data, today, weekendYear).filter(o => !free || !o.cost), [tab, data.marks, data.allowances, today, weekendYear, free])
   const props = { data, today, commit, done, showSaturday, plans, openYear, setAnnualYear, confirmLeave }

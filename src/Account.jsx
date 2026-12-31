@@ -1,9 +1,9 @@
 import { Button } from '@/components/ui/button'
-import { usePageTab } from './Mobile.jsx'
+import { PageMemory, usePageTab } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { localDay } from './month.js'
 import { jira, identity } from './jira.js'
@@ -206,6 +206,7 @@ function Display({ data, tab, save, onError }) {
   }
   return <>
     <Panel name="Calendar" active={tab}>
+      <small>{t('settings.displaySaved')}</small>
       <label className="theme" id="appearance">{t('settings.density')}
         <NativeSelect value={display.compact ? 'compact' : 'comfortable'} onChange={e => set('compact', e.target.value === 'compact')}>
           <option value="comfortable">{t('settings.comfortable')}</option><option value="compact">{t('settings.compact')}</option>
@@ -225,6 +226,7 @@ function Display({ data, tab, save, onError }) {
       <Holidays data={data} commit={save} onError={onError} />
     </Panel>
     <Panel name="Day card" active={tab}>
+      <small>{t('settings.displaySaved')}</small>
       <label className="issued"><Checkbox id="showDayCard" checked={!display.hideDayCard}
         onCheckedChange={checked => set('hideDayCard', !checked)} />{t('settings.dayCard')}</label>
       {options({ hideNames: t('settings.names'), hideFunDays: t('settings.funDays'), hideWeather: t('settings.weather'), hideSky: t('settings.sky'),
@@ -274,8 +276,30 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
   const theme = t(`settings.${data.theme || 'system'}`)
   const { vault, trusted } = session
   const [error, setError] = useState('')
-  const [dirty, setDirty] = useState(false)
+  const memory = useContext(PageMemory)
+  const actionsRef = useRef(null)
+  const [edited, setEdited] = useState([])
+  const dirty = edited.length > 0
+  const [revision, setRevision] = useState(0)
+  const [leave, setLeave] = useState(null)
   const [tab, setTab] = usePageTab('settings', data.token ? 'Profile' : 'Jira', initialTab)
+  function markEdited() {
+    if (!edited.includes(tab)) setEdited([...edited, tab])
+  }
+  function discard() {
+    setEdited([])
+    setRevision(n => n + 1)
+  }
+  useLayoutEffect(() => {
+    if (!dirty) return
+    function warn(event) { event.preventDefault(); event.returnValue = true }
+    if (memory) memory.confirmLeave = action => setLeave(() => action)
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      if (memory) delete memory.confirmLeave
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [dirty, memory])
   const body = useRef(null)
   useLayoutEffect(() => { if (!page) body.current.scrollTop = 0 }, [tab, page])
   const [query, setQuery] = useState('')
@@ -300,7 +324,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     await changePassword(vault, current, password)
     reset()
   }
-  return <Dialog view="settings" page={page} title={t('settings.title')} close={close} tabs={[tab, setTab]} tools={
+  return <Dialog view="settings" page={page} title={t('settings.title')} close={dirty ? () => setLeave(() => close) : close} tabs={[tab, setTab]} tools={
     <Input className="settingsSearch" aria-label={t('settings.search')} type="search" placeholder={t('settings.search')} value={query}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => {
         if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
@@ -317,7 +341,13 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     </Sidebar>
     <div className="settingsBody" ref={body}>
     <h2>{tabLabel(tab)}</h2>
-    <Preferences {...{ data, tab, setTab, dirty, setDirty, commit, close, stop, setError }} />
+    <Preferences key={revision} {...{ data, tab, dirty, commit, close, stop, setError, actionsRef }}
+      setTab={name => { setQuery(''); setTab(name) }} markEdited={markEdited}>
+      {dirty && <>
+        <small role="status">{t('settings.unsaved', { sections: edited.map(tabLabel).join(', ') })}</small>
+        <Button type="button" className="plain" onClick={discard}>{t('settings.discard')}</Button>
+      </>}
+    </Preferences>
     <Display data={data} tab={tab} save={commit} onError={setError} />
     <Panel name="Reminders" active={tab}>
       {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
@@ -337,6 +367,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
       </>}
     </Panel>
     <section hidden={tab !== 'Profile'} className="profileOptions" aria-label={t('settings.preferences')}>
+      <small>{t('settings.profileSaved')}</small>
       <div className="theme row"><b>{t('settings.theme')}</b>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button id="theme" aria-label={t('settings.activeTheme', { theme })}>{theme}<ChevronDown /></Button></DropdownMenuTrigger>
@@ -404,6 +435,9 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     </div>
     <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
     </div>
+    <div className="settingsActions" ref={actionsRef} />
+    {leave && <Confirm action={t('settings.discard')} message={t('settings.discardHint')}
+      onCancel={() => setLeave(null)} onConfirm={() => { discard(); leave() }} />}
     {error && <p role="alert">{errorText(error)}</p>}
   </Dialog>
 }

@@ -49,7 +49,7 @@ export function Forecast({ result, today, history, available }) {
     <progress aria-label={t('year.monthlyHours')} value={result.total} max={result.plan || 1} />
     {!remaining ? <b className="met">{result.total === result.plan ? t('year.met') : t('year.above', { time: balance(result.total - result.plan) })}</b>
       : <><b>{t('year.left', { time: compact(remaining) })}</b>{left > 0 && <> · {t('year.perDay', { time: compact(Math.ceil(average / 60) * 60) })}</>}</>}
-    {available && result.days.some(d => d.date === today) ? <Today {...{ result, today, history, hints }} /> :
+    {available && remaining > 0 && result.days.some(d => d.date === today) ? <Today {...{ result, today, history, hints }} /> :
       left > 0 && remaining > 0 && <small>{t('year.workdaysLeft', { count: left })}</small>}
   </div>
 }
@@ -76,8 +76,8 @@ function MonthlyHours({ rows }) {
   const { t, monthName, compact } = useLanguage()
   const max = Math.max(1, ...rows.flatMap(r => [r.required * 3600, r.saved?.total || 0]))
   return <div className="yearBars" aria-hidden="true">
-    {rows.map(({ month, saved, required }) => <div key={month}
-      title={`${monthName(month)}: ${saved ? compact(saved.total) : t('year.notSynced')} / ${compact(required * 3600)}`}>
+    {rows.map(({ month, saved, required, stale }) => <div key={month}
+      title={`${monthName(month)}: ${saved ? compact(saved.total) : t(stale ? 'year.outdated' : 'year.notSynced')} / ${compact(required * 3600)}`}>
       <svg viewBox="0 0 32 64" preserveAspectRatio="none">
         <rect x="4" y={64 - 64 * (saved?.total || 0) / max} width="12" height={64 * (saved?.total || 0) / max} />
         <rect x="17" y={64 - 64 * required * 3600 / max} width="12" height={64 * required * 3600 / max} />
@@ -115,16 +115,17 @@ export function Overview({ data, today, select, commit, close, available, refres
     ...(finance.months.length ? ['Finance'] : []), ...(finished ? ['Recap'] : [])]
   const current = today.slice(0, 7)
   const elapsed = rows.filter(r => r.month <= current)
+  const outdated = elapsed.filter(r => r.stale).length
   const other = elapsed.filter(r => r.month !== data.month)
   const snapshots = elapsed.map(r => {
     const snapshot = r.month === data.month ? snapshotFor(data) : details[r.month] ?? snapshotFor(data, r.month)
-    return r.saved?.stale || snapshot?.time !== r.saved?.time ? null : snapshot
+    return !r.saved || snapshot?.time !== r.saved.time ? null : snapshot
   })
   const missing = elapsed.filter((r,i) => !snapshots[i] && r.month !== data.month)
-  const stale = other.filter(r => !r.saved?.hashes || r.saved.stale || now - r.saved.time >= 300000)
+  const stale = other.filter(r => !r.saved?.hashes || now - r.saved.time >= 300000)
   const previous = tab === 'Recap' && year > 2000 ? yearReport(data, year - 1, today) : null
   function syncHistory() {
-    const prior = previous?.rows.filter(r => r.month !== data.month && (!r.saved?.daily || r.saved.stale)) ?? []
+    const prior = previous?.rows.filter(r => r.month !== data.month && !r.saved?.daily) ?? []
     load([...other.filter(r => stale.includes(r) || missing.includes(r)), ...prior])
   }
   function print() {
@@ -137,7 +138,7 @@ export function Overview({ data, today, select, commit, close, available, refres
   }, [available, openTime, now, refresh])
   function fresh(time) {
     return available && !loading && !error && elapsed.length > 0 &&
-      elapsed.every(r => r.saved?.hashes && !r.saved.stale && time - r.saved.time < 300000)
+      elapsed.every(r => r.saved?.hashes && time - r.saved.time < 300000)
   }
   function download() {
     if (!fresh(Date.now()) || !navigator.onLine) return setError({ key: 'year.syncBeforeExport' })
@@ -224,11 +225,11 @@ export function Overview({ data, today, select, commit, close, available, refres
     <Panel name="Months" active={tab}>
       <div className="scroll" tabIndex={0} role="region" aria-label={t('year.monthlyTotals', { year })}><table className="ledger">
         <thead><tr>{['month', 'logged', 'required', 'balance', 'invoice', 'status'].map(key => <th key={key}>{t(`year.${key}`)}</th>)}</tr></thead>
-        <tbody>{rows.map(({ month, required, saved, invoice, status, changed }) =>
+        <tbody>{rows.map(({ month, required, saved, stale, invoice, status, changed }) =>
           <tr key={month} className={month === data.month ? 'viewed' : ''}>
             <th scope="row"><Button className="plain" disabled={!!loading} onClick={() => select(month)}
               title={saved ? t('year.synced', { time: timestamp(saved.time) }) : t('year.openMonth')}>{monthName(month).split(' ')[0]}</Button></th>
-            <td>{saved ? compact(saved.total) : '—'}</td><td>{compact(required * 3600)}</td>
+            <td>{saved ? compact(saved.total) : stale ? t('year.outdated') : '—'}</td><td>{compact(required * 3600)}</td>
             <td>{saved ? balance(saved.total - required * 3600) : '—'}</td><td>{t(`year.${invoice}`)}</td>
             <td>{t(`year.${status}`)}{changed && <small className="Short">{t('year.changed')}</small>}</td>
           </tr>
@@ -237,6 +238,7 @@ export function Overview({ data, today, select, commit, close, available, refres
       {rows.some(row => !row.saved) && <small>{t('year.noData')}</small>}
     </Panel>
     <small className="yearStats">{elapsed.length ? t('year.coverage', { complete: totals.complete, count: elapsed.length }) : t('year.noMonths')}
+      {outdated > 0 && <> {t('year.refreshCount', { count: outdated })}</>}
       {!!elapsed.length && !fresh(now) && <> {t('year.exportHelp')}</>}
       {data.hideAmounts && <> {t('year.hidden')}</>}</small>
   </Dialog>

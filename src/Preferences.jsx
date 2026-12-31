@@ -59,7 +59,7 @@ export function parseContract({ type, base }) {
   return { type, base: cents }
 }
 
-export function Preferences({ data, tab, setTab, dirty, setDirty, commit, close, stop, setError }) {
+export function Preferences({ data, tab, setTab, dirty, markEdited, commit, close, stop, setError, actionsRef, children }) {
   const { t } = useLanguage()
   const [original] = useState(() => preferences(data))
   const { contract, month } = original
@@ -113,8 +113,9 @@ export function Preferences({ data, tab, setTab, dirty, setDirty, commit, close,
     await commit({ token: '', expires: '', writeWorklogs: false, snapshot: null, cache: [] })
     close()
   }
-  return <div hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
-    <Form id="preferences" submit={update} action={dirty ? t('settings.save') : null}>
+  return <div hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={markEdited} onInvalidCapture={showInvalid}>
+    <Form id="preferences" submit={update} action={dirty ? t('settings.save') : null}
+      actionsRef={actionsRef} secondary={children}>
       <Panel name="Profile" active={tab}>
         <LanguageSwitch />
         <label>{t('settings.name')}<Input name="name" required maxLength="120" defaultValue={original.name} /></label>
@@ -128,7 +129,7 @@ export function Preferences({ data, tab, setTab, dirty, setDirty, commit, close,
           <div className="pair">
             <label>{t('settings.carried')}<Input type="number" min="0" max="366" name="carried" placeholder="0" defaultValue={original.carried?.days} /></label>
             <label>{t('settings.deadline')}<DatePicker name="deadline" min={`${year}-01-01`} max={`${year}-12-31`}
-              defaultValue={original.carried?.deadline ?? `${year}-09-30`} onValueChange={() => setDirty(true)} /></label>
+              defaultValue={original.carried?.deadline ?? `${year}-09-30`} onValueChange={markEdited} /></label>
           </div>
         </details>
       </Panel>
@@ -142,14 +143,14 @@ export function Preferences({ data, tab, setTab, dirty, setDirty, commit, close,
             <Button type="button" className="plain" onClick={event => {
               const field = event.currentTarget.form.elements.invoiceUrl
               field.value = 'https://www.ifirma.pl/app'
-              setDirty(true)
+              markEdited()
               field.focus()
             }}>{t('settings.ifirma')}</Button>
           </div>
         </div>
       </Panel>
       <Panel name="Jira" active={tab}>
-        <Credentials data={original} onExpiryChange={() => setDirty(true)} />
+        <Credentials data={original} onExpiryChange={markEdited} />
         <small><a target="_blank" rel="noopener" href={tokens}>{t('settings.createToken', { user: 'read:jira-user', work: 'read:jira-work' })}</a></small>
         <div>
           <label className="issued"><Checkbox name="writeWorklogs" defaultChecked={original.writeWorklogs} />{t('settings.write')}</label>

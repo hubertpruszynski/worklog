@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { analyze, annualLeave, billingKey, cacheMonth, changedDates, compareEntries, fingerprints, compareProjects, frequentIssues, matchesEntry, missingMonths,
   closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, yearReport } from '../src/insights.js'
 import { yearTsv } from '../src/exports.js'
+import { workPatterns } from '../src/trends.js'
 import { calendarEdit, hoursCheckDue, rangePreview, report, undoCalendar, unpaidScenario } from '../src/month.js'
 
 const today = '2026-12-29'
@@ -209,6 +210,25 @@ test('health review and worklog search retain each distinct log, even on leave',
   assert.equal(matches(day, 'MEETING', 'leave', duplicates), long.seconds)
   assert.equal(matches(day, 'abc', 'duplicates', duplicates), long.seconds * 2)
   assert.equal(matches(day, '', 'weekend', duplicates), null)
+})
+
+test('outdated Jira history is excluded consistently without losing the saved invoice or cached data', async () => {
+  const month = '2026-12'
+  const saved = await savedTotal([entry], month, profile, today)
+  const data = { ...profile, issued: { [month]: true }, closing: { [month]: { issuedNet: 12345 } }, history: { [month]: saved } }
+  assert.equal(yearReport(data, 2026, today).totals.logged, entry.seconds)
+  saved.stale = true
+  const { rows, totals, projects } = yearReport(data, 2026, today)
+  assert.equal(rows[11].stale, true)
+  assert.equal(rows[11].saved, undefined)
+  assert.equal(totals.logged, 0)
+  assert.equal(totals.complete, 0)
+  assert.equal(totals.net, 12345)
+  assert.deepEqual(projects, [])
+  const patterns = workPatterns(data, 2026, today)
+  assert.equal(patterns.months[11].logged, null)
+  assert.equal(patterns.dates.find(d => d.date === entry.date).stale, true)
+  assert.equal(saved.total, entry.seconds)
 })
 
 test('year stats count a worked weekend once, keep issued amounts and omit them from hidden exports', async () => {

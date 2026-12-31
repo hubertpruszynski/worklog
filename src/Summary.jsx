@@ -64,7 +64,7 @@ function CopyField({ field, text }) {
   </>
 }
 
-export function Totals({ result, known, contract, children, showCalculation = false, simulate, display = {} }) {
+export function Totals({ result, known, contract, children, showCalculation = false, simulate, openArchive, display = {} }) {
   const { t, monthName, compact, balance, hour } = useLanguage()
   const unpaid = t('billing.unpaid', { count: result.unpaid.length })
   const [expanded, setExpanded] = useState(false)
@@ -75,8 +75,12 @@ export function Totals({ result, known, contract, children, showCalculation = fa
       <div><dt>{t('billing.required')}</dt><dd>{result.required} {hour}</dd></div>
     </dl>
     {result.previous && <div className="carry">
-      <span>{monthName(result.previous).split(' ')[0]} · {result.carry == null ? t('dates.unavailable') : balance(result.carry)}</span>
-      <b>{t('billing.plan', { time: compact(result.plan) })}</b>
+      {result.carry == null
+        ? <Button className="plain" title={t('billing.archive')} onClick={() => openArchive(result.previous)}>
+          {t('billing.unconfirmedBalance', { month: monthName(result.previous) })}<Icon name="right" />
+        </Button>
+        : <span>{monthName(result.previous).split(' ')[0]} · {balance(result.carry)}</span>}
+      <b>{t(result.carry == null ? 'billing.unadjustedPlan' : 'billing.plan', { time: compact(result.plan) })}</b>
     </div>}
     {children}
     <dl className="amounts">
@@ -203,7 +207,7 @@ function AccountingEmail({ month, name, contract, result, available, ready, chan
   </>
 }
 
-export function Summary({ data, snapshot, go, commit, entries, result, known, contract, available: synced, sync, refresh, close, page }) {
+export function Summary({ data, snapshot, go, openArchive, commit, entries, result, known, contract, available: synced, sync, refresh, close, page }) {
   const { t, monthName, compact, timestamp, errorText } = useLanguage()
   const { month, name } = data
   const [error, setError] = useState('')
@@ -286,7 +290,7 @@ export function Summary({ data, snapshot, go, commit, entries, result, known, co
       </div>}
       {changedInvoice && <p className="notice">{!done && <>{t('billing.issuedNet')}: <Amount cents={record.issuedNet} />. </>}{t('billing.invoiceChanged')}</p>}
       {step === 'Review' && <>
-        <Totals result={result} known={known} contract={contract} showCalculation />
+        <Totals result={result} known={known} contract={contract} showCalculation openArchive={openArchive} />
         {known && result.deficit > 0 && <details className="review">
           <summary><Icon name="alert" /><span>{t('billing.deficit', { time: compact(result.deficit) })}</span><Icon name="right" /></summary>
           {result.carry < 0 && <small>{t('billing.carry', { time: compact(-result.carry), month: monthName(result.previous) })}</small>}

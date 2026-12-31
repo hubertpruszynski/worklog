@@ -28,6 +28,10 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
   const page = dialog?.page ? dialog.view : null
   const showDock = mobile || !!page
   const destination = page || (onToday ? 'today' : 'calendar')
+  function navigate(action) {
+    if (navigation.current.confirmLeave) navigation.current.confirmLeave(action)
+    else action()
+  }
   const close = () => setDialog(null)
   const choose = date => commit(current => ({ selected: { ...current.selected, [date.slice(0, 7)]: date } })).catch(e => setError(e))
   function go(date) {
@@ -65,6 +69,12 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
   }
   const restorePage = useEffectEvent(() => {
     const view = window.history.state?.worklog
+    if (navigation.current.confirmLeave && view !== destination) {
+      // Back already moved the history pointer. Keep the draft's page until confirmed.
+      window.history.pushState({ worklog: destination }, '')
+      navigate(() => window.history.back())
+      return
+    }
     if (view === 'today') showToday()
     else if (mobilePages.includes(view)) setDialog({ view })
     else calendar()
@@ -115,7 +125,7 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
     const next = shift(`${month}-01`, 0, offset).slice(0, 7)
     if (next >= '2000-01' && next <= '2099-12') select(next)
   }
-  return { navigation, dialog, setDialog, setTodayView, jump, search, setSearch,
+  return { navigation, navigate, dialog, setDialog, setTodayView, jump, search, setSearch,
     full, setFull, direction, onToday, mobile, page, showDock, destination, close, choose, go,
     select, showToday, calendar, pageBack, move }
 }

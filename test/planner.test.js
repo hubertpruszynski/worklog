@@ -278,6 +278,8 @@ test('long weekends separate free breaks from one-day bridges and export an excl
   const weekends = longWeekends(data, today)
   assert.equal(weekends[0].first, '2027-01-01')
   assert.equal(weekends[0].cost, 0)
+  assert.equal(savedBreak(data, '2027-01-01', '2027-01-03', '2027-01-03').reason.key, 'planner.started')
+  assert.equal(savedBreak(data, '2027-01-01', '2027-01-03', '2027-01-04').reason.key, 'planner.ended')
   const bridge = weekends.find(w => w.first === '2027-05-27')
   assert.deepEqual(bridge.dates, ['2027-05-28'])
   assert.match(calendarEvent(bridge, 'Time off'), /DTSTART;VALUE=DATE:20270527\r\nDTEND;VALUE=DATE:20270531\r\n/)

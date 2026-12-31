@@ -53,8 +53,8 @@ export function Recap({ year, data, annual, previous, snapshots, commit, disable
   const { t, monthName, compact, balance, spanLabel, tabLabel } = useLanguage()
   const [step, setStep] = useState(0)
   const { totals, rows, weekends, projects } = annual
-  const complete = totals.complete === 12 && rows.every(r => !r.saved?.stale)
-  const compared = complete && previous?.totals.complete === 12 && previous.rows.every(r => !r.saved?.stale)
+  const complete = totals.complete === 12
+  const compared = complete && previous?.totals.complete === 12
   const detailed = snapshots.every(Boolean)
   const { busiest, longest, frequent, mostTime, pending } = highlights(year, data.marks, rows, snapshots.flatMap(s => s?.entries ?? []))
   const stories = [

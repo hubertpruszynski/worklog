@@ -133,10 +133,10 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
   </Modal>
 }
 
-export function Confirm({ action, message, children, onConfirm }) {
+export function Confirm({ action, message, children, onConfirm, onCancel }) {
   const { t } = useLanguage()
-  return <AlertDialog>
-    <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+  return <AlertDialog defaultOpen={!children} onOpenChange={open => { if (!open) onCancel?.() }}>
+    {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
     <AlertDialogContent className="confirmation">
       <AlertDialogTitle>{action}?</AlertDialogTitle>
       <AlertDialogDescription>{message}</AlertDialogDescription>
@@ -147,7 +147,7 @@ export function Confirm({ action, message, children, onConfirm }) {
     </AlertDialogContent>
   </AlertDialog>
 }
-export function Form({ id, submit, action, children, secondary }) {
+export function Form({ id, submit, action, children, secondary, actionsRef }) {
   const { errorText, t } = useLanguage()
   const messageId = useId()
   const [busy, setBusy] = useState(false)
@@ -196,10 +196,15 @@ export function Form({ id, submit, action, children, secondary }) {
   }
   const message = <span id={messageId} role="alert">{errorText(error)}</span>
   const label = invalid?.closest('label')
+  const actions = <>
+    {!label && error && message}
+    {!busy && actionsRef && secondary}
+    {action && <Button form={actionsRef ? id : undefined} className="primary" disabled={busy}>{busy ? t('common.wait') : action}</Button>}
+    {!busy && !actionsRef && secondary}
+  </>
   return <form id={id} noValidate onInput={clearInvalid} onSubmit={send}>
     {children}
-    {label ? createPortal(message, label) : error && message}
-    {action && <Button className="primary" disabled={busy}>{busy ? t('common.wait') : action}</Button>}
-    {!busy && secondary}
+    {label && createPortal(message, label)}
+    {actionsRef?.current ? createPortal(actions, actionsRef.current) : actions}
   </form>
 }

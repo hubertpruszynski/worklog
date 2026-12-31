@@ -200,7 +200,7 @@ function Dashboard({ session, updates, reset, worklog }) {
   const entries = known ? snapshot.entries : []
   const { today, due, leave, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
   const currentMonth = today.slice(0, 7)
-  const { navigation, dialog, setDialog, setTodayView, jump, search, setSearch,
+  const { navigation, navigate, dialog, setDialog, setTodayView, jump, search, setSearch,
     full, setFull, direction, onToday, mobile, page, showDock, destination, close, choose, go,
     select, showToday, calendar, pageBack, move } = useNavigation({ month, currentMonth, commit, setError })
   const cloud = useShare(data, commit, !!dialog, available, sync.state, disconnectRemote)
@@ -328,6 +328,7 @@ function Dashboard({ session, updates, reset, worklog }) {
     return () => document.removeEventListener('keydown', keys)
   })
   const record = data.closing?.[month]
+  const openArchive = previous => select(previous, true)
   const pendingInvoices = due.filter(m => !snoozed(data, `invoice:${m}`, today))
   const active = [...leave, ...due.map(month => ({ id: `invoice:${month}`, type: 'invoice',
     params: { month }, view: 'summary', month }))]
@@ -387,8 +388,8 @@ function Dashboard({ session, updates, reset, worklog }) {
         data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
         <aside key="totals" className="paper">
           <div className="row headingTotals"><h2>{t('shell.totals')}</h2><small>{record?.closed ? t('shell.closed') : record?.sent ? t('shell.submitted') : ''}</small></div>
-          <Totals result={result} contract={contract} known={known} simulate={simulate} display={display}>
-            {known && !display.hideForecast && <Forecast result={result} today={today} history={data.history} available={available} />}
+          <Totals result={result} contract={contract} known={known} simulate={simulate} display={display} openArchive={openArchive}>
+            {known && !record?.closed && !display.hideForecast && <Forecast result={result} today={today} history={data.history} available={available} />}
           </Totals>
           <Button className="primary" id="summary" onClick={() => setDialog({ view: 'summary' })}>{record?.closed ? t('shell.archive') : t('shell.summary')} <Icon name="right" /></Button>
         </aside>
@@ -396,10 +397,10 @@ function Dashboard({ session, updates, reset, worklog }) {
     </main>
     </>}
     {showDock && <nav className="mobileNav" aria-label="Worklog">
-      <Button aria-current={destination === 'calendar' ? 'page' : undefined} onClick={calendar}><Icon name="month" />{t('shell.calendar')}</Button>
-      <Button aria-current={destination === 'today' ? 'page' : undefined} onClick={showToday}><Icon name="today" />{t('shell.today')}</Button>
-      {!display.hidePlanner && <Button aria-current={page === 'planner' ? 'page' : undefined} onClick={() => setDialog({ view: 'planner' })}><Icon name="leave" />{t('shell.leave')}</Button>}
-      <Button aria-current={page === 'summary' ? 'page' : undefined} onClick={() => setDialog({ view: 'summary' })}><Icon name="bar-chart" />{t('shell.balance')}</Button>
+      <Button aria-current={destination === 'calendar' ? 'page' : undefined} onClick={() => navigate(calendar)}><Icon name="month" />{t('shell.calendar')}</Button>
+      <Button aria-current={destination === 'today' ? 'page' : undefined} onClick={() => navigate(showToday)}><Icon name="today" />{t('shell.today')}</Button>
+      {!display.hidePlanner && <Button aria-current={page === 'planner' ? 'page' : undefined} onClick={() => navigate(() => setDialog({ view: 'planner' }))}><Icon name="leave" />{t('shell.leave')}</Button>}
+      <Button aria-current={page === 'summary' ? 'page' : undefined} onClick={() => navigate(() => setDialog({ view: 'summary' }))}><Icon name="bar-chart" />{t('shell.balance')}</Button>
       <Button aria-current={page === 'settings' ? 'page' : undefined} onClick={() => setDialog({ view: 'settings' })}><Icon name="tune" />{t('shell.settings')}</Button>
     </nav>}
     {dialog?.view === 'year' && <Overview data={data} today={today} available={available} refresh={refresh} sync={sync} commit={commit} close={close} go={go} term={dialog.term} recap={dialog.recap} select={next => { close(); select(next) }} plan={year => setDialog({ view: 'planner', year })} />}
@@ -410,7 +411,7 @@ function Dashboard({ session, updates, reset, worklog }) {
     {dialog?.view === 'simulator' && result.invoice != null && <Simulator key={month} contract={contract} result={result} close={close} />}
     {dialog?.view === 'mark' && <MarkDays key={dialog.confirm ? 'confirm' : 'mark'} data={data} date={dialog.date} end={dialog.end} today={today} commit={save} close={close} history={history} confirm={dialog.confirm} confirmLeave={confirmLeave} />}
     {dialog?.view === 'worklog' && <WorklogEditor key={month} data={data} date={dialog.date} log={dialog.log} available={available} close={close} done={written} />}
-    {dialog?.view === 'summary' && <Summary page={pageBack} key={month} data={data} snapshot={snapshot} go={go} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
+    {dialog?.view === 'summary' && <Summary page={pageBack} key={month} data={data} snapshot={snapshot} go={go} openArchive={openArchive} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
     {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
     {commands && <Commands actions={actions} close={() => setCommands(false)} />}
     {toast && !dialog && <Toast key={toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>

@@ -89,6 +89,14 @@ try {
   await planner.locator('.largeDates').click()
   assert.ok(await largeEnough(planner.locator('[data-pick]')))
   assert.equal(await planner.locator('[data-pick="2026-12-31"]').getAttribute('aria-pressed'), 'true')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await planner.locator('.annualGrid').evaluate(grid => { grid.scrollTop = grid.scrollHeight })
+  assert.ok(await planner.evaluate(panel => {
+    const box = panel.getBoundingClientRect()
+    return panel.querySelector('.annualGrid').scrollTop > 0 &&
+      panel.querySelector('#planTotals').getBoundingClientRect().top >= box.top &&
+      panel.querySelector('.annualList form .primary').getBoundingClientRect().bottom <= box.bottom
+  }), 'Large dates should scroll independently of the booking actions')
   await planner.locator('.largeDates').click()
   await page.setViewportSize({ width: 1024, height: 768 })
   await planner.locator('.toggleSuggest').click()
@@ -175,6 +183,12 @@ try {
   // A stale name-only draft must not undo the contract just saved in another tab.
   await page.click('#tab-Profile')
   await page.fill('#preferences [name=name]', 'New name')
+  await page.locator('.settingsLayout [role=tab]').filter({ hasText: 'Kopie' }).click()
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.confirmation')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.confirmation', { state: 'detached' })
+  assert.equal(await page.inputValue('#preferences [name=name]'), 'New name')
   await page.waitForSelector('.simulate', { state: 'attached' })
   const second = await context.newPage()
   await second.goto(server.resolvedUrls.local[0])
@@ -183,14 +197,35 @@ try {
   await second.click('#settings')
   await second.click('#tab-Invoicing')
   await second.selectOption('#preferences [name=type]', 'UoP')
-  await second.click('#preferences button.primary')
+  await second.click('.settingsActions button.primary')
   await page.waitForSelector('.simulate', { state: 'detached' })
-  await page.click('#preferences button.primary')
+  await page.click('.settingsActions button.primary')
   await page.waitForSelector('#preferences', { state: 'detached' })
   await page.click('#settings')
   assert.equal(await page.inputValue('#preferences [name=name]'), 'New name')
   await page.click('#tab-Invoicing')
   assert.equal(await page.inputValue('#preferences [name=type]'), 'UoP')
+  await page.click('#close')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.click('.mobileNav button:last-child')
+  await page.fill('#preferences [name=name]', 'Mobile draft')
+  await page.goBack()
+  await page.waitForSelector('.confirmation')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.inputValue('#preferences [name=name]'), 'Mobile draft')
+  await page.click('.mobileNav button:first-child')
+  await page.click('.confirmation .primary')
+  await page.waitForSelector('#days.weeks6')
+  await page.click('.mobileNav button:nth-child(4)')
+  await page.click('.send .primary')
+  await page.click('#download')
+  await page.waitForSelector('#gmail')
+  for (const width of [320, 600, 601]) {
+    await page.setViewportSize({ width, height: 740 })
+    assert.ok(await page.locator('.send .issued').evaluate(label =>
+      label.scrollWidth <= label.clientWidth && label.getBoundingClientRect().right <= innerWidth),
+    `Email confirmation text should fit at ${width}px`)
+  }
 } finally {
   await browser.close()
   await server.close()

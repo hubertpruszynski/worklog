@@ -12,17 +12,27 @@ import { CalendarKey } from './CalendarKey.jsx'
 import { useHolidays } from './Holidays.jsx'
 import { DayCard } from './DayCard.jsx'
 import { dailyPace, finishTime } from './trends.js'
-import { analyze, matches, spaces, weeks as weekTotals } from './insights.js'
+import { analyze, matches, spaces, submissionChanged, weeks as weekTotals } from './insights.js'
 
 const statusClass = {
   extra: 'Extra', off: 'Off', upcoming: 'Upcoming', complete: 'Complete',
   short: 'Short', missing: 'Missing', today: 'Today', onLeave: 'On', unavailable: 'Unavailable'
 }
 
-function Review({ result, selected, select, period, known, sync }) {
+function Review({ result, selected, select, period, known, sync, data, available }) {
   const { t, compact, shortDate } = useLanguage()
   const { required, due, deficit, issues, missing, short, conflicts } = result
   const context = period && <b className="period">{period}</b>
+  const record = data.closing?.[data.month]
+  if (record?.closed && (!known || (!issues.length && !deficit))) {
+    const saved = data.history?.[data.month]
+    const verified = known && available && record.sent && record.baseline && record.billing && saved?.hashes && !saved.stale
+    const changed = verified && submissionChanged(data, data.month)
+    return <div className={`reviewLine ${!verified ? 'unknown' : changed ? 'Short' : ''}`}>
+      {verified && <Icon name={changed ? 'alert' : 'check'} />}
+      <div>{context}{t(!verified ? 'calendar.unverified' : changed ? 'calendar.changed' : 'calendar.matchesReport')}</div>
+    </div>
+  }
   if (!known || (!issues.length && !deficit)) {
     const neutral = !known || !due
     let message
@@ -49,16 +59,18 @@ function Review({ result, selected, select, period, known, sync }) {
   </div>
 }
 
-function Day({ day, known, today, selected, select, edit, dim, school, planned, tone, weekend }) {
+function Day({ day, known, monthMet, today, selected, select, edit, dim, school, planned, tone, weekend }) {
   const { t, dayLabel, statusLabel, shortDate, compact, elapsed } = useLanguage()
   const { date, seconds, target, gap, kind, holiday } = day
   const label = dayLabel(day)
   const status = known ? day.status : 'unavailable'
-  const note = status === 'short' ? t('calendar.shortBy', { time: compact(gap) }) : status === 'onLeave' ? t('calendar.workOnLeave')
+  const note = gap && monthMet ? t('calendar.dayBalance', { time: compact(gap) })
+    : status === 'short' ? t('calendar.shortBy', { time: compact(gap) }) : status === 'onLeave' ? t('calendar.workOnLeave')
     : target && known && status !== 'today' && statusLabel(status)
   const warning = known && (gap || status === 'onLeave')
   const title = [shortDate(date), label, known ? elapsed(seconds) : t('calendar.noData'), note, school, weekend, planned?.label].filter(Boolean).join(', ')
   function caption() {
+    if (gap && monthMet) return t('calendar.dayGap', { time: duration(gap) })
     if (status === 'short') return t('calendar.shortBy', { time: duration(gap) })
     if (status === 'missing') return statusLabel(status)
     if (status === 'onLeave') return t('calendar.workOnLeave')
@@ -123,7 +135,7 @@ function Space({ group, expanded, write }) {
   </details>
 }
 
-function Entries({ logs, expandAll, write }) {
+function Entries({ logs, expandAll, write, logTime }) {
   const { t } = useLanguage()
   const groups = spaces(logs)
   const [all, setAll] = useState(!!expandAll)
@@ -135,23 +147,27 @@ function Entries({ logs, expandAll, write }) {
   return <div ref={list} className="entries" aria-label={t('calendar.spaces')} role="group" onToggle={() => {
     if (list.current) setAll(!list.current.querySelector('details:not([open])'))
   }}>
-    {groups.length > 1 && <Button className="plain toggleSpaces" onClick={toggle}>{t(all ? 'calendar.collapse' : 'calendar.expand')}</Button>}
+    {(logTime || groups.length > 1) && <div className="row entryActions">
+      {logTime}
+      {groups.length > 1 && <Button className="plain toggleSpaces" onClick={toggle}>{t(all ? 'calendar.collapse' : 'calendar.expand')}</Button>}
+    </div>}
     {groups.map(group => <Space key={group.name} group={group} expanded={expandAll || groups.length === 1} write={write} />)}
   </div>
 }
 
-function WeeklyBalance({ week }) {
+function WeeklyBalance({ week, monthMet }) {
   const { t, balance, compact, shortDate } = useLanguage()
-  if (!week) return <td className="weekly">—</td>
+  if (!week || (!week.total && !week.required)) return <td className="weekly">—</td>
   const ok = week.balance >= 0
   const title = t('calendar.weekThrough', { date: shortDate(week.to), logged: compact(week.total), required: compact(week.required) })
   return <td className="weekly" title={title}>
-    <span className={ok ? 'met' : 'Missing'}><Icon name={ok ? 'check' : 'alert'} />{t(ok ? 'calendar.weekMet' : 'calendar.weekShort')}</span>
+    {!ok && monthMet ? <span>{t('calendar.week')}</span> :
+      <span className={ok ? 'met' : 'Missing'}><Icon name={ok ? 'check' : 'alert'} />{t(ok ? 'calendar.weekMet' : 'calendar.weekShort')}</span>}
     {balance(week.balance)}
   </td>
 }
 
-function Details({ day, known, edit, sync, move, last, note, expanded, setExpanded, full, write, school, planned, confirmLeave }) {
+function Details({ day, known, monthMet, edit, sync, move, last, note, expanded, setExpanded, full, write, school, planned, confirmLeave }) {
   const { t, weekday, shortDate, longDate, compact, dayLabel } = useLanguage()
   const { date, seconds, logs, status, target, gap } = day
   const panel = useRef(null)
@@ -172,19 +188,22 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
   const info = <div role="status" className="dayInfo">
     <span className="sr">{shortDate(date)}: </span>
     {dayLabel(day)} · {known ? duration(seconds) : '—'}{target && ` / ${duration(28800)}`}
-    {known && gap > 0 && <b className={statusClass[status]}>{t(status === 'missing' ? 'calendar.missingBy' : 'calendar.shortBy', { time: compact(gap) })}</b>}
+    {known && logs.length > 0 && <> · {t('calendar.entryCount', { count: logs.length })}</>}
+    {known && gap > 0 && (monthMet ? <b>{t('calendar.dayBalance', { time: compact(gap) })}</b>
+      : <b className={statusClass[status]}>{t(status === 'missing' ? 'calendar.missingBy' : 'calendar.shortBy', { time: compact(gap) })}</b>)}
     {known && status === 'onLeave' && <b className="On">{t('calendar.loggedOnLeave')}</b>}
     {school && <> · <span className="schoolDay">{school}</span></>}
   </div>
-  const content = expandAll => <div className="dayScroll">
+  const logTime = write && <Button className="logTime" onClick={() => write(date)}>{t('calendar.logTime')}</Button>
+  const content = expandAll => <div className="dayScroll" key={date}>
     {planned && <div className="row plannedInfo">{planned.label}
       {planned.kind === 'leave' && <Button className="plain" onClick={() => confirmLeave(date, date)}>{t('calendar.confirmLeave')} <Icon name="right" /></Button>}
     </div>}
-    {write && <Button className="logTime" onClick={() => write(date)}>{t('calendar.logTime')}</Button>}
+    {!logs.length && logTime}
     {note && <p className="privateNote"><b>{t('calendar.note')}</b> {note}</p>}
     {pending ? <p className="pending" role="status"><span className="spinner" />{t('calendar.loading')}</p>
       : !known ? <p>{t('calendar.unavailable')}</p>
-      : logs.length ? <Entries key={date} logs={logs} expandAll={expandAll} write={write} />
+      : logs.length ? <Entries logs={logs} expandAll={expandAll} write={write} logTime={logTime} />
       : !gap && <p>{t('calendar.empty')}</p>}
   </div>
   return <>
@@ -306,10 +325,11 @@ export function Days({ result, known, today, todayView, available, period, syncS
   const weeks = Math.ceil((offset + days.length) / 7)
   const weekly = !data.display?.hideWeekly
   const totals = weekly && known ? weekTotals(days, today) : []
+  const monthMet = known && result.total >= result.plan
   const sections = {
     c: !full && !data.display?.hideDayCard && <DayCard key="card" date={todayView ? today : selected.date} today={today} city={data.city}
       display={data.display} dates={data.personalDates} />,
-    d: <Details key="details" day={selected} known={known} edit={edit} sync={sync} move={move} last={selected === days.at(-1)} note={data.notes?.[selected.date]}
+    d: <Details key="details" day={selected} known={known} monthMet={monthMet} edit={edit} sync={sync} move={move} last={selected === days.at(-1)} note={data.notes?.[selected.date]}
       school={school(selected.date)} planned={planned(selected.date)} {...{ full, expanded, setExpanded, write, confirmLeave }} />,
     t: !full && children
   }
@@ -339,7 +359,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
         <small role="status">{!known ? t('calendar.noData') : count ? t('calendar.matches', { count, time: compact(total) }) : t('calendar.noMatches')}</small>
         <Button className="yearSearch" onClick={() => searchYear(query)}>{t('calendar.searchYear')}</Button>
         <Button className="plain" aria-label={t('calendar.closeSearch')} onClick={closeSearch}><Icon name="cross" /></Button>
-      </div> : <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} />}
+      </div> : <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} data={data} available={available} />}
       {touchDates.actions}
       {touchDates.anchor && <Button className="rangePrompt" onClick={touchDates.cancel}>{t('calendar.rangePrompt', { date: shortDate(touchDates.anchor) })}</Button>}
       <table ref={touchDates.table} id="days" className={`weeks${weeks}`} aria-label={t('calendar.month')} aria-busy={sync === 'loading'}
@@ -352,11 +372,11 @@ export function Days({ result, known, today, todayView, available, period, syncS
         <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>
           {weekdays.map((_, i) => {
             const day = days[week * 7 + i - offset]
-            return <td key={i} data-inrange={day && (day.date === touchDates.anchor || (day.date >= touchDates.from && day.date <= touchDates.to)) || undefined}>{day && <Day day={day} known={known} today={today} selected={selected === day} select={touchDates.choose} edit={edit}
+            return <td key={i} data-inrange={day && (day.date === touchDates.anchor || (day.date >= touchDates.from && day.date <= touchDates.to)) || undefined}>{day && <Day day={day} known={known} monthMet={monthMet} today={today} selected={selected === day} select={touchDates.choose} edit={edit}
               planned={planned(day.date)} school={school(day.date)} tone={tones[week * 7 + i - offset]} weekend={weekends.get(day.date)}
               dim={search && known && found[days.indexOf(day)] == null} />}</td>
           })}
-          {weekly && <WeeklyBalance week={totals[week]} />}
+          {weekly && <WeeklyBalance week={totals[week]} monthMet={monthMet} />}
         </tr>)}</tbody>
       </table>
       {!full && <Button className="openDay" onClick={() => setExpanded(true)}
@@ -370,7 +390,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
       </Button>}
     </section>
     <div className={order ? 'sidePanel customOrder' : 'sidePanel'}>
-      {[...(order || 'tcd')].map(key => sections[key])}
+      {[...(order || 'tdc')].map(key => sections[key])}
     </div>
   </div></>
 }

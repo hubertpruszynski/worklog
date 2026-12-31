@@ -1,4 +1,12 @@
 {
+  "settingsDraftTitle": "Save settings from any tab",
+  "settingsDraftText": "Save or discard your edits without switching tabs. If you try to leave with unsaved changes, Worklog asks before discarding them.",
+  "monthReviewTitle": "Check a submitted month",
+  "monthReviewText": "See whether the last sync matches your report and find Jira entries higher in the day panel. On phones, the full email confirmation now fits on screen.",
+  "yearCoverageTitle": "See which months need a refresh",
+  "yearCoverageText": "Annual totals exclude outdated hours. The activity map distinguishes missing data from days with zero hours. An unconfirmed balance links to the previous month.",
+  "leaveActionsTitle": "Plan your next break",
+  "leaveActionsText": "Long weekends opens at the next available break. The year plan keeps booking controls in view with larger dates, and the Saturday summary counts past holidays without an assigned day off.",
   "plannerLayoutTitle": "More room for leave planning",
   "plannerLayoutText": "The year plan keeps the booking button in view on laptops. Enlarge the dates in the planner or activity heatmap for easier selection. Larger dates are on by default on touchscreens.",
   "monthProgressTitle": "Hours left at a glance",

@@ -365,7 +365,7 @@ export function savedBreak({ marks, allowances }, first, last, today) {
   const days = rangeDays(first, last)
   const option = describeBreak(days.map(d => ({ ...d, book: d.regular && !marks[d.date] })))
   let reason
-  if (first < today) reason = { key: 'planner.started', params: {} }
+  if (first < today) reason = { key: last < today ? 'planner.ended' : 'planner.started', params: {} }
   else if (days.some(d => marks[d.date] === 'work')) reason = { key: 'planner.workingDay', params: {} }
   const remaining = {}
   for (const date of option.dates) {

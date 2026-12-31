@@ -146,6 +146,14 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
 .annualList .bookDates { max-height: 36dvh; overflow: auto; overscroll-behavior: contain; padding-bottom: 12px }
 .annualList .bookDates:focus-visible { outline-offset: -2px }
 @media (min-width: 841px) {
+  #panel-Year-plan:has(.annualResult[data-large=true]):not([hidden]) { display: flex; flex-direction: column; flex: 1 }
+  #panel-Year-plan > :not(.annualResult) { flex-shrink: 0 }
+  .annualResult[data-large=true] { flex: 1; min-height: 320px; grid-template-rows: minmax(0, 1fr) }
+  .annualResult[data-large=true] .annualGrid { align-self: stretch; overflow: auto; padding: 4px; scroll-padding: 6px }
+  .annualResult[data-large=true] .annualList { min-height: 0; overflow-y: auto }
+  .annualResult[data-large=true] .annualList > * { flex-shrink: 0 }
+  .annualResult[data-large=true] .annualList details[open] { min-height: 88px }
+  .annualResult[data-large=true] #suggestions { min-height: 200px }
   .yearKey .previewLeave { margin-left: 12px }
   .yearKey .confirmedOff { display: inline-flex; align-items: center; gap: 5px }
   .yearKey .confirmedOff::before { content: ''; width: 5px; height: 9px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-1px) }

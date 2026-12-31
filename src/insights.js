@@ -146,7 +146,8 @@ export function yearReport(data, year, today) {
     const month = `${year}-${String(i + 1).padStart(2, '0')}`
     const contract = contractAt(data.contracts, month)
     const result = report(month, [], data.marks, contract, today, previousBalance(data, month))
-    const saved = data.history?.[month]
+    const history = data.history?.[month]
+    const saved = history?.stale ? undefined : history
     const record = data.closing?.[month]
     const issued = data.issued?.[month] && (contract.type === 'B2B' || record?.issuedNet != null)
     const amount = issued ? record?.issuedNet ?? result.invoice : null
@@ -174,8 +175,8 @@ export function yearReport(data, year, today) {
       if (saved?.daily?.[date]) flags.push({ id: flagId(date, 'Work on leave', saved.hashes) })
     }
     const status = closingStatus(data, month, saved?.hashes && { ...saved, flags }, result)
-    const changed = submissionChanged(data, month)
-    return { month, saved, invoice, amount, status, changed, required: result.required }
+    const changed = !history?.stale && submissionChanged(data, month)
+    return { month, saved, stale: !!history?.stale, invoice, amount, status, changed, required: result.required }
   })
   return { rows, totals, weekends: weekends.size, projects: [...projects].sort((a,b) => b[1] - a[1]) }
 }
