@@ -88,8 +88,10 @@ export function WorklogEditor({ data, date, log, available, close, done }) {
   const [draft, setDraft] = useState(null)
   const [saving, setSaving] = useState(false)
   const controller = useRef(null)
+  const reviewHeading = useRef(null)
   const ready = available && data.writeWorklogs && date.startsWith(data.month)
   useEffect(() => () => controller.current?.abort(), [data.token, ready])
+  useEffect(() => { reviewHeading.current?.focus() }, [draft])
   const first = `${data.month}-01`
   const initial = log ? duration(log.seconds).replace(/^0(?=\d)/, '') + (log.seconds % 60 ? `:${String(log.seconds % 60).padStart(2, '0')}` : '') : ''
   async function review(fields) {
@@ -114,7 +116,7 @@ export function WorklogEditor({ data, date, log, available, close, done }) {
     close={() => { if (!saving) close() }}>
     {!ready && <p role="alert">{t('worklogs.unavailable')}</p>}
     <div hidden={!!draft}>
-      <Form id="editLog" submit={review} action={ready && t('worklogs.review')}
+      <Form id="editLog" lockFields submit={review} action={ready && t('worklogs.review')}
         secondary={ready && log && <Button className="danger" type="button" onClick={() => setDraft({ ...log, log, remove: true })}>{t('worklogs.delete')}</Button>}>
         {log ? <p><b>{log.key}</b> · {log.summary}</p> :
           <IssuePicker data={data} ready={ready && !draft} />}
@@ -130,7 +132,7 @@ export function WorklogEditor({ data, date, log, available, close, done }) {
     </div>
     {draft && <Form id="confirmLog" submit={confirm} action={ready && (draft.remove ? t('worklogs.remove') : log ? t('worklogs.update') : t('worklogs.add'))}
       secondary={<Button type="button" onClick={() => setDraft(null)}>{t('worklogs.back')}</Button>}>
-      <p><b>{draft.key}</b> · {draft.summary}</p>
+      <p tabIndex={-1} ref={reviewHeading}><b>{draft.key}</b> · {draft.summary}</p>
       {draft.remove ? <b className="Missing">{t('worklogs.permanent')}</b> :
         log && <small>{t('worklogs.before', details(log))}</small>}
       <p><b>{t('worklogs.details', details(draft))}</b></p>

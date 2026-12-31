@@ -40,7 +40,7 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
 .breakDetail > p:first-of-type { color: var(--success); font-weight: 600 }
 .breakGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 16px 0 8px; max-height: 200px; overflow: auto; text-align: center }
 .breakGrid span { color: var(--muted); font-size: var(--helper-size) }
-.breakGrid b { background: var(--calendar); border-radius: 6px; min-height: 36px; display: grid; place-items: center; font-size: .87rem }
+.breakGrid b { background: var(--calendar); border-radius: 6px; min-height: 36px; display: grid; place-items: center; font-size: var(--compact-size) }
 .breakGrid + .calendarKey { margin-bottom: 12px }
 .breakDetail form { margin-top: 12px; gap: 10px }
 .planActions { margin-top: 10px; gap: 4px; flex-wrap: wrap }
@@ -49,13 +49,13 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
 .nextWeekend { margin: 6px 0 0; color: var(--focus); font-size: .9rem }
 #panel-Saturdays .breakRow { grid-template-columns: minmax(0, 1fr) 24px }
 #panel-Saturdays .breakDetail, #panel-Saturdays select { min-width: 0 }
-.saturdayHint.plain { justify-content: space-between; color: var(--focus); background: var(--clear); font-size: .87rem; text-align: left }
+.saturdayHint.plain { justify-content: space-between; color: var(--focus); background: var(--clear); font-size: var(--compact-size); text-align: left }
 .saturdayHint svg { flex-shrink: 0 }
 @media (max-width: 820px) {
   .backToChoices.plain { display: flex; color: var(--focus); padding-inline: 0; margin-top: -8px }
   .planFields { grid-template-columns: 1.5fr 1fr; gap: 6px 12px }
   .planDates { grid-column: 1/-1 }
-  .planDates > summary { display: flex; flex-wrap: wrap; font-size: .87rem; gap: 4px; min-height: 44px }
+  .planDates > summary { display: flex; flex-wrap: wrap; font-size: var(--compact-size); gap: 4px; min-height: 44px }
   .planDates summary small { margin-left: auto }
   .nextWeekend { display: none }
   .planDates[open] summary svg { transform: rotate(180deg) }
@@ -76,7 +76,7 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
   .weekendFilter { gap: 4px }
   .weekendFilter label { font-size: .8rem; gap: 6px }
   div.breakRow, button.breakRow small { font-size: .76rem }
-  button.breakRow { font-size: .85rem }
+  button.breakRow { font-size: var(--compact-size) }
   .breakGrid { gap: 2px }
   .breakGrid b { font-size: .77rem }
   .planActions button { font-size: var(--helper-size) }
@@ -94,7 +94,7 @@ button.breakRow[aria-pressed=true] { border-color: var(--focus); background: var
 button.plain.largeDates { min-height: 24px; padding: 0 4px; font-size: var(--helper-size); color: var(--focus); gap: 6px }
 button.largeDates[aria-pressed=true] { background: var(--clear) }
 .annualResult { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(292px, 30%); gap: 24px; align-items: start }
-.annualGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 23%)), 1fr)); gap: 12px 14px; font-size: .85rem }
+.annualGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 23%)), 1fr)); gap: 12px 14px; font-size: var(--compact-size) }
 .annualResult[data-large=true] .annualGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(236px, 10rem)), 1fr)) }
 .annualResult[data-large=true] .annualGrid > div > div { grid-auto-rows: minmax(32px, auto); align-items: stretch }
 .annualResult[data-large=true] .annualGrid > div > div > span { display: grid; place-items: center }
@@ -107,7 +107,7 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
 .annualGrid { user-select: none; -webkit-user-select: none }
 .annualGrid .planConflict { box-shadow: inset 0 0 0 2px var(--red); text-decoration: underline }
 .annualGrid [data-pick].dragDay { background: var(--focus); color: var(--surface) }
-.extendPlan { min-height: 36px; color: var(--success); background: var(--clear); font-size: .86rem; padding: 6px }
+.extendPlan { min-height: 36px; color: var(--success); background: var(--clear); font-size: var(--compact-size); padding: 6px }
 .annualList .yearActions { flex-wrap: wrap }
 .annualList .yearActions button.plain { padding-inline: 5px }
 .annualGrid span:nth-child(-n+7) { font-weight: 600 }
@@ -129,7 +129,7 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
 .annualList form { margin-top: 8px; gap: 8px }
 .annualList .saveYear { width: 100%; margin-top: 10px }
 .yearActions { display: flex; justify-content: space-between; margin-inline: -8px; color: var(--focus) }
-.yearActions button.plain { min-height: 36px; font-size: .86rem; padding-inline: 8px }
+.yearActions button.plain { min-height: 36px; font-size: var(--compact-size); padding-inline: 8px }
 .annualGrid .previewBreak { outline: 1px solid var(--plan); outline-offset: -1px }
 .annualGrid > div:has(.previewLeave, .previewBreak, .confirmDay) { outline: 2px solid var(--plan); outline-offset: 3px; border-radius: 4px }
 .annualGrid .confirmDay { box-shadow: inset 0 0 0 2px var(--ink) }
@@ -139,7 +139,7 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
 .proposalList { overflow: auto; overscroll-behavior: contain; max-height: 40dvh; scroll-padding-block: 4px }
 .proposal { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; padding: 6px 4px; border-bottom: 1px solid var(--line) }
 .proposal:has([aria-pressed=true]) { background: var(--clear) }
-.proposal button { padding: 6px 10px; font-size: .85rem }
+.proposal button { padding: 6px 10px; font-size: var(--compact-size) }
 .proposal .previewDates.plain { padding: 4px; display: grid; justify-content: start; text-align: left; gap: 3px }
 .previewDates small { font-weight: 400; font-size: .8rem }
 .proposal .previewInfo { display: none }
@@ -213,7 +213,7 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
   .yearToolbar .periodNav { flex: 1; min-width: 0; gap: 4px }
   .yearToolbar .periodNav > :first-child { flex: 1 }
   .yearToolbar .toggleSuggest { min-width: 0; padding-inline: 8px; font-size: var(--helper-size) }
-  .yearToolbar select { padding-left: 6px; font-size: .85rem }
+  .yearToolbar select { padding-left: 6px; font-size: var(--compact-size) }
   .annualGrid { grid-template-columns: 1fr; gap: 22px }
   .annualGrid button:is([data-pick],.confirmedOff) { min-height: 38px }
   .annualGrid > div > div { gap: 1px; font-size: .93rem }

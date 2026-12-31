@@ -47,6 +47,18 @@ function KeepSignedIn() {
   </div>
 }
 
+async function checkCredentials(address, token, signal, original) {
+  try {
+    return await identity(jira({ address, token }, signal), original?.accountId)
+  } catch (error) {
+    if (['errors.jira401', 'errors.jira403', 'errors.token'].includes(error.key)) {
+      error.field = token === original?.token ? 'address' : 'token'
+      error.clearOn = ['address', 'token']
+    }
+    throw error
+  }
+}
+
 export function Gate({ records, open, reset, link, receive, discard }) {
   const { t, errorText, timestamp, newProfileLanguage } = useLanguage()
   const [setup, setSetup] = useState(!records.length && !link)
@@ -75,7 +87,7 @@ export function Gate({ records, open, reset, link, receive, discard }) {
     if (!token) throw Object.assign(new Error(), { key: 'settings.tokenRequired', params: {}, field: 'token' })
     const contract = parseContract(fields)
     if (password !== repeat) throw Object.assign(new Error(), { key: 'settings.mismatch', params: {}, field: 'repeat' })
-    const me = await identity(jira({ address, token }, new AbortController().signal))
+    const me = await checkCredentials(address, token, new AbortController().signal)
     const vault = await createVault(me.accountId, password, 1 + Math.max(0, ...records.map(r => r.number)))
     const month = localDay().slice(0, 7)
     const data = {
@@ -293,7 +305,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     try {
       const { token, address } = values
       if (token && (token !== original.token || address !== original.address)) {
-        try { await identity(jira({ address, token }, signal), data.accountId) }
+        try { await checkCredentials(address, token, signal, { accountId: data.accountId, token: original.token }) }
         catch (error) {
           if (signal.aborted) return
           setQuery('')

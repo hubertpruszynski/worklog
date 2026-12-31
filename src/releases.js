@@ -1,6 +1,15 @@
 // Newest first. Profiles created before What's new have no seenRelease.
 export const releases = [
   {
+    version: 'v2.5.4',
+    changes: [
+      ['releases.logReviewTitle', 'releases.logReviewText'],
+      ['releases.noteDraftsTitle', 'releases.noteDraftsText'],
+      ['releases.jiraSignInTitle', 'releases.jiraSignInText'],
+      ['releases.shortScreensTitle', 'releases.shortScreensText']
+    ]
+  },
+  {
     version: 'v2.5.3',
     changes: [
       ['releases.draftSafetyTitle', 'releases.draftSafetyText'],

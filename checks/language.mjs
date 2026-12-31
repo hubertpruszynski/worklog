@@ -127,6 +127,37 @@ try {
   }), 'Enlarging the heatmap must keep the selected date in view')
   await page.click('#close')
 
+  // Closing issue suggestions must keep the draft. Stop at review, without posting to Jira.
+  await page.click('#settings')
+  await page.click('#tab-Jira')
+  await page.click('#panel-Jira [role=checkbox]')
+  await page.click('.settingsActions button.primary')
+  await page.click('.day[data-date="2026-12-30"]')
+  await page.click('#details .logTime')
+  await page.route('**/issue/picker?**', route => route.fulfill({
+    json: { sections: [{ issues: [{ key: 'DEMO-1', summaryText: 'Demo issue' }] }] }
+  }))
+  await page.fill('#editLog [name=comment]', 'Keep this comment')
+  await page.fill('#editLog [name=issue]', 'DEMO-1')
+  await page.waitForSelector('#issueOptions [role=option]')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#issueOptions', { state: 'hidden' })
+  assert.equal(await page.inputValue('#editLog [name=comment]'), 'Keep this comment')
+  await page.fill('#editLog [name=start]', '10:15')
+  await page.fill('#editLog [name=duration]', '1:00')
+  const review = Promise.withResolvers()
+  await page.route('**/mypermissions?**', route => route.fulfill({
+    json: { permissions: { WORK_ON_ISSUES: { havePermission: true } } }
+  }), { times: 1 })
+  await page.route('**/issue/DEMO-1?fields=summary', route => review.resolve(route), { times: 1 })
+  await page.click('#editLog .primary')
+  await page.waitForSelector('#editLog [name=duration]:disabled')
+  assert.ok(await page.isDisabled('#editLog [name=comment]'))
+  await (await review.promise).fulfill({ json: { key: 'DEMO-1', fields: { summary: 'Demo issue' } } })
+  await page.waitForSelector('#confirmLog p:focus')
+  assert.equal(await page.innerText('#confirmLog .logComment'), 'Keep this comment')
+  await page.click('#close')
+
   await page.click('#prev')
   await page.waitForSelector('#days.weeks6')
   await page.locator('#days').evaluate(table => Promise.all(table.getAnimations().map(a => a.finished)))
@@ -141,6 +172,12 @@ try {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '12345.67')
   await page.click('#details [data-edit]')
   await page.fill('[name=note]', 'Unsaved note')
+  for (const date of [5, 4]) {
+    await page.locator('dialog[data-view=mark] .datePicker button').first().click()
+    await page.click(`.datePopup .rdp-day:not(.rdp-outside) button:text-is("${date}")`)
+    assert.equal(await page.inputValue('[name=note]'), date === 5 ? '' : 'Unsaved note')
+  }
+  await page.focus('[name=note]')
   await switchTo('en')
   await page.waitForSelector('[name=note]:focus')
   assert.equal(await page.inputValue('[name=note]'), 'Unsaved note')
@@ -199,6 +236,15 @@ try {
   await page.waitForSelector('#preferences [name=name][aria-invalid=true]:focus')
   await name.fill(original)
   await save.waitFor({ state: 'detached' })
+  await page.click('#tab-Jira')
+  const token = page.locator('#preferences [name=token]')
+  await page.route('**/myself*', route => route.fulfill({ status: 401, json: {} }), { times: 1 })
+  await token.fill('invalid-token')
+  await save.click()
+  await page.waitForSelector('#preferences [name=token][aria-invalid=true]:focus')
+  await token.fill('')
+  await page.waitForSelector('#preferences [role=alert]', { state: 'detached' })
+  assert.equal(await token.getAttribute('aria-invalid'), null)
   await page.keyboard.press('Escape')
   await page.waitForSelector('#preferences', { state: 'detached' })
 
@@ -267,6 +313,23 @@ try {
     return field === document.activeElement && rect.bottom <= document.querySelector('.settingsActions').getBoundingClientRect().top + 1 &&
       document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === field
   })
+  for (const [width, height] of [[640, 360], [568, 320]]) {
+    await page.setViewportSize({ width, height })
+    for (const control of [save, name]) {
+      await control.scrollIntoViewIfNeeded()
+      assert.ok(await control.evaluate(el => {
+        const { x, y, width, height } = el.getBoundingClientRect()
+        return [y + 1, y + height - 1].every(top => el.contains(document.elementFromPoint(x + width / 2, top)))
+      }), `Settings control obscured at ${width}×${height}`)
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.fill('.settingsSearch', 'Jira')
+  await page.press('.settingsSearch', 'Enter')
+  await page.click('#panel-Jira .datePicker button')
+  assert.ok(await page.locator('.datePopup').evaluate(popup =>
+    popup.scrollWidth <= popup.clientWidth && popup.getBoundingClientRect().right <= innerWidth))
+  await page.keyboard.press('Escape')
   await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   await page.goBack()
   await page.waitForSelector('.confirmation')

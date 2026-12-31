@@ -6,7 +6,7 @@
   .tearDate b { animation: turnDate 180ms ease-out; transform-origin: top }
   @keyframes turnDate { from { opacity: .4; transform: perspective(80px) rotateX(-58deg) } }
 }
-.cardLines { display: grid; gap: 3px; flex: 1; min-width: 0; font-size: .86rem }
+.cardLines { display: grid; gap: 3px; flex: 1; min-width: 0; font-size: var(--compact-size) }
 .cardLines.withFun { min-height: 55px; gap: 1px; align-content: center }
 .cardLines > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .cardLines > span:last-child, .cardLines .funDay + span { font-size: var(--helper-size); font-weight: 500; color: var(--muted); line-height: 1.36 }

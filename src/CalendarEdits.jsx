@@ -40,6 +40,7 @@ export function MarkDays({ data, date, end, today, commit, close, history, confi
   const [planning, setPlanning] = useState(false)
   const [from, setFrom] = useState(date)
   const [to, setTo] = useState(end || date)
+  const [draftNotes, setDraftNotes] = useState({})
   const plans = yearPlans(data)
   const planned = plannedDates(plans)
   const [schedule, setSchedule] = useState(end ? 'paid' : data.marks[date] || (planned.has(date) ? 'plan' : 'auto'))
@@ -111,7 +112,10 @@ export function MarkDays({ data, date, end, today, commit, close, history, confi
         <small>{schedule === 'plan' && `${t('calendar.availableDays')} `}{t('calendar.planImpact')}</small>
       </section>}
       {schedule === 'lieu' && <small>{t('calendar.lieuHint')}</small>}
-      {from === to && <label>{t('calendar.optionalNote')}<Input key={from} name="note" maxLength="1000" defaultValue={data.notes?.[from]} /></label>}
+      {from === to && <label>{t('calendar.optionalNote')}
+        <Input name="note" maxLength="1000" value={draftNotes[from] ?? data.notes?.[from] ?? ''}
+          onChange={event => setDraftNotes({ ...draftNotes, [from]: event.target.value })} />
+      </label>}
       {preview && <section className="impact" aria-live="polite">
         <b>{t('calendar.selected', { count: preview.count })}</b>
         {plannedOnly ? <small>{t('calendar.confirmImpact')}</small> :

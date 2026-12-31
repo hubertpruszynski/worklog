@@ -108,7 +108,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
         if (previous.current?.isConnected && !previous.current.closest('[inert]')) previous.current.focus({ preventScroll: true })
       }}
       onEscapeKeyDown={event => {
-        if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown)')) event.preventDefault()
+        if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown), input[role=combobox][aria-expanded=true]')) event.preventDefault()
       }}
       onPointerDownOutside={event => event.preventDefault()}>
     <dialog open tabIndex={-1} id={`${prefix}modal`} ref={ref} data-view={view}>
@@ -147,15 +147,16 @@ export function Confirm({ action, message, children, onConfirm, onCancel }) {
     </AlertDialogContent>
   </AlertDialog>
 }
-export function Form({ id, submit, action, children, secondary, actionsRef }) {
+export function Form({ id, submit, action, children, secondary, actionsRef, lockFields = !!actionsRef }) {
   const { errorText, t } = useLanguage()
   const messageId = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [invalid, setInvalid] = useState(null)
+  const alert = useRef(null)
   useLayoutEffect(() => {
-    if (!busy) invalid?.focus()
-  }, [busy, invalid])
+    if (!busy && error) (invalid ?? alert.current)?.focus()
+  }, [busy, invalid, error])
   function clearInvalid() {
     if (!invalid) return
     invalid.removeAttribute('aria-invalid')
@@ -196,7 +197,7 @@ export function Form({ id, submit, action, children, secondary, actionsRef }) {
       setBusy(false)
     }
   }
-  const message = <span id={messageId} role="alert">{errorText(error)}</span>
+  const message = <span id={messageId} ref={alert} tabIndex={-1} role="alert">{errorText(error)}</span>
   const label = invalid?.closest('label')
   const actions = <>
     {!label && error && message}
@@ -205,9 +206,9 @@ export function Form({ id, submit, action, children, secondary, actionsRef }) {
     {!busy && !actionsRef && secondary}
   </>
   return <form id={id} noValidate onInput={event => {
-    if (event.target === invalid && invalid.validity.valid) clearInvalid()
+    if (error.clearOn?.includes(event.target.name) || (event.target === invalid && invalid.validity.valid)) clearInvalid()
   }} onSubmit={send}>
-    {actionsRef ? <fieldset disabled={busy}>{children}</fieldset> : children}
+    {lockFields ? <fieldset disabled={busy}>{children}</fieldset> : children}
     {label && createPortal(message, label)}
     {actionsRef?.current ? createPortal(actions, actionsRef.current) : actions}
   </form>

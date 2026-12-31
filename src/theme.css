@@ -52,18 +52,25 @@ dialog[data-slot=sheet-content][open] { inset: auto 0 0; width: 100%; translate:
 .datePicker > button { width: 100%; justify-content: space-between; padding: 8px 10px; font-size: 1rem; font-weight: 400; gap: 4px; border-color: var(--field-border); white-space: nowrap }
 .datePicker > button svg { color: var(--muted) }
 @media (max-width: 420px) {
-  .datePicker > button { font-size: .88rem; padding-inline: 6px }
+  .datePicker > button { font-size: var(--compact-size); padding-inline: 6px }
   .datePicker > button svg { width: 16px }
 }
 .datePopup { width: max-content; max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); overflow: auto; overscroll-behavior: contain; padding: 0; background: var(--surface); border: 1px solid var(--line) }
+.datePopup [data-slot=calendar] { --cell-size: 36px; width: min(100vw - 18px, 17.5rem, 324px); min-width: 268px; padding: 8px }
+.datePopup .rdp-month { gap: 8px }
+.datePopup .rdp-weekday { min-width: 0; font-size: min(.8rem, 18px) }
+.datePopup .rdp-day { min-width: 0 }
+.datePopup .rdp-dropdowns { height: 100%; gap: 6px }
+.datePopup .rdp-caption_label { height: 100%; gap: 2px; padding-inline: 5px }
+.datePopup .rdp-caption_label svg { width: 14px; height: 14px }
 .datePopup nav { position: absolute; justify-content: space-between; width: 100%; inset: 0 0 auto; color: var(--ink) }
-.datePopup button { width: 36px; height: 36px; min-height: 36px; padding: 0; font-size: .88rem; font-weight: 500; border: none; background: transparent; color: var(--ink) }
+.datePopup button { width: 36px; height: 36px; min-height: 36px; padding: 0; font-size: var(--compact-size); font-weight: 500; border: none; background: transparent; color: var(--ink) }
+.datePopup .rdp-day button { width: 100%; height: auto }
 .datePopup button:hover:enabled { background: var(--hover) }
 .datePopup [data-selected] button { background: var(--brand); color: var(--lime) }
 .datePopup .rdp-month_caption { height: 36px }
 .datePopup .rdp-dropdown_root { background: var(--off); border-radius: 6px }
 .datePopup .rdp-dropdown { min-height: 0; height: 100%; padding: 0; z-index: 1 }
-.datePopup .rdp-caption_label { padding: 0 6px; gap: 3px }
 .datePopup button.clearDate { width: 100%; border-top: 1px solid var(--line); min-height: 44px; color: var(--focus) }
 @media (max-width: 600px), (max-height: 480px) {
   /* The space on either side of the field can be shorter than six weeks. */

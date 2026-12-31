@@ -1,4 +1,12 @@
 {
+  "logReviewTitle": "Review your time entry",
+  "logReviewText": "Esc closes issue suggestions without closing the editor. Fields stay locked while Jira checks the issue, so the review shows exactly what you entered.",
+  "noteDraftsTitle": "Keep notes when switching dates",
+  "noteDraftsText": "Return to a day in the open editor to pick up its unsaved note. Saving applies only the note for the selected day.",
+  "jiraSignInTitle": "Correct Jira sign-in details",
+  "jiraSignInText": "If Jira rejects your credentials, focus moves to the email or token field. Editing either field clears the message.",
+  "shortScreensTitle": "Settings and dates on small screens",
+  "shortScreensText": "Scroll through settings and save changes on short screens. The date picker fits all seven days of the week even with larger text.",
   "draftSafetyTitle": "Keep your settings draft across tabs",
   "draftSafetyText": "Switching months in another tab no longer clears your draft. Discarding changes while Jira checks your connection cancels the save.",
   "fieldErrorsTitle": "Find the field that needs attention",

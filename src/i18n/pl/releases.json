@@ -1,4 +1,12 @@
 {
+  "logReviewTitle": "Sprawdź wpis czasu przed zapisem",
+  "logReviewText": "Esc zamyka podpowiedzi zadań i pozostawia otwarty edytor. Gdy Jira sprawdza zadanie, pola są zablokowane, więc podgląd pokazuje dokładnie te dane, które wpiszesz.",
+  "noteDraftsTitle": "Notatki nie znikają po zmianie daty",
+  "noteDraftsText": "Wróć do danego dnia w otwartym edytorze, aby dokończyć notatkę. Przy zapisie uwzględnimy tylko notatkę dla wybranego dnia.",
+  "jiraSignInTitle": "Łatwiejsza poprawa danych logowania do Jiry",
+  "jiraSignInText": "Jeśli Jira odrzuci dane logowania, kursor przejdzie do pola adresu e-mail lub tokenu. Zmiana w jednym z tych pól usunie komunikat.",
+  "shortScreensTitle": "Ustawienia i daty na małych ekranach",
+  "shortScreensText": "Na niskim ekranie przewiniesz ustawienia aż do przycisku zapisu. W kalendarzu widać wszystkie siedem dni tygodnia nawet przy powiększonym tekście.",
   "draftSafetyTitle": "Szkic ustawień zostaje po zmianie miesiąca",
   "draftSafetyText": "Zmiana miesiąca w innej karcie nie usuwa już szkicu. Jeśli odrzucisz zmiany podczas sprawdzania połączenia z Jirą, Worklog anuluje zapis.",
   "fieldErrorsTitle": "Łatwiej znaleźć pole do poprawy",
