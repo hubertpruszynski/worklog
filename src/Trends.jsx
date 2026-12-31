@@ -1,13 +1,20 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Amount, Icon } from './ui.jsx'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { shift } from './month.js'
 import { workPatterns } from './trends.js'
 
-function Heatmap({ dates, go, disabled, names }) {
+function Heatmap({ dates, go, disabled, names, selected }) {
   const { t, monthName, shortDate, longDate, compact } = useLanguage()
-  const [picked, setPicked] = useState(dates.findLast(d => d.seconds > 0)?.date ?? dates[0].date)
+  const [picked, setPicked] = useState(() => dates.find(d => d.date === selected)?.date ?? dates.findLast(d => d.seconds > 0)?.date ?? dates[0].date)
+  const [largeDates, setLargeDates] = useState(() => matchMedia('(pointer: coarse)').matches)
+  const scroller = useRef(null)
+  useLayoutEffect(() => {
+    const box = scroller.current
+    const day = box.querySelector('[aria-pressed=true]').getBoundingClientRect()
+    box.scrollLeft += day.left - box.getBoundingClientRect().left + (day.width - box.clientWidth) / 2
+  }, [largeDates])
   const active = dates.find(d => d.date === picked)
   const offset = (new Date(dates[0].date).getUTCDay() + 6) % 7
   function navigate(e) {
@@ -17,9 +24,9 @@ function Heatmap({ dates, go, disabled, names }) {
     e.currentTarget.children[dates.indexOf(active) + offset + step]?.focus()
   }
   return <>
-    <div className="heatBox">
+    <div className="heatBox" data-large={largeDates} style={{ '--weeks': Math.ceil((dates.length + offset) / 7) }}>
       <div className="heatWeek">{names.map(n => <span key={n}>{n}</span>)}</div>
-      <div className="heatScroller">
+      <div className="heatScroller" ref={scroller}>
         <div className="heatMonths">{dates.filter(d => d.date.endsWith('-01')).map(d =>
           <span key={d.date}>{monthName(d.date.slice(0,7)).slice(0,3)}</span>)}</div>
         <div className="heat" role="group" aria-label={t('year.heatmap')} onKeyDown={navigate}>
@@ -35,6 +42,9 @@ function Heatmap({ dates, go, disabled, names }) {
     </div>
     <div className="row heatScale">
       <Button className="plain" disabled={disabled} onClick={() => go(picked)}>{shortDate(picked)} · {active.seconds == null ? '—' : compact(active.seconds)} <Icon name="right" /></Button>
+      <Button className="plain largeDates" aria-pressed={largeDates} onClick={() => setLargeDates(!largeDates)}>
+        <Icon name={largeDates ? 'shrink' : 'expand'} />{t('common.largeDates')}
+      </Button>
       <small>{compact(0)} <i data-level="0"/><i data-level="1"/><i data-level="2"/><i data-level="3"/><i data-level="4"/> {t('year.overEight')}</small>
     </div>
   </>
@@ -52,7 +62,7 @@ export function Patterns({ data, year, today, go, load, disabled }) {
   const peak = Math.max(1, ...months.map(m => Math.abs(m.change)))
   return <div className="patterns">
     <div className="row yearHeading"><b>{t('year.worked', { count: stats.worked })}</b><small>{t('year.streak', { count: stats.longest })}</small></div>
-    <Heatmap dates={stats.dates} go={go} disabled={disabled} names={names} />
+    <Heatmap dates={stats.dates} go={go} disabled={disabled} names={names} selected={data.selected?.[data.month]} />
     <p>{t(stats.repeatedWeekend ? 'year.repeatedWeekend' : 'year.weekendWork')}: <b>{t('year.days', { count: stats.weekend })}</b>
       {' · '}{t(stats.repeatedLeave ? 'year.repeatedLeave' : 'year.leaveWork')}: <b>{t('year.days', { count: stats.leave })}</b></p>
     {!!ranked.length && <details>

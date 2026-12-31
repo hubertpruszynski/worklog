@@ -10,6 +10,10 @@ const server = await preview({
     configurePreviewServer(server) {
       server.middlewares.use((request, response, next) => {
         if (request.url.endsWith('.bin')) archives.push(request.url.split('/').pop().slice(0, 5))
+        if (request.url.startsWith('/worklog/?status=')) {
+          response.writeHead(Number(request.url.split('=')[1]))
+          return response.end('Unavailable')
+        }
         next()
       })
     }
@@ -17,7 +21,9 @@ const server = await preview({
 })
 const browser = await chromium.launch()
 try {
-  const context = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw' })
+  const context = await browser.newContext({
+    locale: 'pl-PL', timezoneId: 'Europe/Warsaw', permissions: ['clipboard-read', 'clipboard-write']
+  })
   const page = await context.newPage()
   await page.clock.setFixedTime(new Date('2026-12-30T12:00:00+01:00'))
   await context.route('https://**/*', route => {
@@ -37,6 +43,12 @@ try {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   assert.deepEqual(archives.slice(0, 2).sort(), [`en-${month}`, `pl-${month}`])
   assert.equal(new Set(archives).size, 24)
+  const retry = await context.newPage()
+  const home = server.resolvedUrls.local[0]
+  assert.equal((await retry.goto(`${home}?status=503`)).status(), 200)
+  await retry.waitForSelector('#setup')
+  assert.equal((await retry.goto(`${home}?status=403`)).status(), 403)
+  await retry.close()
   for (const [name, value] of Object.entries({
     address: 'demo@example.org', token: 'demo', password: 'Demo-password-1', repeat: 'Demo-password-1'
   })) await page.fill(`#setup [name=${name}]`, value)
@@ -52,8 +64,73 @@ try {
     await page.waitForSelector('#commands-modal', { state: 'detached' })
   }
 
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('#syncState .syncTime').click()
+  await page.locator('[data-slot=popover-content]').filter({ hasText: 'Europe/Warsaw' }).waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('#syncState .syncTime:focus').waitFor()
+  await page.focus('#settings')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('p')
+  assert.ok(await page.locator('#settings:focus').count())
+  assert.equal(await page.locator('#planner-modal').count(), 0)
+  await page.focus('#days button.day[data-date="2026-12-01"]')
+  await page.keyboard.press('ArrowRight')
+  assert.ok(await page.locator('.day[data-date="2026-12-02"]:focus').count())
+  await page.keyboard.press('p')
+  const planner = page.locator('#panel-Year-plan')
+  await planner.locator('.yearToolbar select').selectOption('2026')
+  await planner.locator('[data-pick="2026-12-31"]').click()
+  await planner.locator('.annualList form .primary').waitFor()
+  const overflow = () => planner.evaluate(panel => panel.scrollHeight - panel.clientHeight)
+  assert.equal(await overflow(), 0, 'Year plan and booking action should fit without scrolling')
+  const largeEnough = buttons => buttons.evaluateAll(items => items.length > 0 &&
+    items.every(item => item.offsetWidth >= 24 && item.offsetHeight >= 24))
+  await planner.locator('.largeDates').click()
+  assert.ok(await largeEnough(planner.locator('[data-pick]')))
+  assert.equal(await planner.locator('[data-pick="2026-12-31"]').getAttribute('aria-pressed'), 'true')
+  await planner.locator('.largeDates').click()
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await planner.locator('.toggleSuggest').click()
+  assert.equal(await overflow(), 0, 'Suggestion filters should fit above the full year on a laptop')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  assert.ok(await planner.evaluate(panel => {
+    const edge = panel.querySelector('.annualList').getBoundingClientRect().left
+    const labels = [...panel.querySelectorAll('.annualFields label')]
+    if (labels.some(label => label.scrollWidth > label.clientWidth)) return false
+    return [...panel.querySelectorAll('[data-pick]')].every(button => {
+      const { right, height } = button.getBoundingClientRect()
+      return right <= edge && height >= parseFloat(getComputedStyle(button).fontSize)
+    })
+  }), 'Enlarged dates must fit their rows and stay clear of the totals')
+  await page.click('#planner-close')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.click('#title button')
+  await page.click('#tab-Patterns')
+  await page.locator('.heat button').nth(340).click()
+  await page.click('.heatScale .largeDates')
+  assert.ok(await largeEnough(page.locator('.heat button')))
+  assert.ok(await page.locator('.heat button').nth(340).evaluate(day => {
+    const box = day.closest('.heatScroller').getBoundingClientRect()
+    const date = day.getBoundingClientRect()
+    return day.getAttribute('aria-pressed') === 'true' && date.left >= box.left && date.right <= box.right
+  }), 'Enlarging the heatmap must keep the selected date in view')
+  await page.click('#close')
+
   await page.click('#prev')
-  await page.click('.day[data-date="2026-11-04"]')
+  await page.waitForSelector('#days.weeks6')
+  await page.locator('#days').evaluate(table => Promise.all(table.getAnimations().map(a => a.finished)))
+  const day = page.locator('.day[data-date="2026-11-04"]')
+  const position = await day.boundingBox()
+  await day.click()
+  assert.deepEqual(await day.boundingBox(), position)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight), 900)
+  const copy = page.locator('aside .copyAmount')
+  assert.equal(await copy.innerText(), '')
+  await copy.click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '12345.67')
   await page.click('#details [data-edit]')
   await page.fill('[name=note]', 'Unsaved note')
   await switchTo('en')
@@ -61,6 +138,16 @@ try {
   assert.equal(await page.inputValue('[name=note]'), 'Unsaved note')
   await page.click('#close')
   assert.equal(await page.getAttribute('#details [data-edit]', 'data-edit'), '2026-11-04')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.waitForSelector('.mobileNav button')
+  assert.ok(await page.locator('#refresh svg').isVisible(), 'Refresh needs an icon when its text is hidden outside the current month')
+  assert.ok(await page.locator('.mobileNav button').evaluateAll(buttons => buttons.every(button => {
+    const label = document.createRange()
+    label.selectNodeContents(button.lastChild)
+    return label.getClientRects().length === 1
+  })))
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   await page.click('#bell')
   await page.waitForSelector('.inboxItem')
@@ -82,6 +169,8 @@ try {
   await switchTo('pl')
   await page.waitForSelector('.cityResult:has-text("Warszawa")')
   assert.equal(await page.inputValue('[name=city]'), 'Wars')
+  const rows = await page.locator('.settingsLayout [role=tab]').evaluateAll(tabs => tabs.map(tab => tab.offsetTop))
+  assert.equal(new Set(rows.slice(1).map((top, i) => top - rows[i])).size, 1, 'Settings rows should be evenly spaced in Polish')
 
   // A stale name-only draft must not undo the contract just saved in another tab.
   await page.click('#tab-Profile')

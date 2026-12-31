@@ -30,7 +30,7 @@
   "expiryDetail": "Data wygaśnięcia: {date}",
   "share": "Sprawdź synchronizację z Share",
   "backup": "Czas na kopię zapasową",
-  "backupDetail": "W ustawieniach sprawdź sekcję „Kopia zapasowa i synchronizacja”.",
+  "backupDetail": "W ustawieniach sprawdź sekcję „Kopie i synchronizacja”.",
   "saturday": "Wolne za święto {date} · {holiday}",
   "settlement": "{month} · Przed wybraniem dnia wolnego sprawdź okres rozliczeniowy.",
   "book": "{month} · Uzgodnij termin i zaznacz dzień wolny.",

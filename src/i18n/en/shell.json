@@ -21,6 +21,7 @@
   "offline": "Offline. Reconnect to refresh.",
   "failed": "Sync failed. {message}",
   "ready": "Jira synced",
+  "syncedAt": "Synced at {time}",
   "saved": "Saved {time}",
   "snapshot": "View saved data for {month}",
   "remember": "This browser could not save your session. You’ll need your password next time.",

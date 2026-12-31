@@ -32,6 +32,7 @@ export function formatters(code) {
     shortDate, spanLabel,
     longDate: date({ weekday: 'long', day: 'numeric', month: 'long' }),
     weekday: date({ weekday: 'short' }),
+    clock: date({ timeZone: 'Europe/Warsaw', timeStyle: 'short', hourCycle: 'h23' }),
     timestamp: date({ timeZone: 'Europe/Warsaw', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })
   }
 }

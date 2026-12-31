@@ -62,7 +62,7 @@ function expandFrom(dialog, origin) {
 }
 
 export function Dialog({ view, title, close, children, origin, tools, tabs, page }) {
-  const { t } = useLanguage()
+  const { t, tabLabel } = useLanguage()
   const ref = useRef(null)
   const swipe = useRef(null)
   const motion = useRef(null)
@@ -98,6 +98,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
       <h1 id="pageTitle" tabIndex={-1}>{title}</h1>
       {tools}
     </div>
+    {tabs && view !== 'settings' && <h2 className="sr">{tabLabel(tabs[0])}</h2>}
     {content}
   </main>
   return <Modal open onOpenChange={open => { if (!open) dismiss() }}>

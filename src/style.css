@@ -22,6 +22,8 @@
   --ink: #121a1b;
   --lime: #eafcc5;
   --gray: #c8c8c8;
+  --field-border: #778684;
+  --helper-size: .825rem;
   --paper: #f8f8f8;
   --muted: #536061;
   --line: #e1e5e3;
@@ -60,6 +62,7 @@
   --off: #161f1f;
   --calendar: #141c1c;
   --gray: #657675;
+  --field-border: #92a4a1;
   --line: #394646;
   --muted: #b7c6c3;
   --hover: #314340;
@@ -146,7 +149,7 @@ main.wrap { padding: 36px 0 80px }
 code { display: inline-block; font-size: .88rem; background: var(--lime); color: var(--brand); border-radius: 5px; padding: 4px 8px; margin-bottom: 4px }
 form { display: grid; gap: 16px; min-width: 0 }
 label { display: grid; gap: 6px; font-weight: 600; font-size: .9rem; min-width: 0 }
-input, select, textarea { display: block; min-width: 0; width: 100%; padding: 8px 10px; font-weight: 400; font-size: 1rem; caret-color: var(--focus); border-color: #949d9c }
+input, select, textarea { display: block; min-width: 0; width: 100%; padding: 8px 10px; font-weight: 400; font-size: 1rem; caret-color: var(--focus); border-color: var(--field-border) }
 textarea { resize: vertical }
 select { -webkit-appearance: none; appearance: none; padding-right: 36px }
 [data-slot=native-select-wrapper] { min-width: 0; position: relative; grid-area: 2 / 1 }
@@ -171,14 +174,18 @@ small { display: block; color: var(--muted); font-size: .86rem }
 .forecast button.todayHint { display: flex; padding: 1px 0; min-height: 24px; font-size: .85rem; color: var(--focus); gap: 2px; text-align: left; justify-content: flex-start }
 .todayHint svg { width: 14px; height: 14px; flex: none }
 .paceDetails { display: grid; width: min(320px, 94vw); gap: 10px; padding: 16px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px }
-.forecast progress { display: block; margin: 8px 0; width: 100%; height: 6px; accent-color: var(--success) }
+.forecast progress { display: block; margin: 7px 0; width: 100%; height: 8px; appearance: none; border: 0; border-radius: 8px; overflow: hidden; background: var(--line) }
+.forecast progress::-webkit-progress-bar { background: var(--line) }
+.forecast progress::-webkit-progress-value { background: var(--success) }
+.forecast progress::-moz-progress-bar { background: var(--success) }
+.forecast > b { font-size: 1rem; font-variant-numeric: tabular-nums }
 .copyAmount.plain { min-height: 28px; margin: -4px 0 -4px 6px; padding: 4px; vertical-align: middle }
 .copyAmount svg { width: 16px; height: 16px }
 dd:has(.copyAmount) { position: relative }
 .copyAmount + small { position: absolute; right: 0; bottom: 100%; background: var(--ink); color: var(--paper); padding: 4px 8px; border-radius: 6px; white-space: nowrap }
 .actions { flex: 1; justify-content: flex-end }
 #thisMonth { margin-right: auto }
-#workspace { padding: 20px 0 }
+#workspace { padding: 20px 0; container-type: inline-size }
 .calendarContext { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0 16px }
 #syncState { font-size: .88rem }
 .calendarKey { display: flex; gap: 4px 8px; flex-wrap: wrap; font-size: .8rem }
@@ -209,7 +216,8 @@ dd:has(.copyAmount) { position: relative }
 }
 .layout .paper { padding: 16px 20px }
 aside { grid-column: 2; grid-row: 1 }
-.hours, .amounts > div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline }
+.hours, .amounts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; align-items: baseline }
+.hours > div:last-child, .amounts dd { margin-left: auto }
 dt { color: var(--muted); font-size: .9rem }
 dd { margin: 0; font-weight: 600 }
 .hours > div:last-child, .amounts dd { text-align: right }
@@ -267,6 +275,8 @@ button[role=checkbox][aria-checked=true] { background: #14613d; border-color: #1
 .reviewLine button.plain { margin-left: auto; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px }
 .Short, .On { color: var(--warning); --tint: var(--amber) }
 .Missing { color: var(--red); --tint: var(--missing) }
+.day.Missing { --tint: color-mix(in srgb, var(--missing) 55%, var(--surface)) }
+.day.Missing strong { color: var(--ink); font-weight: 500 }
 .reviewLine:is(.Missing,.Short) { background: var(--tint) }
 #days { --weeks: 5; --size: clamp(8px, 1vw, 16px); table-layout: fixed; border-spacing: 0; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
 #days.weeks6 { --weeks: 6 }
@@ -274,7 +284,7 @@ button[role=checkbox][aria-checked=true] { background: #14613d; border-color: #1
 #days th { font-size: .86rem; padding: 8px calc(var(--size) + 2px); text-align: left; color: var(--muted) }
 #days td { padding: 0; border-top: 1px solid var(--line); vertical-align: top }
 #days td:empty { background: var(--off) }
-#days .weekly { width: 10%; text-align: center; vertical-align: middle; font-weight: 600; font-size: .82rem; padding-inline: 4px; color: var(--muted); background: var(--off); border-left: 1px solid var(--line) }
+#days .weekly { width: 10%; text-align: center; vertical-align: middle; font-weight: 600; font-size: var(--helper-size); padding-inline: 4px; color: var(--muted); background: var(--off); border-left: 1px solid var(--line) }
 .weekly span { display: flex; justify-content: center; align-items: center; gap: 4px }
 .weekly svg { width: 15px; height: 15px }
 .met { color: var(--success) }
@@ -286,7 +296,7 @@ button.day {
 .dayTop { display: flex; align-items: center; justify-content: space-between; margin-bottom: auto }
 .dayTop svg { width: 18px; height: 18px }
 .Complete .dayTop svg, .Extra .dayTop svg { padding: 2px; background: var(--clear); color: var(--success); border-radius: 50%; stroke-width: 2.4 }
-.dayTop span { color: var(--muted); min-width: 22px; line-height: 22px; white-space: nowrap }
+.dayTop span { color: var(--muted); min-width: 22px; line-height: max(22px, 1.1em); white-space: nowrap }
 :where(.day:is(.Missing,.Short,.On):not([aria-current])) .dayTop span { color: inherit }
 .dayTop span[class] { border-radius: 5px; text-align: center; font-weight: 600; min-width: 26px }
 .day[aria-current]:where(:not(.Short,.On)) { background: var(--lime); color: var(--ink) }
@@ -298,7 +308,7 @@ button.day {
   .day[aria-current] .dayTop span { padding-inline: 5px }
   .day:not(:has(.dayTop svg)) .dayTop em { display: inline }
 }
-.day strong { font-size: 1.3rem; line-height: 1.12; letter-spacing: -.03em }
+.day strong { font-size: 1.3rem; line-height: 1.12; letter-spacing: -.03em; white-space: nowrap }
 .dayNote { font-size: .79rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .day[data-planned].Upcoming .dayNote, .plannedInfo { color: var(--plan); font-weight: 600 }
 .plannedInfo { margin-top: 6px; font-size: .9rem; justify-content: space-between; flex-wrap: wrap }
@@ -356,7 +366,9 @@ button.day:active:enabled { background: var(--clear); transition: none }
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: spin .75s linear infinite }
   .entries { animation: reveal .16s ease-out }
+  .toast, .copyAmount + [role=status], .day[aria-pressed=true] .dayTop span { animation: feedback .16s ease-out }
 }
+@keyframes feedback { from { opacity: .65; translate: 0 3px } }
 @keyframes spin { to { transform: rotate(360deg) } }
 @keyframes reveal { from { opacity: .6; transform: translateY(4px) } }
 dialog { width: min(510px, 94vw); max-width: none; max-height: 92dvh; border: none; border-radius: 16px; padding: 24px; color: inherit; overscroll-behavior: contain }
@@ -384,22 +396,21 @@ dialog[data-view=day] { width: min(800px, 94vw); padding-block: 16px 24px }
 body:has(dialog[open]) { overflow: hidden }
 .heading { margin-bottom: 18px }
 .heading h2 { font-size: 1.5rem }
-dialog[data-view=settings] { width: min(846px, 94vw); height: min(668px, 92dvh); padding: 0; overflow: hidden }
+dialog[data-view=settings] { width: min(878px, 94vw); height: min(668px, 92dvh); padding: 0; overflow: hidden }
 dialog[data-view=settings][open], [data-view=settings] #content { display: flex; flex-direction: column; min-height: 0 }
 [data-view=settings] #content { flex: 1 }
-.settingsLayout { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto }
+.settingsLayout { flex: 1; min-height: 0; display: grid; grid-template-columns: 228px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto }
 .settingsBody { grid-column: 2; grid-row: 1 / 3 }
 .settingsUpdates { grid-column: 1; grid-row: 2; padding: 4px 12px 14px; background: var(--off); border-right: 1px solid var(--line); border-top: 1px solid var(--line) }
-.settingsUpdates > div { display: flex; align-items: center; justify-content: space-between; font-size: .83rem; color: var(--muted) }
-.settingsUpdates .newsLink { padding-inline: 4px; font-size: .84rem; color: var(--ink) }
+.settingsUpdates > div { display: flex; align-items: center; justify-content: space-between; font-size: var(--helper-size); color: var(--muted) }
+.settingsUpdates .newsLink { padding-inline: 4px; font-size: var(--helper-size); color: var(--ink) }
 .settingsUpdates #checkUpdates { width: 100%; padding-inline: 5px; font-size: .87rem }
 .settingsUpdates small:not(:empty) { margin-top: 6px }
 .settingsUpdates small:empty { display: none }
 .settingsLayout [role=tablist] { flex-direction: column; margin: 0; padding: 16px 12px; gap: 4px; background: var(--off); border: 0; border-right: 1px solid var(--line); overflow-y: auto }
-.settingsLayout button[role=tab].plain { flex: none; justify-content: flex-start; padding-inline: 14px; color: var(--ink); font-weight: 500; font-size: .96rem }
+.settingsLayout button[role=tab].plain { flex: none; justify-content: flex-start; text-align: start; padding-inline: 14px; color: var(--ink); font-weight: 500; font-size: .96rem }
 .settingsLayout button[role=tab][aria-selected=true].plain { color: var(--brand); background: var(--lime); font-weight: 600 }
 .settingsLayout [role=tab][aria-selected=true]::after { display: none }
-.settingsLayout #tab-Backup-\&-sync { margin-top: 16px }
 .settingsBody, .settingResults { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 24px 30px 28px }
 .settingsBody > h2 { margin: 0 0 20px; font-size: 1.3rem }
 .settingsBody > section > details > summary { min-height: 54px }
@@ -455,8 +466,8 @@ dialog[data-view=mark] .heading { position: static; margin-top: 0; padding-top: 
 .shortcuts { font-size: .9rem; margin-top: 8px }
 .shortcuts div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: clamp(3px, 1.5dvh - 7px, 6px) 0 }
 .shortcuts div + div { border-top: 1px solid var(--line) }
-.shortcuts dd { white-space: nowrap; font-size: .82rem; font-weight: 400; margin: 0 }
-kbd { display: inline-block; font: 600 .82rem/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; min-width: 26px; padding-inline: 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--off); text-align: center }
+.shortcuts dd { white-space: nowrap; font-size: var(--helper-size); font-weight: 400; margin: 0 }
+kbd { display: inline-block; font: 600 var(--helper-size)/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; min-width: 26px; padding-inline: 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--off); text-align: center }
 #preferences [role=tabpanel] { display: grid; gap: 18px }
 #preferences > button { position: sticky; bottom: 0; z-index: 1 }
 #panel-Jira small { margin-top: -12px }
@@ -507,14 +518,14 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
 .closingSteps { display: flex; justify-content: space-between; gap: 4px; margin: -8px -6px 16px }
 .closingSteps button { color: var(--muted); font-weight: 500; padding-inline: 6px }
 .closingSteps button:disabled { opacity: 1 }
-.closingSteps button > span { display: grid; place-items: center; width: 24px; height: 24px; font-size: .82rem; background: var(--hover); border-radius: 50% }
+.closingSteps button > span { display: grid; place-items: center; width: 24px; height: 24px; font-size: var(--helper-size); background: var(--hover); border-radius: 50% }
 .closingSteps button:has(svg) { color: var(--success) }
 .closingSteps button:has(svg) > span { background: var(--clear) }
 .closingSteps [aria-current] { color: var(--ink); font-weight: 700 }
 .closingSteps [aria-current] > span { background: var(--ink); color: var(--surface) }
 .closingHeading { justify-content: space-between; margin-bottom: 16px }
 .closingHeading h3 { margin: 0; font-size: 1.12rem; letter-spacing: -.02em; outline: 0 }
-.closingHeading small { font-size: .84rem }
+.closingHeading small { font-size: var(--helper-size) }
 #panel-Summary { padding-bottom: 16px }
 .invoiceLink .row { justify-content: space-between; gap: 0 }
 .invoiceApp { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; overflow-wrap: anywhere; max-width: 100% }
@@ -593,7 +604,7 @@ details + details { border-top: 0 }
   #days:not(.weeks6) button.day { padding-block: 8px }
   .day strong { font-size: 1.15rem }
   .dayNote { font-size: .76rem }
-  .forecast small { font-size: .81rem }
+  .forecast small { font-size: var(--helper-size) }
   .forecast { line-height: 1.35 }
   .entries { margin-top: 6px }
   #summary { min-height: 44px }
@@ -635,7 +646,7 @@ details + details { border-top: 0 }
   .reviewLine span { display: block; margin-left: 0 }
   #days { --size: 4px }
   #days th { text-align: center; font-size: .78rem }
-  button.day { min-height: 64px; text-align: center; padding: 6px 2px; font-size: .82rem }
+  button.day { min-height: 64px; text-align: center; padding: 6px 2px; font-size: var(--helper-size) }
   .dayTop { justify-content: center }
   .dayTop span, .dayTop span[class] { min-width: 19px }
   .dayTop { gap: 2px }
@@ -675,7 +686,7 @@ details + details { border-top: 0 }
   summary:has(small) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 8px; padding: 8px 0 }
   summary small { margin: 0; grid-row: 2 }
   summary small + svg:last-child { grid-column: 2; grid-row: 1 / 3 }
-  .ledger { font-size: .81rem }
+  .ledger { font-size: var(--helper-size) }
   .ledger :is(td,th) { padding-inline: 2px }
   .month h1 button { gap: 4px }
 }
@@ -689,8 +700,22 @@ details + details { border-top: 0 }
   .bar { gap: 6px }
   nav button:not([aria-label]) svg { display: none }
   .month h1 { font-size: 1.25rem }
-  .actions:has(#thisMonth) :is(#mark,#refresh) svg { display: none }
   .day strong { font-size: .78rem }
+}
+/* Text-only zoom can leave a desktop viewport too narrow for the sidebar. */
+@media (min-width: 961px) {
+  @container (max-width: 56rem) {
+    .layout { grid-template-columns: minmax(0, 1fr) }
+    .sidePanel { contain: none }
+  }
+}
+@container (max-width: 42rem) {
+  #days .weekly, #days .dayTop em { display: none }
+  #days { --size: 4px; min-width: 18rem }
+  .monthSheet { overflow-x: auto }
+}
+@container (max-width: 30rem) {
+  #days .day strong { font-size: .85rem }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important }
@@ -710,6 +735,9 @@ details + details { border-top: 0 }
 .actions button[aria-pressed], header nav button:has(> svg:only-child) { width: 44px; padding: 0; flex: none }
 .actions [aria-pressed=true] { border-color: var(--focus); background: var(--clear) }
 #syncState button.plain { min-height: 24px; padding: 0 6px; text-decoration: underline }
+#syncState button.syncTime { padding-inline: 0; color: inherit; font: inherit; gap: 4px; text-decoration: none }
+#syncState .syncTime svg { width: 14px; height: 14px }
+#syncState .syncTime:is(:hover,[aria-expanded=true]) { color: var(--focus) }
 .headingTotals, .command, .checklist > div { justify-content: space-between }
 .finder { flex-wrap: nowrap; min-height: 48px; margin-bottom: 12px }
 .finder input { flex: 1 }
@@ -766,7 +794,7 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
 @media (max-width: 1190px) {
   .actions { gap: 5px }
   .actions button { padding-inline: 8px }
-  .actions:has(#thisMonth) :is(#mark,#refresh) svg { display: none }
+  .actions:where(:has(#thisMonth)) :is(#mark,#refresh) svg { display: none }
 }
 @media (min-width: 961px) and (max-width: 1110px) {
   .actions:has(.invoiceDue) button.invoiceDue { max-width: 160px; padding-block: 2px }
@@ -776,7 +804,7 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   .actions :is(#mark,#refresh) svg { display: none }
 }
 @media (max-width: 400px) {
-  .actions button { padding-inline: 5px; font-size: .84rem }
+  .actions button { padding-inline: 5px; font-size: var(--helper-size) }
   .actions #refresh:has(span), nav :is(#settings,#lock) { flex: none; width: 44px; padding: 0 }
   .actions #refresh:has(span) svg, nav :is(#settings,#lock) svg { display: block }
   .actions #refresh span, nav button span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
@@ -785,6 +813,7 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   .bar:has(nav) { justify-content: space-between; column-gap: 24px }
 }
 .toast { display: flex; align-items: center; gap: 16px; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); border-radius: 10px; padding: 10px 16px; width: max-content; max-width: 95vw }
+.toast > div { display: flex; align-items: center; gap: 8px }
 .toast button { color: var(--ink) }
 .toastViewport { margin: 0; padding: 0; list-style: none }
 .command { width: 100%; margin-top: 4px; text-align: left }
@@ -815,7 +844,7 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   dialog[data-view=year] { padding-block: 8px }
   [data-view=year] .heading { padding-top: 8px; margin-top: -8px; top: -8px }
   [data-view=year] [role=tablist] { margin-bottom: 8px }
-  [data-view=year] small { font-size: .81rem; line-height: 1.35 }
+  [data-view=year] small { font-size: var(--helper-size); line-height: 1.35 }
   .scroll button.plain { min-height: 25px }
   .yearStats { margin-top: 6px; padding-top: 6px }
 }
@@ -840,7 +869,7 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   nav button { font-size: .86rem }
   nav { gap: 4px }
   .actions:has(#thisMonth) { gap: 4px }
-  .actions:has(#thisMonth) button { font-size: .84rem; padding-inline: 5px }
+  .actions:has(#thisMonth) button { font-size: var(--helper-size); padding-inline: 5px }
 }
 @media (min-width: 401px) and (max-width: 470px) {
   nav :is(#settings,#lock) svg { display: none }
@@ -866,7 +895,8 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   .settingsUpdates small { grid-column: 1 / -1 }
   .settingsUpdates #checkUpdates { width: auto; max-width: 142px; padding-inline: 8px; font-size: .8rem }
   .settingsUpdates .newsLink { font-size: .8rem; padding: 0 }
-  .settingsLayout [role=tablist], .settingsBody > h2 { display: none }
+  .settingsLayout [role=tablist] { display: none }
+  .settingsBody > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0 }
   .settingsPicker { display: grid; gap: 0; padding: 0 16px 12px; border-bottom: 1px solid var(--line) }
   .settingsPicker [role=combobox] { justify-content: space-between; width: 100%; font-weight: 600 }
   [data-view=settings] .heading { border: 0; padding: 12px 10px 12px 16px }
@@ -915,14 +945,14 @@ button.openDay { display: none }
   button.openDay { display: flex; width: 100%; margin-top: 8px; touch-action: pan-x pinch-zoom }
   .openDay svg { transform: rotate(180deg) }
   dialog[open] > .heading { touch-action: pan-x pinch-zoom }
-  .toastViewport { bottom: var(--dock) }
+  .toast { bottom: calc(var(--dock) + 10px) }
 }
 @media screen {
   :root { --dock: calc(66px + env(safe-area-inset-bottom)) }
   :root:has(.mobileNav) { scroll-padding-bottom: var(--dock) }
   .mobileNav { display: flex; position: fixed; bottom: 0; inset-inline: 0; z-index: 20; height: var(--dock); gap: 2px;
     background: var(--surface); border-top: 1px solid var(--line); padding: 5px 5px calc(5px + env(safe-area-inset-bottom)) }
-  .mobileNav button { height: 100%; padding: 2px; min-width: 44px; flex: 1 1 auto; flex-direction: column; font-size: .75rem; color: var(--muted);
+  nav.mobileNav button { height: 100%; padding: 2px; min-width: 44px; flex: 1 1 auto; flex-direction: column; font-size: .75rem; color: var(--muted);
     gap: 2px; border: 0; background: transparent; letter-spacing: -.01em; white-space: normal; line-height: 1.15; overflow-wrap: anywhere }
   .mobileNav button:hover:enabled { background: var(--hover) }
   .mobileNav button[aria-current]:enabled { background: var(--lime); color: var(--brand) }
@@ -950,7 +980,7 @@ button.openDay { display: none }
 }
 @media screen and (max-width: 359px) {
   .bar:has(nav) .brand { flex-direction: column; gap: 4px }
-  .mobileNav button { font-size: .7rem }
+  nav.mobileNav button { font-size: .7rem }
 }
 #language { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 4px }
 #language button { min-height: 44px; padding-inline: 16px }
@@ -1000,5 +1030,5 @@ button.openDay { display: none }
 .tripWeather th, .tripWeather td { text-align: right; padding-block: 8px; border-bottom: 1px solid var(--line) }
 .tripWeather th:first-child { text-align: left }
 .tripWeather table { border-collapse: collapse; width: 100%; font-size: .85rem; margin-bottom: 16px }
-.weatherStats { display: flex; justify-content: space-between; gap: 8px; background: var(--clear); font-size: .82rem; padding: 12px; border-radius: 10px; margin: 16px 0 }
+.weatherStats { display: flex; justify-content: space-between; gap: 8px; background: var(--clear); font-size: var(--helper-size); padding: 12px; border-radius: 10px; margin: 16px 0 }
 .weatherStats b { display: block; font-size: 1.08rem }

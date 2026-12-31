@@ -1,4 +1,5 @@
 {
+  "largeDates": "Większe pola",
   "language": "Język",
   "switchLanguage": "Zmień język na {name}",
   "saveFailed": "Nie udało się zapisać języka. Spróbuj ponownie.",
@@ -21,7 +22,7 @@
   "tabCalendar": "Kalendarz",
   "tabDaycard": "Karta dnia",
   "tabReminders": "Przypomnienia",
-  "tabBackupsync": "Kopia zapasowa i synchronizacja",
+  "tabBackupsync": "Kopie i synchronizacja",
   "tabHelp": "Pomoc",
   "tabYearplan": "Plan roczny",
   "tabFinddates": "Znajdź termin",

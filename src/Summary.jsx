@@ -58,7 +58,7 @@ function CopyField({ field, text }) {
   return <>
     <Button className="plain copyAmount" aria-label={label} title={label} onClick={copy}>
       <Icon name={feedback === 'billing.copied' ? 'check' : 'duplicate'} />
-      <small lang={field === 'Month' ? 'en' : undefined}>{text}</small>
+      {field !== 'Amount' && <small lang={field === 'Month' ? 'en' : undefined}>{text}</small>}
     </Button>
     {feedback && <small role="status">{t(feedback)}</small>}
   </>

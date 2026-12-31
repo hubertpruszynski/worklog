@@ -49,7 +49,7 @@ input[data-slot=command-input] { border: none; box-shadow: none; outline: none; 
 [data-slot=command-shortcut] { letter-spacing: normal; color: inherit }
 dialog[data-slot=sheet-content][open] { inset: auto 0 0; width: 100%; translate: none; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)) }
 .datePicker { display: block; min-width: 0 }
-.datePicker > button { width: 100%; justify-content: space-between; padding: 8px 10px; font-size: 1rem; font-weight: 400; gap: 4px; border-color: #949d9c; white-space: nowrap }
+.datePicker > button { width: 100%; justify-content: space-between; padding: 8px 10px; font-size: 1rem; font-weight: 400; gap: 4px; border-color: var(--field-border); white-space: nowrap }
 .datePicker > button svg { color: var(--muted) }
 @media (max-width: 420px) {
   .datePicker > button { font-size: .88rem; padding-inline: 6px }

@@ -21,6 +21,7 @@
   "offline": "Brak internetu. Połącz się z siecią, aby odświeżyć dane.",
   "failed": "Synchronizacja nie powiodła się. {message}",
   "ready": "Zsynchronizowano z Jira",
+  "syncedAt": "Zsynchronizowano o {time}",
   "saved": "Zapisano: {time}",
   "snapshot": "Pokaż zapisane dane: {month}",
   "remember": "Przeglądarka nie zapisała sesji. Następnym razem wpisz hasło.",

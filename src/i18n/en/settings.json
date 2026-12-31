@@ -138,7 +138,7 @@
   "trusted": "Signed in until you click Lock",
   "thisTab": "This tab only",
   "shortcuts": "Keyboard shortcuts",
-  "shortcutsHint": "Use these on the calendar when you’re not typing in a field.",
+  "shortcutsHint": "Single keys and arrows work when a calendar date has focus. Quick actions work anywhere.",
   "quickActions": "Open Quick actions",
   "find": "Find worklogs and filter days",
   "yearSearch": "Search worklogs across the year",

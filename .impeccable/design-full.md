@@ -42,7 +42,7 @@ Use the ink masthead and lime mark. Reserve lime on the sheet for today and the 
 
 ## Typography
 
-Use Helvetica Neue with Helvetica and Arial fallbacks. Set tabular figures and right-align hours and totals. Keep issue titles and the email preview in the interface font. Wrap long text.
+Use Helvetica Neue with Helvetica and Arial fallbacks. Use `--helper-size` (0.825rem) for secondary labels, keyboard hints and compact controls. Keep time values on one line, with tabular figures and right-aligned totals. Keep issue titles and the email preview in the interface font. Wrap long text.
 
 ## Layout
 
@@ -50,7 +50,7 @@ Center the sheet at up to 1504 px. Place the deficit and next exception above th
 
 Keep the optional day card between totals and entries on desktop. Use a small lime date tile beside the name day and weather. Reserve one extra line when fun holidays are enabled so changing dates never moves the entries. Turn only the date number on selection and skip the motion when reduced motion is requested.
 
-Align logged time along the bottom of each week. Let the date and status icon lead each cell, with captions reserved for exceptions. Keep the full schedule and holiday name in the day panel and the accessible label. Search replaces the status bar with a query, filter and matching totals. Dim unrelated dates in place. Keep sync progress and cancellation visible while cached entries are on screen. Show the impact of a calendar change before saving and offer Undo afterward.
+Align logged time along the bottom of each week. Let the date and status icon lead each cell, with captions reserved for exceptions. Use the visible text as the accessible name. Keep the full schedule and holiday name in the day panel and the accessible description. Search replaces the status bar with a query, filter and matching totals. Dim unrelated dates in place. Keep sync progress and cancellation visible while cached entries are on screen. Show the impact of a calendar change before saving and offer Undo afterward.
 
 ## Elevation & Depth
 
@@ -86,7 +86,7 @@ In finished years, use Recap for one highlight at a time: an oversized lime valu
 
 Show Plan leave above the month by default. Across Find dates and Long weekends, align days off and leave cost in separate columns. Show one selected break beside the list, with a calendar distinguishing new paid days from existing time off. Stack the list above the calendar and collapse the search period on narrow screens.
 
-Year plan is the home for both saved and new plans. Keep dates stationary as the selection changes. Share a single key across the month, year and break previews: confirmed time off (green) takes precedence over planned (solid blue), suggested (dashed blue), holiday (amber), long weekend (teal) and school break (violet), in that order. Use faint tints and lighter type for the last three: they are calendar hints, not leave selections. Keep a violet dot on overlapping school dates. Explain confirmed leave on the date itself. In the month grid, color the date number independently of the worklog status, and name school breaks in day details and the accessible label.
+Year plan is the home for both saved and new plans. Keep dates stationary as the selection changes. Share a single key across the month, year and break previews: confirmed time off (green) takes precedence over planned (solid blue), suggested (dashed blue), holiday (amber), long weekend (teal) and school break (violet), in that order. Use faint tints and lighter type for the last three: they are calendar hints, not leave selections. Keep a violet dot on overlapping school dates. Explain confirmed leave on the date itself. In the month grid, color the date number independently of the worklog status, and name school breaks in day details and the accessible description.
 
 Show suggestion filters only after Suggest. Preview on hover, focus or tap. Keep Apply distinct from saving and booking. On phones, show the exact suggested dates and keep the count and Review action visible while scrolling. Expose Confirm leave from the calendar and planner.
 

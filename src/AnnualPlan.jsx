@@ -73,6 +73,7 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
   const [summer, setSummer] = useState(initial?.summer ?? '')
   const [selection, select] = useState(initial?.dates ?? [])
   const [suggesting, setSuggesting] = useState(false)
+  const [largeDates, setLargeDates] = useState(() => matchMedia('(pointer: coarse)').matches)
   const [highlight, setHighlight] = useState('')
   const [hovered, setHovered] = useState('')
   const [extras, setExtras] = useState(initial?.off ?? {})
@@ -184,12 +185,17 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
       <Button className="toggleSuggest" aria-expanded={suggesting} aria-controls={suggesting ? 'suggestions' : undefined}
         onClick={() => showSuggestions(!suggesting)}>{suggesting ? t('planner.back') : t('planner.suggest')}</Button>
     </div>
-    <CalendarKey className="yearKey" />
+    <div className="yearLegend">
+      <CalendarKey className="yearKey" />
+      <Button className="plain largeDates" aria-pressed={largeDates} onClick={() => setLargeDates(!largeDates)}>
+        <Icon name={largeDates ? 'shrink' : 'expand'} />{t('common.largeDates')}
+      </Button>
+    </div>
     {carry && year === +today.slice(0, 4) && <small className="Short">{t('planner.carry', { count: carry.left, deadline: shortDate(carry.deadline) })}</small>}
-    <div className="annualResult">
+    <div className="annualResult" data-large={largeDates}>
         <YearGrid {...{year, today, marks: data.marks, paid, days, off, toggle, excess, periods, preview, confirming, logged, options, relocate, moving, setMoving, showSaturday}} />
         <div className="annualList">
-          <h3 role="status" id="planTotals" tabIndex={-1}>{days.size ? t('planner.total', { count: days.size, paid: dates.length }) : t('planner.noDates')}</h3>
+          <h3 aria-live="polite" id="planTotals" tabIndex={-1}>{days.size ? t('planner.total', { count: days.size, paid: dates.length }) : t('planner.noDates')}</h3>
           {moving && <Button className="plain" onClick={() => setMoving('')}>{t('planner.newStart')} · {t('common.cancel')}</Button>}
           <small>{[valid && excess <= 0 && t('planner.available', { count: -excess }), valid && excess <= 0 && +reserve > 0 && t('planner.reserved', { count: +reserve }), data.planDrafts?.[year] && !unchanged && t('planner.draft')].filter(Boolean).join(' · ')}</small>
           {conflicts.length > 0 && <small className="danger">{t('planner.conflicts', { dates: dateList(conflicts.sort()) })}</small>}

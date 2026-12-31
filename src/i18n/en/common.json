@@ -1,4 +1,5 @@
 {
+  "largeDates": "Larger cells",
   "language": "Language",
   "switchLanguage": "Switch language to {name}",
   "saveFailed": "Couldn’t save your language. Try again.",

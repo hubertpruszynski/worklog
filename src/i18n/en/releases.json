@@ -1,4 +1,12 @@
 {
+  "plannerLayoutTitle": "More room for leave planning",
+  "plannerLayoutText": "The year plan keeps the booking button in view on laptops. Enlarge the dates in the planner or activity heatmap for easier selection. Larger dates are on by default on touchscreens.",
+  "monthProgressTitle": "Hours left at a glance",
+  "monthProgressText": "The monthly balance highlights the hours remaining. Missing entries use a lighter tint and keep their warning icon. The invoice amount appears once and still copies with a decimal point.",
+  "calendarControlsTitle": "Calendar controls on phones and keyboards",
+  "calendarControlsText": "Refresh stays visible on narrow screens. Select today’s sync time to see the full timestamp. Single-key shortcuts now work only when a date has focus. Open quick actions anywhere with ⌘K or Ctrl+K.",
+  "cachedStartupTitle": "Open Worklog during a temporary outage",
+  "cachedStartupText": "If the hosting server is temporarily unavailable, Worklog can open the copy already saved on this device.",
   "languagesTitle": "Worklog in English and Polish",
   "languagesText": "Worklog starts in your browser’s language and remembers your choice for each profile. Switch in Settings → Profile or with ⌘K / Ctrl+K. Jira entries stay in their original language. The accounting email and both TSV reports stay in English.",
   "bilingualSearchTitle": "Search in either language",

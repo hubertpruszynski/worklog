@@ -8,7 +8,7 @@ import { deviceWarning } from './share.js'
 import { personalEvents } from './almanac.js'
 
 export function Alerts({ data, today, cloud, setDialog, openRecap, go }) {
-  const { t, monthName, shortDate, timestamp, locale, warningText, deviceName } = useLanguage()
+  const { t, monthName, shortDate, timestamp, clock, warningText, deviceName } = useLanguage()
   const currentMonth = today.slice(0, 7)
   const otherDevice = data.share && cloud.devices.find(d => deviceWarning(d, today))
   const carry = carriedLeave(data, today)
@@ -33,7 +33,7 @@ export function Alerts({ data, today, cloud, setDialog, openRecap, go }) {
       <Button className={`plain ${cloud.conflict || cloud.error || cloud.warning ? 'Short' : ''}`} title={t('shell.lastSync', { time: timestamp(data.share.lastSync) })}
         onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>{cloud.conflict ? t('shell.compare') : cloud.error || cloud.warning ? t('shell.check')
           : cloud.filling ? t('shell.filling', { month: monthName(cloud.filling) }) : cloud.busy ? t('shell.syncing') : !navigator.onLine ? t('shell.shareOffline') :
-            `Share · ${localDay(data.share.lastSync) === today ? new Date(data.share.lastSync).toLocaleTimeString(locale, { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit' }) : timestamp(data.share.lastSync)}`}</Button>
+            `Share · ${localDay(data.share.lastSync) === today ? clock(data.share.lastSync) : timestamp(data.share.lastSync)}`}</Button>
       : data.backupReminder && !snoozed(data, 'backup', today) && Date.now() - Math.max(data.lastBackup || 0, data.share?.lastSync || 0) >= 30 * 86400000 &&
         <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>{t('shell.backup')}</Button>}
   </>

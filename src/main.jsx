@@ -3,11 +3,12 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Command, CommandInput, CommandList, CommandItem, CommandEmpty, CommandShortcut } from '@/components/ui/command'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Toast } from '@/components/ui/toast'
 import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
 import { LanguageProvider, keywords, useLanguage } from './i18n/LanguageProvider.jsx'
 import { languages, normalize } from './i18n/languages.js'
-import { Bell } from 'lucide-react'
+import { Bell, Command as CommandIcon } from 'lucide-react'
 import { Inbox } from './Inbox.jsx'
 import { PageMemory, PullRefresh } from './Mobile.jsx'
 import { noticeList, snoozed } from './notices.js'
@@ -21,7 +22,7 @@ import { Simulator, Summary, Totals } from './Summary.jsx'
 import { Forecast, Overview } from './Overview.jsx'
 import { useInvoices } from './Invoices.jsx'
 import { AmountVisibility, Dialog, Icon } from './ui.jsx'
-import { shift, contractAt, report, undoCalendar, hoursCheckDue } from './month.js'
+import { localDay, shift, contractAt, report, undoCalendar, hoursCheckDue } from './month.js'
 import { locks, profiles, remember, touchSession } from './vault.js'
 import { previousBalance, snapshotFor } from './insights.js'
 import { useWorklog } from './useWorklog.js'
@@ -97,7 +98,7 @@ function Header({ name, settings, lock, update, commands, full, toggleFull, priv
           <Tool className="fullToggle" title={`${label} (${full ? 'Esc' : 'F'})`} aria-label={label} onClick={toggleFull}>
             <Icon name={full ? 'shrink' : 'expand'} />
           </Tool>
-          <Tool title={`${t('shell.actions')} (⌘ K / Ctrl K)`} aria-label={t('shell.actions')} onClick={commands}><Icon name="search" /></Tool>
+          <Tool title={`${t('shell.actions')} (⌘ K / Ctrl K)`} aria-label={t('shell.actions')} onClick={commands}><CommandIcon aria-hidden="true" /></Tool>
           <Tool id="settings" title={t('shell.settings')} onClick={settings}><Icon name="tune" /><span>{t('shell.settings')}</span></Tool>
           <Tool id="lock" title={t('shell.lock')} onClick={lock}><Icon name="padlock" /><span>{t('shell.lock')}</span></Tool>
         </nav>
@@ -106,8 +107,9 @@ function Header({ name, settings, lock, update, commands, full, toggleFull, priv
   </header>
 }
 
-function SyncState({ sync, snapshot, known, select, alerts }) {
-  const { t, timestamp, monthName, errorText } = useLanguage()
+function SyncState({ sync, snapshot, known, select, alerts, today }) {
+  const { t, timestamp, clock, monthName, errorText } = useLanguage()
+  const current = known && sync.state === 'ready' && localDay(snapshot.time) === today
   const notes = {
     disconnected: sync.remote ? t('shell.remote') : t('shell.disconnected'),
     loading: errorText(sync.message) || t('shell.loading'), offline: t('shell.offline'),
@@ -115,9 +117,18 @@ function SyncState({ sync, snapshot, known, select, alerts }) {
   }
   return <div id="syncState" role="status" className={sync.state === 'failed' ? 'danger' : ''}>
     {sync.state === 'loading' && <span className="spinner" />}
-    {notes[sync.state]}
+    {current ? <Popover>
+      <PopoverTrigger asChild><Button className="plain syncTime">
+        {t('shell.syncedAt', { time: clock(snapshot.time) })}<Icon name="down" />
+      </Button></PopoverTrigger>
+      <PopoverContent className="paceDetails" align="start" aria-label={t('shell.ready')}>
+        <b>{t('shell.ready')}</b>{timestamp(snapshot.time)} · Europe/Warsaw
+      </PopoverContent>
+    </Popover> : <>
+      {notes[sync.state]}
+      {known && ` · ${sync.state === 'ready' ? timestamp(snapshot.time) : t('shell.saved', { time: timestamp(snapshot.time) })}`} · Europe/Warsaw
+    </>}
     {alerts}
-    {known && ` · ${sync.state === 'ready' ? timestamp(snapshot.time) : t('shell.saved', { time: timestamp(snapshot.time) })}`} · Europe/Warsaw
     {!known && snapshot && sync.state !== 'loading' && <Button className="plain" id="saved" onClick={() => select(snapshot.month)}>
       {t('shell.snapshot', { month: monthName(snapshot.month) })}
     </Button>}
@@ -195,7 +206,7 @@ function Dashboard({ session, updates, reset, worklog }) {
   const cloud = useShare(data, commit, !!dialog, available, sync.state, disconnectRemote)
   const [commands, setCommands] = useState(false)
   const [toast, setToast] = useState(session.rememberFailed
-    ? { text: 'shell.remember' }
+    ? { text: 'shell.remember', warning: true }
     : null)
   async function save(patch, silent = false) {
     const updated = await commit(patch)
@@ -222,11 +233,11 @@ function Dashboard({ session, updates, reset, worklog }) {
       applyTheme()
     }
   }, [data.theme])
-  function dismissNews() {
-    setNews([])
+  async function dismissNews() {
     if (data.seenRelease !== __RELEASE__) {
-      commit({ seenRelease: __RELEASE__ }).catch(e => setError(e))
+      await commit({ seenRelease: __RELEASE__ }).catch(e => setError(e))
     }
+    setNews([])
   }
   function toggle() {
     commit({ hideAmounts: !data.hideAmounts }).catch(e => setError(e))
@@ -309,7 +320,7 @@ function Dashboard({ session, updates, reset, worklog }) {
         return
       }
       const run = full && e.key === 'Escape' ? () => setFull(false)
-        : e.metaKey || e.ctrlKey ? null
+        : e.metaKey || e.ctrlKey || !e.target.matches('#days button.day') ? null
         : actions.find(([, , key]) => key === e.key.toUpperCase())?.[1]
       if (run) { e.preventDefault(); run() }
     }
@@ -372,7 +383,7 @@ function Dashboard({ session, updates, reset, worklog }) {
         </div>
       </div>}
       <Days key={month} todayView={onToday} available={available} direction={direction} result={result} known={known} today={today} period={period} edit={edit} confirmLeave={confirmLeave} sync={sync.state} write={write}
-        syncStatus={<SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} />}
+        syncStatus={<SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} today={today} />}
         data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
         <aside key="totals" className="paper">
           <div className="row headingTotals"><h2>{t('shell.totals')}</h2><small>{record?.closed ? t('shell.closed') : record?.sent ? t('shell.submitted') : ''}</small></div>
@@ -402,7 +413,9 @@ function Dashboard({ session, updates, reset, worklog }) {
     {dialog?.view === 'summary' && <Summary page={pageBack} key={month} data={data} snapshot={snapshot} go={go} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
     {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
     {commands && <Commands actions={actions} close={() => setCommands(false)} />}
-    {toast && !dialog && <Toast key={toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>{t(toast.text, toast.params)}</Toast>}
+    {toast && !dialog && <Toast key={toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>
+      <Icon name={toast.warning ? 'alert' : 'check'} />{t(toast.text, toast.params)}
+    </Toast>}
   </PageMemory></AmountVisibility>
 }
 

@@ -9,14 +9,14 @@
 .cardLines { display: grid; gap: 3px; flex: 1; min-width: 0; font-size: .86rem }
 .cardLines.withFun { min-height: 55px; gap: 1px; align-content: center }
 .cardLines > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.cardLines > span:last-child, .cardLines .funDay + span { font-size: .84rem; font-weight: 500; color: var(--muted); line-height: 18px }
+.cardLines > span:last-child, .cardLines .funDay + span { font-size: var(--helper-size); font-weight: 500; color: var(--muted); line-height: 1.36 }
 .cardLines svg { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px }
 .funDay svg, .occasions svg { color: var(--focus); margin-right: 5px }
 .occasions { margin-bottom: 22px }
 .occasions ul { margin: 6px 0 0; list-style: none; padding: 0; overflow-wrap: anywhere }
 .occasions li:first-child { font-weight: 600 }
 .occasions li + li { margin-top: 4px; font-size: .9rem }
-.nameLabel { font-size: .84rem; font-weight: 500; color: var(--muted) }
+.nameLabel { font-size: var(--helper-size); font-weight: 500; color: var(--muted) }
 .cardLines > span > span + span { margin-left: 10px }
 dialog[data-view=dayCard] { width: min(468px, 94vw); overflow: hidden; padding-block: 18px }
 dialog[data-view=dayCard][open] { display: flex; flex-direction: column }
@@ -47,7 +47,7 @@ dialog[data-view=dayCard][open] { display: flex; flex-direction: column }
 .cityResult small { display: block; font-weight: 400 }
 .onThisDay { margin-bottom: 22px }
 .onThisDay .row { justify-content: space-between; margin: -7px -8px 0 0 }
-.onThisDay button { font-size: .83rem; gap: 5px }
+.onThisDay button { font-size: var(--helper-size); gap: 5px }
 .onThisDay svg { width: 15px; height: 15px }
 .onThisDay p { margin: 5px 0 7px; line-height: 1.45 }
 .onThisDay strong { margin-right: 4px }

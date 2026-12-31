@@ -42,6 +42,12 @@ self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
     .filter(key => key.startsWith(prefix) && key !== version).map(key => caches.delete(key)))))
 })
+async function navigation(request) {
+  const response = await fetch(request, { cache: 'no-cache' }).catch(() => null)
+  if (response && ![500, 502, 503, 504].includes(response.status)) return response
+  const cache = await caches.open(version)
+  return await cache.match(assets[0]) || response || Response.error()
+}
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return
   const url = new URL(event.request.url)
@@ -50,8 +56,7 @@ self.addEventListener('fetch', event => {
   if (!assets.includes(asset)) return
   if (asset === assets[0] && event.request.mode === 'navigate') {
     // The online HTML points to the latest hashed assets, even while an update waits.
-    event.respondWith(fetch(event.request, { cache: 'no-cache' })
-      .catch(() => caches.open(version).then(cache => cache.match(asset))))
+    event.respondWith(navigation(event.request))
     return
   }
   event.respondWith(caches.open(version).then(async cache => await cache.match(asset) || fetch(event.request)))

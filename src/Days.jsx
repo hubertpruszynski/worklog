@@ -72,7 +72,7 @@ function Day({ day, known, today, selected, select, edit, dim, school, planned, 
   return <Button className={`day ${statusClass[status]} ${target ? '' : 'off'} ${dim ? 'dim' : ''}`}
     data-date={date} data-planned={planned?.kind} data-saturday-off={isSaturdayOff(day.kind) || undefined}
     aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
-    title={t('calendar.editHint', { title })} aria-label={title} aria-controls="details"
+    title={t('calendar.editHint', { title })} aria-description={title} aria-controls="details"
     onClick={event => select(day, event.shiftKey)} onDoubleClick={() => edit(date)}>
     <span className="dayTop"><span className={tone ? tone + (school && tone !== 'schoolDay' ? ' schoolOverlap' : '') : undefined}>{Number(date.slice(-2))}{date === today && <em>{statusLabel('today')}</em>}</span>
       {warning ? <Icon name="alert" /> : (status === 'complete' || status === 'extra') && <Icon name="check" />}
@@ -84,21 +84,27 @@ function Day({ day, known, today, selected, select, edit, dim, school, planned, 
 }
 
 function Issue({ log, write }) {
-  const { t, locale } = useLanguage()
-  const time = new Date(log.time).toLocaleTimeString(locale, { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const { t, clock } = useLanguage()
+  const time = clock(log.time)
   const [message, setMessage] = useState('')
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => setMessage(''), 2000)
+    return () => clearTimeout(timer)
+  }, [message])
   async function copy() {
     try { await navigator.clipboard.writeText(log.key); setMessage('calendar.copied') }
     catch { setMessage('calendar.copyFailed') }
-    setTimeout(() => setMessage(''), 2000)
   }
   return <div className="issue">
     <a target="_blank" rel="noopener" href={`https://cococo.atlassian.net/browse/${encodeURIComponent(log.key)}`}>{log.key}</a>
-    <Button className="plain" aria-label={t('calendar.copyIssue', { key: log.key })} title={t('calendar.copyKey')} onClick={copy}><Icon name="duplicate" /></Button>
+    <Button className="plain" aria-label={t('calendar.copyIssue', { key: log.key })} title={t('calendar.copyKey')} onClick={copy}>
+      <Icon name={message === 'calendar.copied' ? 'check' : 'duplicate'} />
+    </Button>
     <small>{time}</small>
     {write && <Button className="plain" aria-label={t('calendar.editEntry', { key: log.key, time })} title={t('calendar.editWorklog')}
       onClick={() => write(log.date, log)}><Icon name="edit" /></Button>}
-    {message && <small role="status">{t(message)}</small>}
+    {message && <small role="status" className={message === 'calendar.copied' ? 'sr' : 'danger'}>{t(message)}</small>}
   </div>
 }
 
@@ -170,15 +176,16 @@ function Details({ day, known, edit, sync, move, last, note, expanded, setExpand
     {known && status === 'onLeave' && <b className="On">{t('calendar.loggedOnLeave')}</b>}
     {school && <> · <span className="schoolDay">{school}</span></>}
   </div>
-  const empty = pending ? <p className="pending" role="status"><span className="spinner" />{t('calendar.loading')}</p>
-    : !known ? <p>{t('calendar.unavailable')}</p> : !logs.length ? <p>{t('calendar.empty')}</p> : null
   const content = expandAll => <div className="dayScroll">
     {planned && <div className="row plannedInfo">{planned.label}
       {planned.kind === 'leave' && <Button className="plain" onClick={() => confirmLeave(date, date)}>{t('calendar.confirmLeave')} <Icon name="right" /></Button>}
     </div>}
     {write && <Button className="logTime" onClick={() => write(date)}>{t('calendar.logTime')}</Button>}
     {note && <p className="privateNote"><b>{t('calendar.note')}</b> {note}</p>}
-    {empty || <Entries key={date} logs={logs} expandAll={expandAll} write={write} />}
+    {pending ? <p className="pending" role="status"><span className="spinner" />{t('calendar.loading')}</p>
+      : !known ? <p>{t('calendar.unavailable')}</p>
+      : logs.length ? <Entries key={date} logs={logs} expandAll={expandAll} write={write} />
+      : !gap && <p>{t('calendar.empty')}</p>}
   </div>
   return <>
     {!full && <section id="details" ref={panel} className="paper" aria-labelledby="selectedDay">
@@ -275,24 +282,21 @@ export function Days({ result, known, today, todayView, available, period, syncS
       document.getElementById('details').scrollIntoView({ block: 'nearest' })
     }
   }
-  function move(n, focus = false) {
-    select(days[days.indexOf(selected) + n], false, focus)
+  function move(n) {
+    select(days[days.indexOf(selected) + n])
   }
   useEffect(() => {
     if (jump?.date && jump.date.startsWith(data.month)) setDate(jump.date)
   }, [jump, data.month])
-  useEffect(() => {
-    function keys(e) {
-      if (todayView || document.querySelector('dialog[open]') || e.target.matches('input, select, textarea') || e.altKey || e.metaKey || e.ctrlKey) return
-      const n = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 7, ArrowUp: -7 }[e.key]
-      if (n) {
-        e.preventDefault()
-        move(n, true)
-      }
+  function navigate(e) {
+    if (e.altKey || e.metaKey || e.ctrlKey || !e.target.matches('button.day')) return
+    const n = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 7, ArrowUp: -7 }[e.key]
+    if (n) {
+      e.preventDefault()
+      const current = days.findIndex(day => day.date === e.target.dataset.date)
+      select(days[current + n], false, true)
     }
-    document.addEventListener('keydown', keys)
-    return () => document.removeEventListener('keydown', keys)
-  })
+  }
   const duplicates = filter && search ? analyze(days.flatMap(day => day.logs)).duplicates : []
   const found = search ? days.map(day => matches(day, query, filter, duplicates)) : []
   const count = found.filter(value => value != null).length
@@ -339,7 +343,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
       {touchDates.actions}
       {touchDates.anchor && <Button className="rangePrompt" onClick={touchDates.cancel}>{t('calendar.rangePrompt', { date: shortDate(touchDates.anchor) })}</Button>}
       <table ref={touchDates.table} id="days" className={`weeks${weeks}`} aria-label={t('calendar.month')} aria-busy={sync === 'loading'}
-        data-range={touchDates.anchor || undefined}
+        data-range={touchDates.anchor || undefined} onKeyDown={navigate}
         onContextMenu={e => { if (touchDates.suppress.current) e.preventDefault() }}
         onClickCapture={e => { if (touchDates.suppress.current && e.detail) { touchDates.suppress.current = false; e.stopPropagation() } }}
         onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}
