@@ -3,20 +3,21 @@ import { Input } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { leaveBalance, monthName, shortDate } from './month.js'
-import { compact, balance } from './insights.js'
+import { leaveBalance } from './month.js'
+import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { highlights, transferLeave } from './recap.js'
 import { Form, Icon } from './ui.jsx'
 
 function Transfer({ data, year, commit }) {
+  const { t, spanLabel } = useLanguage()
   const next = year + 1
   const { left } = leaveBalance(data.marks, data.allowances, year)
   const existing = data.carryover?.[next]
   const [draft, setDraft] = useState()
   const [saved, setSaved] = useState(false)
-  if (left == null) return <small>Set the {year} allowance in Profile to check unused leave.</small>
-  if (left <= 0) return <p>No unused paid leave to carry over.</p>
-  if (saved) return <p role="status">Saved. The {next} allowance includes {existing?.days} carried days.</p>
+  if (left == null) return <small>{t('year.checkLimit', { year })}</small>
+  if (left <= 0) return <p>{t('year.nothingToCarry')}</p>
+  if (saved) return <p role="status">{t('year.transferred', { next, count: existing?.days ?? draft.days })}</p>
   function preview({ days, base, deadline }) {
     transferLeave(data, year, +days, +base, deadline)
     setDraft({ days: +days, base: +base, deadline })
@@ -25,30 +26,31 @@ function Transfer({ data, year, commit }) {
     await commit(current => {
       if (current.allowances?.[next] !== data.allowances?.[next] || current.carryover?.[next]?.days !== existing?.days ||
           current.carryover?.[next]?.deadline !== existing?.deadline)
-        throw new Error('Your allowance changed. Check it before continuing.')
+        throw Object.assign(new Error(), { key: 'year.limitChanged', params: {} })
       return transferLeave(current, year, draft.days, draft.base, draft.deadline)
     })
     setSaved(true)
   }
   return <details className="transfer">
-    <summary>{left} unused · Carry leave into {next}<Icon name="right" /></summary>
-    {!draft ? <Form submit={preview} action="Review transfer">
-      <small>Check your entitlement first. Use the new year’s allowance without carried days.</small>
+    <summary>{t('year.transfer', { count: left, next })}<Icon name="right" /></summary>
+    {!draft ? <Form submit={preview} action={t('year.reviewTransfer')}>
+      <small>{t('year.transferHelp')}</small>
       <div className="pair">
-        <label>Carry over<Input required type="number" min="1" max={left} name="days" defaultValue={left} /></label>
-        <label>New days in {next}<Input required type="number" min="0" max="366" name="base"
+        <label>{t('year.carry')}<Input required type="number" min="1" max={left} name="days" defaultValue={left} /></label>
+        <label>{t('year.newDays', { next })}<Input required type="number" min="0" max="366" name="base"
           defaultValue={data.allowances?.[next] == null ? '' : data.allowances[next] - (existing?.days ?? 0)} /></label>
       </div>
-      <label>Use carried days by<DatePicker name="deadline" min={`${next}-01-01`} max={`${next}-12-31`}
+      <label>{t('year.deadline')}<DatePicker name="deadline" min={`${next}-01-01`} max={`${next}-12-31`}
         defaultValue={existing?.deadline ?? `${next}-09-30`} /></label>
-    </Form> : <Form submit={apply} action={`Save ${next} allowance`} secondary={<Button type="button" onClick={() => setDraft(null)}>Back</Button>}>
-      <p>{draft.base} new + {draft.days} carried = <b>{draft.base + draft.days} days</b>. Use carried days by {draft.deadline}.</p>
-      {data.allowances?.[next] != null && <small>Replaces the current total of {data.allowances[next]}, including {existing?.days ?? 0} carried days.</small>}
+    </Form> : <Form submit={apply} action={t('year.saveLimit', { next })} secondary={<Button type="button" onClick={() => setDraft(null)}>{t('common.back')}</Button>}>
+      <p>{t('year.transferSum', draft)} = <b>{t('year.days', { count: draft.base + draft.days })}</b>. {t('year.useBy', { date: spanLabel(draft.deadline, draft.deadline) })}</p>
+      {data.allowances?.[next] != null && <small>{t('year.replaces', { total: data.allowances[next], count: existing?.days ?? 0 })}</small>}
     </Form>}
   </details>
 }
 
 export function Recap({ year, data, annual, previous, snapshots, commit, disabled, syncHistory, printReady, print, months }) {
+  const { t, monthName, compact, balance, spanLabel, tabLabel } = useLanguage()
   const [step, setStep] = useState(0)
   const { totals, rows, weekends, projects } = annual
   const complete = totals.complete === 12 && rows.every(r => !r.saved?.stale)
@@ -56,19 +58,18 @@ export function Recap({ year, data, annual, previous, snapshots, commit, disable
   const detailed = snapshots.every(Boolean)
   const { busiest, longest, frequent, mostTime, pending } = highlights(year, data.marks, rows, snapshots.flatMap(s => s?.entries ?? []))
   const stories = [
-    ['Your year in hours', totals.complete ? compact(totals.logged) : 'No hours loaded',
-      `${totals.worked} ${totals.worked === 1 ? 'day' : 'days'} with worklogs${busiest ? ` · Busiest month: ${monthName(busiest.month)} (${compact(busiest.saved.total)})` : ''}`,
-      compared ? `${balance(totals.logged - previous.totals.logged)} vs ${year - 1} (${compact(previous.totals.logged)})` : 'Sync both years for a comparison.'],
-    ['Your Jira footprint', `${projects.length} ${projects.length === 1 ? 'space' : 'spaces'}`,
-      projects.length ? `Most time in ${projects[0][0]} · ${compact(projects[0][1])}` : 'No project hours recorded.',
-      !detailed ? 'Load all entries to see your top issues.' : frequent &&
-        `Most entries: ${frequent.key} (${frequent.count}) · Most time: ${mostTime.key} (${compact(mostTime.seconds)})`],
-    ['Away from work', longest ? `${longest.count} leave ${longest.count === 1 ? 'day' : 'days'}` : 'No leave marked',
-      longest && `Longest stretch: ${shortDate(longest.first)}${longest.last === longest.first ? '' : ` – ${shortDate(longest.last)}`}`,
-      `${weekends} ${weekends === 1 ? 'weekend' : 'weekends'} with worklogs${compared ? ` · ${previous.weekends} in ${year - 1}` : ''}`],
-    ['Year-end check', `${12 - pending.length} of 12`,
-      pending.length ? `Check ${pending.map(r => monthName(r.month).slice(0, 3)).join(', ')} in Months.` : 'Every month is closed.',
-      'Checks for open months, changed reports and pending invoices.']
+    [t('year.inHours'), totals.complete ? compact(totals.logged) : t('year.noHours'),
+      <>{t('year.daysLogged', { count: totals.worked })}{busiest && <> · {t('year.busiest', { month: monthName(busiest.month), time: compact(busiest.saved.total) })}</>}</>,
+      compared ? t('year.compared', { difference: balance(totals.logged - previous.totals.logged), year: year - 1, time: compact(previous.totals.logged) }) : t('year.syncBoth')],
+    [t('year.jira'), t('year.spaces', { count: projects.length }),
+      projects.length ? t('year.topSpace', { space: projects[0][0], time: compact(projects[0][1]) }) : t('year.noProjectHours'),
+      !detailed ? t('year.loadIssues') : frequent && t('year.topIssues', { issue: frequent.key, count: frequent.count, longest: mostTime.key, time: compact(mostTime.seconds) })],
+    [t('year.away'), longest ? t('year.leaveDays', { count: longest.count }) : t('year.noLeave'),
+      longest && t('year.longest', { dates: spanLabel(longest.first, longest.last, false) }),
+      <>{t('year.weekendsLogged', { count: weekends })}{compared && <> · {t('year.priorWeekends', { count: previous.weekends, year: year - 1 })}</>}</>],
+    [t('year.yearEnd'), t('year.closedCount', { count: 12 - pending.length }),
+      pending.length ? t('year.checkMonths', { months: pending.map(r => monthName(r.month).slice(0, 3)).join(', '), tab: tabLabel('Months') }) : t('year.allClosed'),
+      t('year.checkHelp')]
   ]
   const [title, value, line, note] = stories[step]
   return <>
@@ -77,7 +78,7 @@ export function Recap({ year, data, annual, previous, snapshots, commit, disable
         <b>{year} / {title}</b>
         <div className="storyValue">
           <strong>{value}</strong>
-          {step === 0 && complete && busiest && <svg viewBox="0 0 142 44" role="img" aria-label="Monthly hours from January to December">
+          {step === 0 && complete && busiest && <svg viewBox="0 0 142 44" role="img" aria-label={t('year.chart')}>
             {rows.map(({ month, saved }, i) => {
               const height = Math.max(1, saved.total / busiest.saved.total * 44)
               return <rect key={month} x={12 * i} y={44 - height} width="9" height={height} rx="2"
@@ -86,29 +87,29 @@ export function Recap({ year, data, annual, previous, snapshots, commit, disable
           </svg>}
         </div>
         {line && <p>{line}</p>}{note && <p>{note}</p>}
-        {!complete && <p>Partial results · {totals.complete}/12 saved months</p>}
+        {!complete && <p>{t('year.partial', { count: totals.complete })}</p>}
       </div>
-      <nav className="row" aria-label="Year in review">
-        <Button aria-label="Previous highlight" disabled={!step} onClick={() => setStep(step - 1)}><Icon name="left" /></Button>
+      <nav className="row" aria-label={t('year.review')}>
+        <Button aria-label={t('year.previousHighlight')} disabled={!step} onClick={() => setStep(step - 1)}><Icon name="left" /></Button>
         <span>{step + 1} / {stories.length}</span>
-        {step < 3 ? <Button onClick={() => setStep(step + 1)}>Next <Icon name="right" /></Button> :
-          <Button onClick={months}>Review months</Button>}
+        {step < 3 ? <Button onClick={() => setStep(step + 1)}>{t('year.nextHighlight')} <Icon name="right" /></Button> :
+          <Button onClick={months}>{t('year.reviewMonths')}</Button>}
       </nav>
     </div>
     <div className="row recapTools">
-      <Button onClick={syncHistory} disabled={disabled || (printReady && detailed && compared)}>Sync recap</Button>
-      <Button onClick={print} disabled={!printReady || !detailed}>Print / Save PDF</Button>
-      <small>Sync loads {year} entries and {year - 1} totals.</small>
+      <Button onClick={syncHistory} disabled={disabled || (printReady && detailed && compared)}>{t('year.syncRecap')}</Button>
+      <Button onClick={print} disabled={!printReady || !detailed}>{t('year.print')}</Button>
+      <small>{t('year.syncHelp', { year, previous: year - 1 })}</small>
     </div>
     <Transfer {...{ year, data, commit }} />
     {printReady && detailed && createPortal(<article className="printRecap">
-      <h1>{year} in review · {data.name}</h1>
+      <h1>{t('year.printTitle', { year, name: data.name })}</h1>
       {stories.map(([title, value, line, note]) => <section key={title}>
         <h2>{title}: {value}</h2><p>{line}</p><p>{note}</p>
       </section>)}
-      <table><thead><tr><th>Month</th><th>Logged</th><th>Required</th><th>Invoice</th><th>Status</th></tr></thead>
+      <table><thead><tr>{['month', 'logged', 'required', 'invoice', 'status'].map(key => <th key={key}>{t(`year.${key}`)}</th>)}</tr></thead>
         <tbody>{rows.map(r => <tr key={r.month}><td>{monthName(r.month)}</td><td>{compact(r.saved.total)}</td>
-          <td>{r.required} h</td><td>{r.invoice}</td><td>{r.status}{r.changed ? ' · Changed' : ''}</td></tr>)}</tbody>
+          <td>{compact(r.required * 3600)}</td><td>{t(`year.${r.invoice}`)}</td><td>{t(`year.${r.status}`)}{r.changed && <> · {t('year.changed')}</>}</td></tr>)}</tbody>
       </table>
     </article>, document.body)}
   </>

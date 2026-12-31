@@ -1,8 +1,9 @@
+import { problem } from './problem.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { jira, identity, worklogs } from './jira.js'
+import { jiraReader } from './jira.js'
 import { latest, locks, save } from './vault.js'
 import { checkAccess, DeviceRevoked } from './share.js'
-import { cacheMonth, compareEntries, monthTotal, savedTotal, snapshotFor } from './insights.js'
+import { currentSnapshot, loadMonth } from './sync.js'
 
 export function useWorklog({ vault, data: initial }, reset) {
   const [data, setData] = useState(initial)
@@ -26,7 +27,7 @@ export function useWorklog({ vault, data: initial }, reset) {
     return task
   }, [])
   const commit = useCallback((patch, { passkey } = {}) => enqueue(async current => {
-    if (revoked.current) throw new Error('This device was disconnected.')
+    if (revoked.current) throw problem('disconnected')
     const updated = { ...current, ...typeof patch === 'function' ? patch(current) : patch }
     await save(vault, updated, false, passkey)
     if (passkey !== undefined) vault.passkey = passkey
@@ -62,7 +63,7 @@ export function useWorklog({ vault, data: initial }, reset) {
           setSync({ state: 'ready', snapshot: next.snapshot })
         }
         return next
-      }).catch(() => setSync({ state: 'failed', message: 'Cannot read changes from another tab. Reload Worklog.' }))
+      }).catch(() => setSync({ state: 'failed', message: problem('tab') }))
     }
     locks?.addEventListener('message', receive)
     return () => locks?.removeEventListener('message', receive)
@@ -70,7 +71,7 @@ export function useWorklog({ vault, data: initial }, reset) {
 
   function stop() {
     controller.current?.abort()
-    if (sync.state === 'loading') setSync({ state: 'cancelled', message: 'Sync cancelled. Refresh to enable exports.' })
+    if (sync.state === 'loading') setSync({ state: 'cancelled', message: problem('cancelled') })
     return pending.current
   }
   const refresh = useCallback(() => {
@@ -85,7 +86,7 @@ export function useWorklog({ vault, data: initial }, reset) {
   }
   function cancel() {
     controller.current?.abort()
-    setSync({ state: 'cancelled', message: 'Sync cancelled. Refresh to enable exports.' })
+    setSync({ state: 'cancelled', message: problem('cancelled') })
   }
 
   useEffect(() => {
@@ -122,38 +123,30 @@ export function useWorklog({ vault, data: initial }, reset) {
         }
         if (signal.aborted) return
       }
-      const request = jira({ address, token }, signal, (attempt, delay) => {
-        if (!signal.aborted) setSync({ state: 'loading', message: `Retry ${attempt} of 2 in ${Math.ceil(delay / 1000)} s…` })
+      const read = await jiraReader(data, signal, (attempt, delay) => {
+        if (!signal.aborted) setSync({ state: 'loading', message: problem('retry', { attempt, seconds: Math.ceil(delay / 1000) }) })
       })
-      await identity(request, accountId)
-      const keys = [...extra, ...(recentWrites.current.get(month) ?? [])]
-      const entries = await worklogs(request, accountId, month, keys, (done, count) => {
-        if (!signal.aborted && count) setSync({ state: 'loading', message: `Fetching worklogs · ${done}/${count} issues` })
-      })
-      const saved = await savedTotal(entries, month, data)
-      if (signal.aborted) return
-      const snapshot = { month, entries, time: saved.time }
-      await commit(current => {
-        if (current.month !== month || signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-        const previous = snapshotFor(current, month)
-        if (previous) snapshot.changes = compareEntries(previous.entries, entries)
-        const history = { ...current.history }
-        const last = current.snapshot
-        if (last && !history[last.month]) history[last.month] = monthTotal(last.entries, last.time)
-        history[month] = saved
-        return { snapshot, cache: cacheMonth(current, snapshot), history }
+      const snapshot = await loadMonth(data, {
+        read, commit, signal, recent: recentWrites.current.get(month),
+        progress(done, count) {
+          if (!signal.aborted && count) setSync({ state: 'loading', message: problem('progress', { done, count }) })
+        }
       })
       if (!signal.aborted) setSync({ state: 'ready', snapshot })
     }
     readMonth().catch(error => {
       if (signal.aborted) return
       current.abort()
-      setSync({ state: 'failed', message: error.message })
+      setSync({ state: 'failed', message: error })
     })
     return () => current.abort()
   }, [address, token, accountId, month, extra, attempt, commit, data.remoteDisconnected])
 
-  const available = sync.state === 'ready' && sync.snapshot === data.snapshot &&
-    data.snapshot?.month === month && navigator.onLine
+  // A Share pull may replace fingerprints without providing the corresponding Jira entries.
+  const invalidated = sync.state === 'ready' && !currentSnapshot(data, sync.snapshot)
+  useEffect(() => {
+    if (invalidated && sync.snapshot?.month === month) refresh()
+  }, [invalidated, sync.snapshot, month, refresh])
+  const available = sync.state === 'ready' && !invalidated && navigator.onLine
   return { data, sync, available, refresh, refreshWritten, commit, stop, cancel, disconnectRemote }
 }

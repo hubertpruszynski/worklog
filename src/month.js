@@ -1,13 +1,6 @@
 const warsaw = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' })
 const warsawHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' })
 export const localDay = (instant = Date.now()) => warsaw.format(instant)
-export const monthName = month => new Date(`${month}-01`).toLocaleDateString('en-US', {
-  timeZone: 'UTC', month: 'long', year: 'numeric'
-})
-const shortFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC', month: 'short', day: 'numeric'
-})
-export const shortDate = date => shortFormat.format(new Date(date))
 export function shift(date, days = 0, months = 0) {
   const d = new Date(date)
   d.setUTCMonth(d.getUTCMonth() + months)
@@ -17,22 +10,26 @@ export function shift(date, days = 0, months = 0) {
 
 function holidays(year) {
   const fixed = {
-    '01-01': 'New Year’s Day', '05-01': 'Labour Day', '05-03': 'Constitution Day',
-    '08-15': 'Assumption Day', '11-01': 'All Saints’ Day', '11-11': 'Independence Day',
-    '12-25': 'Christmas Day', '12-26': 'Second Day of Christmas'
+    '01-01': 'newYear', '05-01': 'labour', '05-03': 'constitution',
+    '08-15': 'assumption', '11-01': 'allSaints', '11-11': 'independence',
+    '12-25': 'christmas', '12-26': 'boxingDay'
   }
-  if (year >= 2011) fixed['01-06'] = 'Epiphany'
-  if (year === 2018) fixed['11-12'] = 'Independence centenary'
-  if (year >= 2025) fixed['12-24'] = 'Christmas Eve'
+  if (year >= 2011) fixed['01-06'] = 'epiphany'
+  if (year === 2018) fixed['11-12'] = 'centenary'
+  if (year >= 2025) fixed['12-24'] = 'christmasEve'
+  const easter = easterSunday(year)
+  for (const [days, name] of [[0, 'easter'], [1, 'easterMonday'], [49, 'pentecost'], [60, 'corpusChristi']]) {
+    fixed[shift(easter, days).slice(5)] = name
+  }
+  return fixed
+}
+
+export function easterSunday(year) {
   // Gregorian Easter (Meeus/Jones/Butcher); count from March 1.
   const a = year % 19, b = Math.floor(year / 100), c = year % 100
   const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
   const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7
-  const easter = shift(`${year}-03-22`, h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451))
-  for (const [days, name] of [[0, 'Easter'], [1, 'Easter Monday'], [49, 'Pentecost'], [60, 'Corpus Christi']]) {
-    fixed[shift(easter, days).slice(5)] = name
-  }
-  return fixed
+  return shift(`${year}-03-22`, h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451))
 }
 
 export function calendar(month) {
@@ -46,13 +43,8 @@ export function calendar(month) {
   return days
 }
 
-export const labels = {
-  paid: 'Paid leave', unpaid: 'Unpaid leave', lieu: 'Time off for extra work',
-  holiday: 'Public holiday', work: 'Working day', auto: 'Use calendar'
-}
-
+export const markKinds = ['paid', 'unpaid', 'lieu', 'holiday', 'work']
 export const isSaturdayOff = kind => kind?.startsWith('sat:')
-export const markLabel = kind => isSaturdayOff(kind) ? `Day off for Sat, ${shortDate(kind.slice(4))}` : labels[kind]
 
 // Unlike planner suggestions, calendar edits can record a day already taken.
 export function saturdaySources(marks, date) {
@@ -192,7 +184,7 @@ export function report(month, entries, marks, contract, today = localDay(), { pr
   let total = 0, working = 0, required = 0, dueHours = 0
   const paid = [], unpaid = [], conflicts = []
   for (const day of days) {
-    const { date, regular, holiday } = day
+    const { date } = day
     const kind = marks[date]
     const leave = kind === 'paid' || kind === 'unpaid'
     const target = needsHours(day, kind)
@@ -206,24 +198,23 @@ export function report(month, entries, marks, contract, today = localDay(), { pr
     if (kind === 'paid') paid.push(date)
     if (kind === 'unpaid') unpaid.push(date)
     if (leave && seconds) conflicts.push(date)
-    let status = seconds ? 'Extra' : 'Off'
+    let status = seconds ? 'extra' : 'off'
     if (target) {
-      if (date > today) status = 'Upcoming'
-      else if (seconds >= 28800) status = 'Complete'
-      else if (seconds) status = 'Short'
-      else status = date < today ? 'Missing' : 'Today'
+      if (date > today) status = 'upcoming'
+      else if (seconds >= 28800) status = 'complete'
+      else if (seconds) status = 'short'
+      else status = date < today ? 'missing' : 'today'
     }
-    if (leave && seconds) status = 'On leave'
-    const label = markLabel(kind) || holiday || (regular ? 'Working day' : 'Weekend')
-    const gap = status === 'Short' || status === 'Missing' ? 28800 - seconds : 0
-    Object.assign(day, { logs, seconds, status, label, target, gap, kind })
+    if (leave && seconds) status = 'onLeave'
+    const gap = status === 'short' || status === 'missing' ? 28800 - seconds : 0
+    Object.assign(day, { logs, seconds, status, target, gap, kind })
   }
   const plan = Math.max(0, required * 3600 - (carry ?? 0))
   const due = month > today.slice(0, 7) ? 0 : Math.max(0, dueHours * 3600 - (carry ?? 0))
   const deficit = Math.max(0, due - total)
-  const issues = days.filter(d => d.status === 'On leave' || (deficit && d.gap && d.date < today))
-  const missing = issues.filter(d => d.status === 'Missing').map(d => d.date)
-  const short = issues.filter(d => d.status === 'Short').map(d => d.date)
+  const issues = days.filter(d => d.status === 'onLeave' || (deficit && d.gap && d.date < today))
+  const missing = issues.filter(d => d.status === 'missing').map(d => d.date)
+  const short = issues.filter(d => d.status === 'short').map(d => d.date)
   // Time off for extra work removes the hours target, not a day of pay.
   const invoice = contract.type === 'B2B' && working ? netPay(contract.base, working, unpaid.length) : null
   return { today, days, total, required, dueHours, working, paid, unpaid, conflicts, missing, short, invoice, deficit, issues,
@@ -241,40 +232,3 @@ export function unpaidScenario(result, contract, extra) {
 
 const pad = n => String(n).padStart(2, '0')
 export const duration = seconds => `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}`
-export function elapsed(seconds) {
-  return `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min` +
-    (seconds % 60 ? ` ${seconds % 60} s` : '')
-}
-
-export function cell(value) {
-  const text = value.replace(/[\x00-\x1f]+/g, ' ').trim()
-  return /^[=+@\-"]/.test(text) ? `'${text}` : text
-}
-
-export function tsv(entries, name) {
-  const lines = ['Date\tName\tIssue key\tIssue summary\tDuration']
-  for (const entry of entries) {
-    lines.push([entry.date, cell(name), cell(entry.key), cell(entry.summary),
-      duration(entry.seconds) + (entry.seconds % 60 ? `:${pad(entry.seconds % 60)}` : '')].join('\t'))
-  }
-  return lines.join('\r\n') + '\r\n'
-}
-
-export const accounting = 'accounting@co3.io'
-
-export function email(month, name, type, data) {
-  const what = type === 'B2B' ? 'Timesheet and invoice' : 'Timesheet'
-  const when = monthName(month)
-  const lines = ['Hi CO3 Accounting Team,', '',
-    `Please find attached my ${what.toLowerCase()} for ${when}.`, '',
-    `Total time logged: ${elapsed(data.total)}`]
-  for (const kind of ['paid', 'unpaid']) {
-    const dates = data[kind]
-    if (dates.length) lines.push(`${labels[kind]}: ${dates.length} day${dates.length === 1 ? '' : 's'} (${dates.map(shortDate).join(', ')})`)
-  }
-  return {
-    to: `CO3 Accounting Team <${accounting}>`,
-    subject: `${when} – ${what} – ${name}`,
-    body: [...lines, '', 'Best regards,', name].join('\n')
-  }
-}

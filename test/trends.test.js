@@ -53,6 +53,7 @@ test('annual forecast combines frozen invoices and expected B2B amounts; hourly 
   const { rows } = yearReport(data, 2026, today)
   const values = income(data, rows, today)
   assert.equal(values.issued, 900000)
+  assert.deepEqual(values.changes.map(c => c.date), ['initial', '2026-04'])
   assert.equal(values.estimate, 900000 + 1140000 + 1200000)
   assert.equal(values.hourly, 8500)
   assert.deepEqual(values.months.map(m => m.rate), [10000, 7600, null])

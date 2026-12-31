@@ -1,4 +1,4 @@
-import { contractAt, localDay, monthName, report, shift } from './month.js'
+import { contractAt, localDay, report, shift } from './month.js'
 
 const shiftSeconds = 8 * 3600
 
@@ -84,6 +84,6 @@ export function income(data, rows, today) {
     if (rate != null) { matched += net; seconds += saved.total }
   }
   const changes = Object.entries(data.contracts).sort(([a],[b]) => a === 'initial' ? -1 : b === 'initial' ? 1 : a.localeCompare(b))
-    .map(([date, value]) => ({ label: date === 'initial' ? 'Initial rate' : monthName(date), ...value }))
+    .map(([date, value]) => ({ ...value, date }))
   return { months, changes, issued, estimate, hourly: seconds ? Math.round(matched * 3600 / seconds) : null }
 }

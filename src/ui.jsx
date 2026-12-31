@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/button'
-import { createContext, useContext, useRef, useState } from 'react'
+import { createContext, useContext, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { Dialog as Root, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Tabs as TabRoot, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -21,22 +23,23 @@ export const AmountVisibility = createContext(false)
 
 export function Amount({ cents }) {
   const hidden = useContext(AmountVisibility)
-  const text = hidden ? 'Hidden' : (cents / 100).toLocaleString('en-GB', {
-    minimumFractionDigits: 2, maximumFractionDigits: 2
-  }) + ' PLN'
+  const { t, amount } = useLanguage()
+  const text = hidden ? t('common.hidden') : amount(cents)
   return <span className="amount">{text}</span>
 }
 
 export function Tabs({ label, names }) {
+  const { tabLabel } = useLanguage()
   return <TabsList aria-label={label} variant="line">
     {names.map(name => <TabsTrigger value={name} className="plain" key={name} id={`tab-${name.replaceAll(' ', '-')}`}
-      aria-controls={`panel-${name.replaceAll(' ', '-')}`}>{name}</TabsTrigger>)}
+      aria-controls={`panel-${name.replaceAll(' ', '-')}`}>{tabLabel(name)}</TabsTrigger>)}
   </TabsList>
 }
 
 export function Panel({ name, active, children, single }) {
+  const { tabLabel } = useLanguage()
   const id = name.replaceAll(' ', '-')
-  if (single) return <section id={`panel-${id}`} aria-label={name}>{children}</section>
+  if (single) return <section id={`panel-${id}`} aria-label={tabLabel(name)}>{children}</section>
   return <TabsContent value={name} forceMount hidden={name !== active} id={`panel-${id}`} aria-labelledby={`tab-${id}`} asChild>
     <section>{children}</section>
   </TabsContent>
@@ -59,6 +62,7 @@ function expandFrom(dialog, origin) {
 }
 
 export function Dialog({ view, title, close, children, origin, tools, tabs, page }) {
+  const { t } = useLanguage()
   const ref = useRef(null)
   const swipe = useRef(null)
   const motion = useRef(null)
@@ -67,7 +71,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
   const Modal = sheet ? Sheet : Root
   const Content = sheet ? SheetContent : DialogContent
   const Title = sheet ? SheetTitle : DialogTitle
-  const prefix = ['news', 'day', 'planner'].includes(view) ? `${view}-` : ''
+  const prefix = ['news', 'day', 'planner', 'commands'].includes(view) ? `${view}-` : ''
   function focus(event) {
     event.preventDefault()
     const dialog = ref.current
@@ -90,7 +94,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
   const content = tabs ? <TabRoot asChild value={tabs[0]} onValueChange={tabs[1]} orientation={view === 'settings' ? 'vertical' : 'horizontal'}>{body}</TabRoot> : body
   if (page) return <main className="mobilePage" data-view={view} aria-labelledby="pageTitle">
     <div className="row heading">
-      <Button className="plain" aria-label="Back" onClick={page}><Icon name="left" /></Button>
+      <Button className="plain" aria-label={t('common.back')} onClick={page}><Icon name="left" /></Button>
       <h1 id="pageTitle" tabIndex={-1}>{title}</h1>
       {tools}
     </div>
@@ -100,7 +104,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
     <Content showCloseButton={false} asChild {...(sheet && { side: 'bottom' })} aria-describedby={undefined}
       onOpenAutoFocus={focus} onCloseAutoFocus={event => {
         event.preventDefault()
-        if (!document.querySelector('[role=dialog]:not([aria-hidden=true])')) previous.current?.focus({ preventScroll: true })
+        if (previous.current?.isConnected && !previous.current.closest('[inert]')) previous.current.focus({ preventScroll: true })
       }}
       onEscapeKeyDown={event => {
         if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown)')) event.preventDefault()
@@ -120,7 +124,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
       }}>
       <Title>{title}</Title>
       {tools}
-      <Button className="plain" aria-label="Close" id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></Button>
+      <Button className="plain" aria-label={t('common.close')} id={`${prefix}close`} onClick={dismiss}><Icon name="cross" /></Button>
     </div>
     {content}
     </dialog>
@@ -129,42 +133,72 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
 }
 
 export function Confirm({ action, message, children, onConfirm }) {
+  const { t } = useLanguage()
   return <AlertDialog>
     <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
     <AlertDialogContent className="confirmation">
       <AlertDialogTitle>{action}?</AlertDialogTitle>
       <AlertDialogDescription>{message}</AlertDialogDescription>
       <div className="row">
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
         <AlertDialogAction className="primary" onClick={onConfirm}>{action}</AlertDialogAction>
       </div>
     </AlertDialogContent>
   </AlertDialog>
 }
 export function Form({ id, submit, action, children, secondary }) {
+  const { errorText, t } = useLanguage()
+  const messageId = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [invalid, setInvalid] = useState(null)
+  function clearInvalid() {
+    if (!invalid) return
+    invalid.removeAttribute('aria-invalid')
+    invalid.removeAttribute('aria-errormessage')
+    setInvalid(null)
+    setError('')
+  }
+  function showInvalid(field, error) {
+    const details = field.closest('details')
+    if (details) details.open = true
+    setInvalid(field)
+    field.setAttribute('aria-invalid', 'true')
+    field.setAttribute('aria-errormessage', messageId)
+    setError(error)
+    field.focus()
+  }
   async function send(event) {
     event.preventDefault()
     if (busy) return
+    clearInvalid()
+    const form = event.currentTarget
+    const field = form.querySelector('input:invalid, select:invalid, textarea:invalid')
+    if (field) {
+      field.checkValidity() // Reveal the tab containing the first invalid control.
+      const v = field.validity
+      const key = v.valueMissing ? 'required' : v.rangeUnderflow ? 'minimum' : v.rangeOverflow ? 'maximum' :
+        v.tooShort ? 'minLength' : v.typeMismatch && ['email', 'url'].includes(field.type) ? field.type : 'invalid'
+      return showInvalid(field, { key: `common.${key}`, params: { min: v.tooShort ? field.minLength : field.min, max: field.max } })
+    }
     setBusy(true)
     setError('')
     try {
-      await submit(Object.fromEntries(new FormData(event.currentTarget)))
+      await submit(Object.fromEntries(new FormData(form)))
     } catch (e) {
-      setError(e.message)
+      const control = e.field && form.elements.namedItem(e.field)
+      if (control) showInvalid(control, e)
+      else setError(e)
     } finally {
       setBusy(false)
     }
   }
-  return <form id={id} onSubmit={send}>
+  const message = <span id={messageId} role="alert">{errorText(error)}</span>
+  const label = invalid?.closest('label')
+  return <form id={id} noValidate onInput={clearInvalid} onSubmit={send}>
     {children}
-    <p role="alert">{error}</p>
-    {action && <Button className="primary" disabled={busy}>{busy ? 'Please wait…' : action}</Button>}
+    {label ? createPortal(message, label) : error && message}
+    {action && <Button className="primary" disabled={busy}>{busy ? t('common.wait') : action}</Button>}
     {!busy && secondary}
   </form>
 }
-
-export const timestamp = time => new Date(time).toLocaleString('en-GB', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw'
-})

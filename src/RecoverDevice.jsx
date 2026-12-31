@@ -3,10 +3,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { setupCode } from './device.js'
 import { Form } from './ui.jsx'
+import { useLanguage } from './i18n/LanguageProvider.jsx'
 
 function Camera({ receive, stop }) {
+  const { t } = useLanguage()
   const video = useRef(null)
-  const [message, setMessage] = useState('Starting camera…')
+  const [message, setMessage] = useState('backup.cameraStarting')
   useEffect(() => {
     let active = true, timer, camera
     async function start() {
@@ -19,7 +21,7 @@ function Camera({ receive, stop }) {
         const { default: decode } = await import('jsqr')
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d', { willReadFrequently: true })
-        setMessage('Fit the entire QR code in the frame.')
+        setMessage('backup.frame')
         function scan() {
           if (!active) return
           const side = Math.min(view.videoWidth, view.videoHeight)
@@ -31,14 +33,14 @@ function Camera({ receive, stop }) {
             if (result) {
               const code = setupCode(result.data)
               if (code) return receive(code)
-              setMessage('Use the QR code from this Worklog’s Backup & sync settings.')
+              setMessage('backup.invalidCode')
             }
           }
           timer = setTimeout(scan, 250)
         }
         scan()
       } catch {
-        if (active) stop('Camera unavailable. Allow camera access or paste the setup link below.')
+        if (active) stop('backup.noCamera')
       }
     }
     start()
@@ -49,32 +51,33 @@ function Camera({ receive, stop }) {
     }
   }, [receive, stop])
   return <>
-    <video ref={video} playsInline muted aria-label="Setup QR scanner" />
-    <small role="status">{message}</small>
-    <Button type="button" onClick={() => stop('')}>Stop camera</Button>
+    <video ref={video} playsInline muted aria-label={t('backup.scanner')} />
+    <small role="status">{t(message)}</small>
+    <Button type="button" onClick={() => stop('')}>{t('backup.stopCamera')}</Button>
   </>
 }
 
 export function RecoverDevice({ receive, cancel }) {
+  const { t } = useLanguage()
   const [camera, setCamera] = useState('')
   function paste({ link }) {
     const code = setupCode(link)
-    if (!code) throw new Error('Paste the complete setup link from this Worklog’s Backup & sync settings.')
+    if (!code) throw Object.assign(new Error(), { key: 'backup.invalidLink', params: {} })
     receive(code)
   }
   return <section id="gate">
     <div className="intro">
-      <h1>Set up this device</h1>
-      <p>If Share asked you to sign in, scan the same QR code again here. You only need the local password from your other device.</p>
+      <h1>{t('backup.thisDevice')}</h1>
+      <p>{t('backup.recoveryHelp')}</p>
     </div>
     <div className="paper">
-      <Form id="pairDevice" submit={paste} action="Use setup link"
-        secondary={<Button type="button" className="plain" onClick={cancel}>Cancel setup</Button>}>
+      <Form id="pairDevice" submit={paste} action={t('backup.useLink')}
+        secondary={<Button type="button" className="plain" onClick={cancel}>{t('backup.cancelSetup')}</Button>}>
         {camera === true ? <Camera receive={receive} stop={setCamera} /> : <>
-          <Button type="button" onClick={() => setCamera(true)}>Scan QR code</Button>
-          {camera && <small role="alert">{camera}</small>}
+          <Button type="button" onClick={() => setCamera(true)}>{t('backup.scan')}</Button>
+          {camera && <small role="alert">{t(camera)}</small>}
         </>}
-        <label>Or paste the encrypted setup link
+        <label>{t('backup.paste')}
           <Input name="link" type="url" required autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://…" />
         </label>
       </Form>

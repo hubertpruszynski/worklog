@@ -1,13 +1,15 @@
+import { problem } from './problem.js'
 import { createVault, derive, save } from './vault.js'
 import { claimTicket, connectDevice, deviceConfig, issueTicket } from './share.js'
 import { portable } from './backup.js'
+import { detectLanguage, supported } from './i18n/languages.js'
 
 const prefix = '#worklog-device='
 const encoder = new TextEncoder()
 const additionalData = encoder.encode('Worklog device setup v1')
 const local = ['accountId', 'address', 'token', 'expires', 'writeWorklogs', 'month', 'selected', 'hideAmounts',
   'lockMinutes', 'reminders', 'hoursReminders', 'personalReminders', 'backupReminder', 'display', 'city', 'region',
-  'showSchool', 'schoolOverrides', 'personalDates']
+  'showSchool', 'schoolOverrides', 'personalDates', 'language']
 
 export const setupLifetime = 10 * 60000
 
@@ -21,12 +23,12 @@ export async function deviceLink(vault, data, expires = Date.now() + setupLifeti
     const transfer = await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['encrypt'])
     const iv = crypto.getRandomValues(new Uint8Array(12))
     const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, transfer, encoder.encode(JSON.stringify(payload)))
-    if (sealed.byteLength > 16000) throw new Error('This profile is too large for a setup link.')
+    if (sealed.byteLength > 16000) throw problem('linkSize')
     const ticket = await issueTicket(data.share, data.accountId, secret, expires)
     payload = { expires, ticket, sealed: btoa(String.fromCharCode(...iv, ...new Uint8Array(sealed))) }
   }
   let bytes = encoder.encode(JSON.stringify(payload))
-  if (bytes.length > 24000) throw new Error('This profile is too large for a link. Sync to Share first.')
+  if (bytes.length > 24000) throw problem('linkShare')
   if (bytes.length > 900 && typeof CompressionStream === 'function') {
     const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
     bytes = new Uint8Array(await new Response(stream).arrayBuffer())
@@ -80,13 +82,13 @@ export async function importDevice(code, password, records) {
       payload = JSON.parse(new TextDecoder().decode(decoded.subarray(0, size)))
     } else payload = JSON.parse(new TextDecoder().decode(plain))
   } catch {
-    throw new Error('Cannot open this setup link. Check the local password and copy the complete link.')
+    throw problem('link')
   }
   if (!Number.isSafeInteger(payload.expires) || Date.now() >= payload.expires)
-    throw new Error('This link has expired. Create a new code on the original device.')
+    throw problem('linkExpired')
   const account = payload.ticket?.accountId ?? payload.settings.accountId
   const vault = await createVault(account, password, 1 + Math.max(0, ...records.map(r => r.number)))
-  if (records.some(r => r.id === vault.id)) throw new Error('This account is already on this device. Choose its existing profile.')
+  if (records.some(r => r.id === vault.id)) throw problem('exists')
   if (payload.ticket) {
     const secret = await claimTicket(payload.ticket)
     const transfer = await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['decrypt'])
@@ -97,6 +99,7 @@ export async function importDevice(code, password, records) {
   const { settings, profile, share } = payload
   const saved = share ? await connectDevice(share, settings.accountId) : profile
   const data = { ...saved, ...settings, seenRelease: __RELEASE__, snapshot: null }
+  if (!supported(data.language)) data.language = detectLanguage()
   await save(vault, data)
   return { data, vault }
 }

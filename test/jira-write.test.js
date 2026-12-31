@@ -21,8 +21,8 @@ test('issue picker sends text as a parameter and combines history and live resul
 
 test('Warsaw times preserve the instant across month boundaries and reject gaps and ambiguous starts', () => {
   assert.equal(warsawStart(fields.date, fields.start), Date.parse('2026-06-30T22:20Z'))
-  assert.throws(() => warsawStart('2026-03-29', '02:30'), /skipped/)
-  assert.throws(() => warsawStart('2026-10-25', '02:30'), /twice/)
+  assert.throws(() => warsawStart('2026-03-29', '02:30'), { key: 'errors.warsaw' })
+  assert.throws(() => warsawStart('2026-10-25', '02:30'), { key: 'errors.warsaw' })
   const second = Date.parse('2026-10-25T01:30Z')
   assert.equal(warsawStart('2026-10-25', '02:30', second), second)
 })
@@ -37,8 +37,8 @@ test('review checks permissions without writing; a timed-out create is never aut
     writes.push({ url, init })
     throw new TypeError('Lost connection')
   })
-  await assert.rejects(reviewWorklog({ ...data, writeWorklogs: false }, fields, null, signal), /Enable/)
-  await assert.rejects(reviewWorklog(data, fields, null, signal), /does not allow/)
+  await assert.rejects(reviewWorklog({ ...data, writeWorklogs: false }, fields, null, signal), { key: 'errors.editing' })
+  await assert.rejects(reviewWorklog(data, fields, null, signal), { key: 'errors.logDenied' })
   allowed = true
   const draft = await reviewWorklog(data, fields, null, signal)
   assert.equal(writes.length, 0)
@@ -69,9 +69,9 @@ test('editing rechecks ownership and revision, keeping rich text and visibility 
     return Response.json(current)
   })
   const draft = await reviewWorklog(data, { ...fields, comment: log.comment }, log, signal)
-  await assert.rejects(saveWorklog(data, draft, signal), /not yours/)
+  await assert.rejects(saveWorklog(data, draft, signal), { key: 'errors.owner' })
   current.author.accountId = 'me'
-  await assert.rejects(saveWorklog(data, draft, signal), /changed/)
+  await assert.rejects(saveWorklog(data, draft, signal), { key: 'errors.owner' })
   assert.equal(writes.length, 0)
   current.updated = log.updated
   assert.equal(await saveWorklog(data, draft, signal), '32')
@@ -94,9 +94,9 @@ test('delete requires permission and a fresh own entry, sends one bodyless DELET
     writes.push({ url, init })
     return new Response(null, { status: 204 })
   })
-  await assert.rejects(saveWorklog(data, draft, signal), /does not allow/)
+  await assert.rejects(saveWorklog(data, draft, signal), { key: 'errors.deleteDenied' })
   allowed = true
-  await assert.rejects(saveWorklog(data, draft, signal), /not yours/)
+  await assert.rejects(saveWorklog(data, draft, signal), { key: 'errors.owner' })
   author = 'me'
   assert.equal(await saveWorklog(data, draft, signal), log.id)
   assert.equal(writes.length, 1)

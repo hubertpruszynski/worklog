@@ -33,7 +33,7 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-            date.toLocaleString("en", { month: "short" }),
+            date.toLocaleString(props.locale?.code, { month: "short" }),
         ...formatters,
       }}
       classNames={{

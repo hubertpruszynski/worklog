@@ -3,10 +3,30 @@ const prefix = `co3-worklog:${scope}:`
 const version = prefix + 'BUILD_ID'
 const assets = BUILD_ASSETS.map(file => new URL(file, scope).href)
 
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(version).then(cache =>
-    cache.addAll(assets.map(url => new Request(url, { cache: 'reload' })))))
-})
+async function precache() {
+  const cache = await caches.open(version)
+  const month = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', month: '2-digit' }).format()
+  const background = []
+  async function store(url, priority) {
+    // Vite includes the content hash in each monthly archive's URL.
+    if (url.endsWith('.bin')) {
+      const previous = await caches.match(url)
+      if (previous) return cache.put(url, previous)
+    }
+    return cache.add(new Request(url, { cache: 'reload', priority }))
+  }
+  await Promise.all(assets.map(url => {
+    const archive = url.match(/\/[a-z]+-(\d{2})-[^/]+\.bin$/)
+    if (archive && archive[1] !== month) background.push(url)
+    else return store(url, 'auto')
+  }))
+  // Leave bandwidth for the open app, but only install a complete offline version.
+  for (let i = 0; i < background.length; i += 2) {
+    await Promise.all(background.slice(i, i + 2).map(url => store(url, 'low')))
+  }
+}
+
+self.addEventListener('install', event => event.waitUntil(precache()))
 self.addEventListener('message', event => {
   if (event.data === 'activate') event.waitUntil(self.skipWaiting())
 })

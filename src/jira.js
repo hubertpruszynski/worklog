@@ -1,7 +1,8 @@
+import { problem } from './problem.js'
 import { localDay, shift } from './month.js'
 
 const api = 'https://api.atlassian.com/ex/jira/975d4330-698d-4813-885c-8af5fd8df76f/rest/api/3/'
-const incomplete = 'Jira returned incomplete data. Refresh to try again.'
+
 
 export function retryDelay(header, attempt) {
   if (!header) return 1000 * 2 ** attempt
@@ -44,34 +45,36 @@ export function jira(credentials, signal, onRetry) {
       } catch {
         signal.throwIfAborted()
         response = null
-        if (attempt === 2) throw new Error('Cannot reach Jira. Check your connection and browser access, then try again.')
+        if (attempt === 2) throw problem('jiraNetwork')
       }
       const delay = retryDelay(response?.headers.get('Retry-After'), attempt)
-      if (delay > 60000) throw new Error(`Jira is busy. Refresh in ${Math.ceil(delay / 60000)} minutes.`)
+      if (delay > 60000) throw problem('busy', { count: Math.ceil(delay / 60000) })
       onRetry?.(attempt + 1, delay)
       await wait(delay, signal)
     }
     if (!response.ok) {
       const endpoint = path.split('?')[0]
       const scope = endpoint === 'myself' ? 'read:jira-user' : 'read:jira-work'
-      const errors = {
-        401: 'Jira rejected the credentials. Check the email and replace an expired token.',
-        403: `Access denied. Check Jira access and the ${scope} scope.`,
-        404: 'Issue unavailable. Check access and Settings → Jira → Extra Jira issue keys.',
-        400: 'Jira rejected this request. Check the issue key and access.',
-        429: 'Jira’s request limit was reached. Wait a minute before refreshing.'
-      }
-      throw new Error(`Jira ${endpoint} (${response.status}): ${errors[response.status] || 'Request failed. Try again.'}`)
+      const { status } = response
+      const code = [400, 401, 403, 404, 429].includes(status) ? `jira${status}` : 'request'
+      throw problem(code, { status, scope })
     }
-    return response.json().catch(() => { throw new Error(incomplete) })
+    return response.json().catch(() => { throw problem('incomplete') })
   }
 }
 
 export async function identity(request, expected) {
   const me = await request('myself')
-  if (!me?.accountId || !me.displayName) throw new Error('Jira could not verify your account. Check your token.')
-  if (expected && me.accountId !== expected) throw new Error('This token belongs to another Jira account.')
+  if (!me?.accountId || !me.displayName) throw problem('identity')
+  if (expected && me.accountId !== expected) throw problem('token')
   return me
+}
+
+// Verify the account once, even when reading several months for a year report.
+export async function jiraReader(data, signal, onRetry) {
+  const request = jira(data, signal, onRetry)
+  await identity(request, data.accountId)
+  return (month, keys, progress) => worklogs(request, data.accountId, month, keys, progress)
 }
 
 // Jira Cloud returns Atlassian Document Format; older worklogs can contain plain text.
@@ -95,7 +98,7 @@ const startTime = log => Date.parse(log.started?.replace(/([+-]\d\d)(\d\d)$/, '$
 export async function searchIssues(request, query) {
   const params = new URLSearchParams({ query, currentJQL: 'created >= "1970-01-01" ORDER BY updated DESC', showSubTasks: true })
   const { sections } = await request(`issue/picker?${params}`)
-  if (!Array.isArray(sections)) throw new Error(incomplete)
+  if (!Array.isArray(sections)) throw problem('incomplete')
   const matches = new Map()
   for (const section of sections) {
     for (const issue of section.issues ?? []) {
@@ -112,31 +115,31 @@ export function warsawStart(date, start, original) {
   const matches = t => Number.isFinite(t) && localDay(t) === date && warsawTime(t) === time
   if (matches(original)) return original
   const possible = ['+01:00', '+02:00'].map(offset => Date.parse(`${date}T${time}${offset}`)).filter(matches)
-  if (possible.length !== 1) throw new Error('This Warsaw time is skipped or occurs twice. Choose another start time.')
+  if (possible.length !== 1) throw problem('warsaw')
   return possible[0]
 }
 
 export async function reviewWorklog(data, fields, log, signal) {
-  if (!data.writeWorklogs || !data.token) throw new Error('Enable worklog editing in Settings → Jira.')
+  if (!data.writeWorklogs || !data.token) throw problem('editing')
   const key = (log?.key ?? fields.issue).trim().toUpperCase()
-  if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) throw new Error('Enter an issue key such as ABC-12.')
+  if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) throw problem('issue')
   const date = fields.date
-  if (!date.startsWith(`${data.month}-`)) throw new Error('Choose a date in the selected month.')
+  if (!date.startsWith(`${data.month}-`)) throw problem('month')
   const time = warsawStart(date, fields.start, log?.time)
   const parts = fields.duration.trim().match(/^(\d{1,5}):([0-5]\d)(?::([0-5]\d))?$/)
   const seconds = parts && +parts[1] * 3600 + +parts[2] * 60 + +(parts[3] || 0)
-  if (!seconds) throw new Error('Enter a positive duration such as 1:30 for 90 minutes.')
+  if (!seconds) throw problem('duration')
   const comment = fields.comment.trim()
-  if (log && log.time === time && log.seconds === seconds && log.comment === comment) throw new Error('Change the time, duration or comment first.')
+  if (log && log.time === time && log.seconds === seconds && log.comment === comment) throw problem('unchanged')
   const request = jira(data, signal)
   const permissions = log ? ['EDIT_OWN_WORKLOGS', 'EDIT_ALL_WORKLOGS'] : ['WORK_ON_ISSUES']
   const [issue, access] = await Promise.all([
     request(`issue/${key}?fields=summary`),
     request(`mypermissions?${new URLSearchParams({ issueKey: key, permissions: permissions.join(',') })}`)
   ])
-  if (issue.key !== key || typeof issue.fields?.summary !== 'string') throw new Error('Check the current issue key in Jira.')
+  if (issue.key !== key || typeof issue.fields?.summary !== 'string') throw problem('key')
   if (!permissions.some(p => access.permissions?.[p]?.havePermission === true)) {
-    throw new Error(`Jira does not allow you to ${log ? 'edit your worklogs' : 'log time'} on ${key}.`)
+    throw problem(log ? 'editDenied' : 'logDenied', { key })
   }
   return { key, summary: issue.fields.summary, date, time, seconds, comment, log }
 }
@@ -146,7 +149,7 @@ export async function saveWorklog(data, draft, signal) {
   const { key, log, date, time, seconds, comment, remove } = draft
   if (!data.writeWorklogs || !data.token || (remove && !log) || !date.startsWith(`${data.month}-`) ||
       !/^[A-Z][A-Z0-9_]*-\d+$/.test(key) || (log && (key !== log.key || !/^\d+$/.test(log.id)))) {
-    throw new Error('Settings or worklog changed. Refresh and review the entry again.')
+    throw problem('changed')
   }
   const request = jira(data, signal)
   await identity(request, data.accountId)
@@ -154,7 +157,7 @@ export async function saveWorklog(data, draft, signal) {
   if (remove) {
     const { permissions } = await request(`mypermissions?issueKey=${key}&permissions=DELETE_OWN_WORKLOGS,DELETE_ALL_WORKLOGS`)
     if (!permissions?.DELETE_OWN_WORKLOGS?.havePermission && !permissions?.DELETE_ALL_WORKLOGS?.havePermission) {
-      throw new Error(`Jira does not allow you to delete worklogs on ${key}.`)
+      throw problem('deleteDenied', { key })
     }
   }
   const body = { started: new Date(time).toISOString().replace('Z', '+0000'), timeSpentSeconds: seconds }
@@ -163,7 +166,7 @@ export async function saveWorklog(data, draft, signal) {
     if (current.author?.accountId !== data.accountId || String(current.id) !== log.id ||
         startTime(current) !== log.time || current.timeSpentSeconds !== log.seconds ||
         commentText(current.comment).trim() !== log.comment || (log.updated && log.updated !== current.updated)) {
-      throw new Error('This worklog changed in Jira or is not yours. Refresh before editing.')
+      throw problem('owner')
     }
     if (current.visibility) body.visibility = current.visibility
     if (current.comment) body.comment = current.comment
@@ -180,10 +183,8 @@ export async function saveWorklog(data, draft, signal) {
   }).catch(() => null)
   if (!response || response.status === 408 || response.status >= 500) return null
   if (!response.ok) {
-    const reason = [401, 403].includes(response.status)
-      ? 'Check write:jira-work and issue permissions. If browser writes are blocked, use Jira directly.'
-      : 'Check time tracking and issue restrictions in Jira.'
-    throw new Error(`Jira rejected the change (${response.status}). ${reason}`)
+    const { status } = response
+    throw problem([401, 403].includes(status) ? 'writeDenied' : 'writeFailed', { status })
   }
   if (remove) return response.status === 204 ? log.id : null
   const saved = await response.json().catch(() => null)
@@ -201,20 +202,20 @@ export async function worklogs(request, accountId, month, extra, progress) {
   const seen = new Set()
   while (true) {
     const page = await request(`search/jql?${search}`)
-    if (!Array.isArray(page?.issues) || (page.isLast === false && !page.nextPageToken)) throw new Error(incomplete)
+    if (!Array.isArray(page?.issues) || (page.isLast === false && !page.nextPageToken)) throw problem('incomplete')
     for (const issue of page.issues) {
-      if (!issue.key || typeof issue.fields?.summary !== 'string') throw new Error(incomplete)
+      if (!issue.key || typeof issue.fields?.summary !== 'string') throw problem('incomplete')
       issues.set(issue.key, issue.fields.summary)
     }
     if (!page.nextPageToken) break
-    if (seen.has(page.nextPageToken)) throw new Error(incomplete)
+    if (seen.has(page.nextPageToken)) throw problem('incomplete')
     seen.add(page.nextPageToken)
     search.set('nextPageToken', page.nextPageToken)
   }
   for (const key of extra) {
     if (issues.has(key)) continue
     const issue = await request(`issue/${encodeURIComponent(key)}?fields=summary`)
-    if (!issue.key || typeof issue.fields?.summary !== 'string') throw new Error(incomplete)
+    if (!issue.key || typeof issue.fields?.summary !== 'string') throw problem('incomplete')
     issues.set(issue.key, issue.fields.summary)
   }
 
@@ -228,24 +229,24 @@ export async function worklogs(request, accountId, month, extra, progress) {
       while (true) {
         const query = new URLSearchParams({ startAt, maxResults: 100, startedAfter: Date.parse(from), startedBefore: Date.parse(until) })
         const page = await request(`issue/${encodeURIComponent(key)}/worklog?${query}`)
-        if (!Array.isArray(page?.worklogs) || !Number.isInteger(page.total) || page.startAt !== startAt) throw new Error(incomplete)
+        if (!Array.isArray(page?.worklogs) || !Number.isInteger(page.total) || page.startAt !== startAt) throw problem('incomplete')
         for (const log of page.worklogs) {
-          if (!log.author?.accountId) throw new Error(incomplete)
+          if (!log.author?.accountId) throw problem('incomplete')
           if (log.author.accountId !== accountId) continue
           const time = startTime(log)
-          if (!Number.isFinite(time) || !log.id || !Number.isSafeInteger(log.timeSpentSeconds) || log.timeSpentSeconds < 0) throw new Error(incomplete)
+          if (!Number.isFinite(time) || !log.id || !Number.isSafeInteger(log.timeSpentSeconds) || log.timeSpentSeconds < 0) throw problem('incomplete')
           const date = localDay(time)
           if (!date.startsWith(month)) continue
           const previous = entries.get(log.id)
           if (previous && (previous.key !== key || previous.time !== time || previous.seconds !== log.timeSpentSeconds)) {
-            throw new Error('Worklogs changed during sync. Refresh to try again.')
+            throw problem('sync')
           }
           entries.set(log.id, { id: String(log.id), date, time, key, summary, seconds: log.timeSpentSeconds,
             updated: log.updated, comment: commentText(log.comment).trim() })
         }
         startAt += page.worklogs.length
         if (startAt >= page.total) break
-        if (!page.worklogs.length) throw new Error(incomplete)
+        if (!page.worklogs.length) throw problem('incomplete')
       }
       progress?.(++completed, issues.size)
     }

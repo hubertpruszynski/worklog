@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calendar, contractAt, dueInvoices, email, markDays, reminderDue, report, tsv } from '../src/month.js'
+import { calendar, contractAt, dueInvoices, markDays, reminderDue, report } from '../src/month.js'
+import { email, tsv } from '../src/exports.js'
 import { jira, retryDelay, worklogs } from '../src/jira.js'
 
 const month = '2026-12'
@@ -15,8 +16,8 @@ test('a short day stays amber but weekend work covers the November target', () =
   assert.equal(result.required, 152)
   assert.equal(result.deficit, 0)
   assert.equal(result.days[18].gap, 14400)
-  assert.equal(result.days[20].status, 'Extra')
-  assert.equal(result.days[21].status, 'Extra')
+  assert.equal(result.days[20].status, 'extra')
+  assert.equal(result.days[21].status, 'extra')
   assert.deepEqual(result.issues, [])
 })
 
@@ -26,15 +27,15 @@ test('current target ends yesterday, all hours count and leave conflicts stay vi
   assert.equal(r.dueHours, 16)
   assert.equal(r.required, 168)
   assert.equal(r.deficit, 5 * 3600)
-  assert.equal(r.days[2].status, 'Short')
+  assert.equal(r.days[2].status, 'short')
   assert.deepEqual(r.issues.map(d => d.date), ['2026-12-02'])
   assert.equal(report(month, [], {}, b2b, '2026-11-30').deficit, 0)
   const covered = report(month, entries, { '2026-12-02': 'lieu', '2026-12-03': 'paid' }, b2b, '2026-12-04')
   assert.equal(covered.deficit, 0)
-  assert.deepEqual(covered.issues.map(d => d.status), ['On leave'])
+  assert.deepEqual(covered.issues.map(d => d.status), ['onLeave'])
   const holiday = report(month, [{ date: '2026-12-25', seconds: 1 }], {}, b2b, '2027-01-01')
-  assert.equal(holiday.days[24].status, 'Extra')
-  assert.equal(holiday.days[25].status, 'Off')
+  assert.equal(holiday.days[24].status, 'extra')
+  assert.equal(holiday.days[25].status, 'off')
   assert.equal(holiday.deficit, 168 * 3600 - 1)
 })
 
@@ -60,8 +61,8 @@ test('leave and lieu reduce hours separately from B2B pay; overtime offsets the 
   assert.equal(r.days[1].gap, 2 * 3600)
   assert.equal(r.days[8].gap, 0)
   assert.equal(r.days[9].gap, 0)
-  assert.equal(r.days[8].status, 'Today')
-  assert.equal(r.days[9].status, 'Upcoming')
+  assert.equal(r.days[8].status, 'today')
+  assert.equal(r.days[9].status, 'upcoming')
   const mail = email(month, 'Alex Nowak', 'B2B', r)
   assert.equal(mail.subject, 'December 2026 – Timesheet and invoice – Alex Nowak')
   assert.match(mail.body, /Paid leave: 1 day \(Dec 4\)\nUnpaid leave: 1 day \(Dec 7\)/)
@@ -81,9 +82,9 @@ test('contract versions apply forward until the next change, UoP omits invoice',
 test('Polish holidays, calendar overrides and range reset', () => {
   assert.equal(calendar('2024-12')[23].regular, true)
   assert.equal(calendar(month)[23].regular, false)
-  assert.equal(calendar('2026-06')[3].holiday, 'Corpus Christi')
+  assert.equal(calendar('2026-06')[3].holiday, 'corpusChristi')
   const days = calendar('2026-04')
-  assert.equal(days[5].holiday, 'Easter Monday')
+  assert.equal(days[5].holiday, 'easterMonday')
   const work = markDays({}, days, '2026-04-06', '2026-04-06', 'work')
   const off = markDays(work, days, '2026-04-07', '2026-04-07', 'holiday')
   const paid = markDays(off, days, '2026-04-05', '2026-04-08', 'paid')
@@ -171,7 +172,7 @@ test('Jira browser sync uses GET across search pages, extra keys and filtered wo
   assert.equal(lines.length, 3)
   assert.equal(lines[1], "2026-03-01\tAlex\tTEST-1\t'=1+2 line break\t01:30")
   pages['TEST-2'].push(first)
-  await assert.rejects(worklogs(request, 'me', '2026-03', []), /changed during sync/)
+  await assert.rejects(worklogs(request, 'me', '2026-03', []), { key: 'errors.sync' })
 })
 
 test('TSV preserves three 20 minute entries and sub-minute time without decimal rounding', () => {
@@ -190,8 +191,8 @@ test('Jira respects retry hints, bounds attempts and stops on permanent errors o
   assert.deepEqual(await request('myself'), {})
   assert.deepEqual(retries, [[1, 0], [2, 0]])
   assert.equal(retryDelay('20', 0), 20000)
-  await assert.rejects(request('myself'), /403/)
-  await assert.rejects(request('myself'), /500/)
+  await assert.rejects(request('myself'), { key: 'errors.jira403' })
+  await assert.rejects(request('myself'), { key: 'errors.request', params: { status: 500, scope: 'read:jira-user' } })
   const pending = request('myself')
   controller.abort()
   await assert.rejects(pending, { name: 'AbortError' })
@@ -201,5 +202,5 @@ test('an incomplete page fails the whole sync', async () => {
   const partial = async path => path.startsWith('search/jql?')
     ? { issues: [{ key: 'TEST-1', fields: { summary: 'Test' } }], isLast: true }
     : { startAt: 0, total: 1, worklogs: [] }
-  await assert.rejects(worklogs(partial, 'me', month, []), /incomplete/)
+  await assert.rejects(worklogs(partial, 'me', month, []), { key: 'errors.incomplete' })
 })

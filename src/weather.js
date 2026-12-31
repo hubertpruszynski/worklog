@@ -9,8 +9,8 @@ async function get(host, path, params, signal) {
   return result.json()
 }
 
-export async function cities(name, signal, worldwide = false) {
-  const { results = [] } = await get('geocoding-api', 'search', { name, ...(!worldwide && { countryCode: 'PL' }), count: 6, language: worldwide ? 'en' : 'pl' }, signal)
+export async function cities(name, signal, worldwide = false, language = 'pl') {
+  const { results = [] } = await get('geocoding-api', 'search', { name, ...(!worldwide && { countryCode: 'PL' }), count: 6, language }, signal)
   return results.filter(r => (worldwide || r.country_code === 'PL') && typeof r.name === 'string' && Number.isFinite(r.latitude) && Number.isFinite(r.longitude))
     .map(r => ({
       name: r.name, area: [...new Set([r.admin2, r.admin1, worldwide && r.country])].filter(s => s && s !== r.name).join(', '),
@@ -55,19 +55,19 @@ export async function pastWeather({ latitude, longitude }, periods, signal) {
 
 export function condition(code, night) {
   if (!Number.isInteger(code)) return ''
-  if (code === 0) return night ? 'Clear night' : 'Sunny'
-  if (code <= 2) return 'Partly cloudy'
-  if (code === 3) return 'Overcast'
-  if (code <= 48) return 'Fog'
-  if (code <= 57) return 'Drizzle'
-  if (code >= 95) return 'Thunderstorms'
-  if ((code >= 71 && code <= 77) || code >= 85) return 'Snow'
-  return 'Rain'
+  if (code === 0) return night ? 'clearNight' : 'sunny'
+  if (code <= 2) return 'partlyCloudy'
+  if (code === 3) return 'overcast'
+  if (code <= 48) return 'fog'
+  if (code <= 57) return 'drizzle'
+  if (code >= 95) return 'thunderstorms'
+  if ((code >= 71 && code <= 77) || code >= 85) return 'snow'
+  return 'rain'
 }
 
 export function airLabel(value) {
   if (!Number.isFinite(value) || value < 0) return ''
-  return ['Good', 'Fair', 'Moderate', 'Poor', 'Very poor', 'Extremely poor']
+  return ['good', 'fair', 'moderate', 'poor', 'veryPoor', 'extremelyPoor']
     .at([20, 40, 60, 80, 100].filter(n => value > n).length)
 }
 

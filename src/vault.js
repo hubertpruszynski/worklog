@@ -1,3 +1,6 @@
+import { problem } from './problem.js'
+import { detectLanguage, supported } from './i18n/languages.js'
+
 const bytes = new TextEncoder()
 const random = size => crypto.getRandomValues(new Uint8Array(size))
 const store = 'profiles'
@@ -7,12 +10,12 @@ export const locks = window.BroadcastChannel ? new BroadcastChannel(dbName) : nu
 let db
 
 export async function profiles(restore = false) {
-  if (!window.isSecureContext || !crypto.subtle) throw new Error('Open Worklog over HTTPS or localhost.')
+  if (!window.isSecureContext || !crypto.subtle) throw problem('https')
   db ??= await new Promise((resolve, reject) => {
     const req = indexedDB.open(dbName, 1)
     req.onupgradeneeded = () => req.result.createObjectStore(store, { keyPath: 'id' })
     req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(new Error('Allow site storage in this browser to use Worklog.'))
+    req.onerror = () => reject(problem('storage'))
   })
   const rows = await new Promise((resolve, reject) => {
     const req = db.transaction(store).objectStore(store).getAll()
@@ -41,7 +44,7 @@ export function remember(vault) {
     if (vault) table.put({ id: sessionId, profile: vault.id, key: vault.key, active: Date.now() })
     else table.delete(sessionId)
     tx.oncomplete = resolve
-    tx.onabort = () => reject(new Error('Could not update the saved session. Check browser storage.'))
+    tx.onabort = () => reject(problem('session'))
   })
 }
 
@@ -63,10 +66,15 @@ export async function unlock(record, password) {
 
 async function decrypt({ iv, ciphertext, ...record }, key, opening = true) {
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext)
-    .catch(() => { throw new Error('Cannot unlock this profile. Check the password and selected profile.') })
+    .catch(() => { throw problem('unlock') })
   const data = JSON.parse(new TextDecoder().decode(plain))
+  const vault = { ...record, key }
+  if (opening && !supported(data.language)) {
+    data.language = detectLanguage()
+    await save(vault, data)
+  }
   if (opening && !navigator.onLine && data.snapshot && !data.cache?.some(item => item.month === data.month)) data.month = data.snapshot.month
-  return { vault: { ...record, key }, data }
+  return { vault, data }
 }
 
 export async function latest(vault) {
@@ -90,7 +98,7 @@ export function change(record, replacement, revoke = false) {
     const req = table.get(record.id)
     req.onsuccess = () => {
       if ((req.result?.revision ?? 0) !== record.revision) {
-        reject(new Error(record.revision ? 'Profile changed in another tab. Reload before editing.' : 'Account already saved. Unlock its existing profile.'))
+        reject(problem(record.revision ? 'concurrent' : 'duplicate'))
         tx.abort()
         return
       }
@@ -104,7 +112,7 @@ export function change(record, replacement, revoke = false) {
       }
     }
     tx.oncomplete = resolve
-    tx.onabort = () => reject(new Error('Could not save your changes. Check browser storage.'))
+    tx.onabort = () => reject(problem('save'))
   })
 }
 
@@ -127,7 +135,7 @@ async function wrappingKey({ credential, input }, created) {
       extensions: { prf: { eval: { first: input } } }
     } })
   const secret = response?.getClientExtensionResults().prf?.results?.first
-  if (!secret) throw new Error('This passkey does not support local unlock (WebAuthn PRF). Use your password.')
+  if (!secret) throw problem('prf')
   return crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['wrapKey', 'unwrapKey'])
 }
 
@@ -138,12 +146,12 @@ export async function enrollPasskey(vault, password) {
   const input = random(32)
   const created = await navigator.credentials.create({ publicKey: {
     challenge: random(32), rp: { name: 'CO3 Worklog' },
-    user: { id: random(32), name: `Worklog profile ${vault.number}`, displayName: `Worklog profile ${vault.number}` },
+    user: { id: random(32), name: `CO3 Worklog · ${vault.number}`, displayName: `CO3 Worklog · ${vault.number}` },
     pubKeyCredParams: [-7, -257].map(alg => ({ type: 'public-key', alg })),
     authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
     extensions: { prf: { eval: { first: input } } }
   } })
-  if (!created?.getClientExtensionResults().prf?.enabled) throw new Error('Local passkey unlock is not supported on this device.')
+  if (!created?.getClientExtensionResults().prf?.enabled) throw problem('passkey')
   const passkey = { input, credential: created.rawId, iv: random(12) }
   const wrapping = await wrappingKey(passkey, created)
   passkey.wrapped = await crypto.subtle.wrapKey('raw', key, wrapping, { name: 'AES-GCM', iv: passkey.iv, additionalData: bytes.encode(vault.id) })
@@ -161,7 +169,7 @@ export async function unlockPasskey(record) {
 export async function changePassword(vault, current, password) {
   const { records } = await profiles()
   const record = records.find(r => r.id === vault.id)
-  if (!record || record.revision !== vault.revision) throw new Error('Profile changed. Reload and try again.')
+  if (!record || record.revision !== vault.revision) throw problem('stale')
   const { data } = await unlock(record, current)
   const replacement = await createVault(data.accountId, password, vault.number)
   replacement.revision = record.revision

@@ -4,7 +4,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useEffect, useState } from 'react'
 import { holidayFeed, publicDifferences, regions, schoolBreaks, validFeed } from './holidays.js'
-import { shortDate } from './month.js'
+import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { Form, Icon } from './ui.jsx'
 
 const pending = new Map()
@@ -27,6 +27,7 @@ function refresh(year) {
 }
 
 export function useHolidays(data, start, end = start, region = data.region) {
+  const { t } = useLanguage()
   const [results, setResults] = useState({})
   const enabled = !!data.showSchool
   useEffect(() => {
@@ -51,18 +52,20 @@ export function useHolidays(data, start, end = start, region = data.region) {
   }, [enabled, start, end])
   const periods = []
   for (let year = +start; year <= +end; year++) {
-    periods.push(...schoolBreaks(year, region, data.schoolOverrides, enabled ? results[year]?.feed : undefined))
+    const breaks = schoolBreaks(year, region, data.schoolOverrides, enabled ? results[year]?.feed : undefined)
+    periods.push(...breaks.map(period => ({ ...period, label: t(`school.${period.kind}`) })))
   }
   const school = date => enabled && periods.find(p => date >= p.first && date <= p.last)?.label
   return { periods, school, ...results[start] }
 }
 
 function BreakDates({ period, year, commit, onError }) {
+  const { t, spanLabel } = useLanguage()
   const [editing, edit] = useState(false)
   const { key, label, first, last, source } = period
   async function save(dates) {
-    if (dates && (!dates.first || !dates.last)) throw new Error('Choose both dates.')
-    if (dates && dates.last < dates.first) throw new Error('The end date must be on or after the start date.')
+    if (dates && (!dates.first || !dates.last)) throw Object.assign(new Error(), { key: 'school.bothDates', params: {} })
+    if (dates && dates.last < dates.first) throw Object.assign(new Error(), { key: 'school.dateOrder', params: {} })
     await commit(data => {
       const schoolOverrides = { ...data.schoolOverrides }
       if (dates) schoolOverrides[key] = dates
@@ -74,54 +77,55 @@ function BreakDates({ period, year, commit, onError }) {
   const bounds = { min: `${year}-01-01`, max: `${year}-12-31` }
   return <div className="schoolPeriod">
     <Button className="plain" aria-expanded={editing} onClick={() => edit(!editing)}>
-      <span>{label}<small>{first ? `${shortDate(first)} – ${shortDate(last)} · ${source}` : 'No dates available'}</small></span>
-      {editing ? 'Cancel' : first ? 'Edit' : 'Add'}
+      <span>{label}<small>{first ? t(`school.${source}`, { dates: spanLabel(first, last, false) }) : t('school.noDates')}</small></span>
+      {editing ? t('common.cancel') : first ? t('school.edit') : t('school.add')}
     </Button>
-    {editing && <Form submit={save} action="Save dates">
+    {editing && <Form submit={save} action={t('school.save')}>
       <div className="schoolDates">
-        <label>From<DatePicker {...bounds} name="first" defaultValue={first} /></label>
-        <label>To<DatePicker {...bounds} name="last" defaultValue={last} /></label>
+        <label>{t('school.from')}<DatePicker {...bounds} name="first" defaultValue={first} /></label>
+        <label>{t('school.to')}<DatePicker {...bounds} name="last" defaultValue={last} /></label>
       </div>
-      {source === 'Custom' && <Button type="button" onClick={() => save(null).catch(onError)}>Restore automatic dates</Button>}
+      {source === 'custom' && <Button type="button" onClick={() => save(null).catch(onError)}>{t('school.restore')}</Button>}
     </Form>}
   </div>
 }
 
 export function Holidays({ data, commit, onError }) {
+  const { t, dateList } = useLanguage()
   const change = patch => commit(patch).catch(onError)
   const [year, setYear] = useState(+data.month.slice(0, 4))
   const { periods, feed, loading, failed } = useHolidays(data, year)
   const diff = data.showSchool && publicDifferences(year, feed)
   return <details id="holidays" name="app-options">
-    <summary>School breaks & holidays <Icon name="right" /></summary>
+    <summary>{t('school.title')} <Icon name="right" /></summary>
     <label className="issued"><Checkbox checked={!!data.showSchool}
-      onCheckedChange={checked => change({ showSchool: checked })} />Show school breaks in calendar and planner</label>
-    <small>Violet dates mark school breaks. They don’t change work hours, leave or invoices.</small>
-    <label>Winter break province
+      onCheckedChange={checked => change({ showSchool: checked })} />{t('school.show')}</label>
+    <small>{t('school.overlay')}</small>
+    <label>{t('school.province')}
       <NativeSelect id="region" value={data.region ?? ''} onChange={e => change({ region: e.target.value })}>
-        <option value="">National breaks only</option>{regions.map(r => <option key={r}>{r}</option>)}
+        <option value="">{t('school.national')}</option>{regions.map(r => <option key={r}>{r}</option>)}
       </NativeSelect>
     </label>
-    <small>Year plan favors Christmas, winter and summer breaks on ties. Settings and date corrections apply on this device.</small>
+    <small>{t('school.preferences')}</small>
     {data.showSchool && <>
       <div className="row periodNav">
         <b>{year}</b>
-        <Button aria-label="Previous school calendar year" disabled={year <= 1900} onClick={() => setYear(year - 1)}><Icon name="left" /></Button>
-        <Button aria-label="Next school calendar year" disabled={year >= 2099} onClick={() => setYear(year + 1)}><Icon name="right" /></Button>
+        <Button aria-label={t('school.previousYear')} disabled={year <= 1900} onClick={() => setYear(year - 1)}><Icon name="left" /></Button>
+        <Button aria-label={t('school.nextYear')} disabled={year >= 2099} onClick={() => setYear(year + 1)}><Icon name="right" /></Button>
       </div>
       {periods.filter(p => p.kind !== 'winter' || data.region).map(period =>
         <BreakDates key={period.key} {...{ period, year, commit, onError }} />)}
       <div role="status">
-        {loading && <small>Checking OpenHolidays…</small>}
-        {failed && <small>OpenHolidays unavailable.{feed && ' Using saved dates.'}</small>}
+        {loading && <small>{t('school.checking')}</small>}
+        {failed && <small>{feed ? t('school.cached') : t('school.unavailable')}</small>}
         {diff ? diff.extra.length || diff.missing.length ? <small className="Short">
-          Public holidays differ. Worklog keeps its own calendar.
-          {!!diff.extra.length && ` OpenHolidays only: ${diff.extra.map(shortDate).join(', ')}.`}
-          {!!diff.missing.length && ` Worklog only: ${diff.missing.map(shortDate).join(', ')}.`}
-        </small> : <small>Public holidays match Worklog’s Polish calendar.</small>
-          : !loading && <small>Public holiday comparison unavailable.</small>}
+          {t('school.different')}
+          {!!diff.extra.length && <> {t('school.extra', { dates: dateList(diff.extra) })}</>}
+          {!!diff.missing.length && <> {t('school.missing', { dates: dateList(diff.missing) })}</>}
+        </small> : <small>{t('school.match')}</small>
+          : !loading && <small>{t('school.noComparison')}</small>}
       </div>
-      <small>Custom dates take priority over official dates and online estimates.</small>
+      <small>{t('school.priority')}</small>
     </>}
   </details>
 }

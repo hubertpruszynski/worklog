@@ -5,7 +5,10 @@ globalThis.window = {}
 globalThis.location = { href: 'https://share.co3.io/worklog/' }
 const { syncShare, versionPreview, versionList, expiredVersions, differences, deviceConfig, connectDevice, registerDevice,
   listDevices, forgetDevice, issueTicket, claimTicket, revokeDevice, DeviceRevoked, deviceWarning, changedSettings } = await import('../src/share.js')
-const { backup, restore } = await import('../src/backup.js')
+const { backup, encryptRecord, restore } = await import('../src/backup.js')
+const { snapshotFor } = await import('../src/insights.js')
+const { syncProfile } = await import('../src/shareSync.js')
+const { currentSnapshot } = await import('../src/sync.js')
 
 const config = { project: 'my-project', apiKey: 'example-api-key', password: 'a test password' }
 const profile = {
@@ -13,6 +16,14 @@ const profile = {
   contracts: { initial: { type: 'UoP' } }, reports: { '2026-11': { text: 'Date\tName\r\n2026-11-02\tTest', time: 12 } }
 }
 const signal = new AbortController().signal
+
+test('pre-language backups keep their calendar, selected day and archived TSV', async () => {
+  const legacy = { ...profile, version: 2, issued: {}, allowances: {}, history: {}, hideAmounts: false,
+    selected: { '2026-12': '2026-12-04' }, marks: { '2026-12-04': 'sat:2026-12-26' } }
+  const saved = await restore(await encryptRecord(legacy, config.password), config.password, profile.accountId)
+  for (const key of ['selected', 'month', 'marks', 'reports', 'contracts']) assert.deepEqual(saved[key], legacy[key])
+  assert.equal(saved.language, undefined)
+})
 
 function mockShare(t) {
   const files = new Map()
@@ -38,15 +49,29 @@ function mockShare(t) {
   return files
 }
 
+test('file restore, device setup and subsequent Share sync preserve language and archives', async t => {
+  mockShare(t)
+  const a = { ...profile, language: 'pl' }
+  const saved = await restore(await backup(a, config.password), config.password, profile.accountId)
+  assert.equal(saved.language, 'pl')
+  const first = await syncShare(a, config, signal)
+  const b = { ...profile, ...await connectDevice(config, profile.accountId) }
+  assert.equal(b.language, 'pl')
+  await syncShare({ ...a, language: 'en' }, first.patch.share, signal)
+  const { patch } = await syncShare(b, b.share, signal)
+  assert.equal(patch.language, 'en')
+  assert.deepEqual(patch.reports, profile.reports)
+})
+
 test('one-use tickets reject expiry, replay and competing claims', async t => {
   const files = mockShare(t)
   const secret = crypto.getRandomValues(new Uint8Array(32))
   const ticket = await issueTicket(config, profile.accountId, secret, Date.now() + 600000)
   assert.deepEqual(new Uint8Array(await claimTicket(ticket)), secret)
   assert.equal(files.size, 0)
-  await assert.rejects(claimTicket(ticket), /already used/)
+  await assert.rejects(claimTicket(ticket), { key: 'errors.expired' })
   const past = await issueTicket(config, profile.accountId, secret, Date.now() - 10)
-  await assert.rejects(claimTicket(past), /expired/)
+  await assert.rejects(claimTicket(past), { key: 'errors.expired' })
   const next = await issueTicket(config, profile.accountId, secret, Date.now() + 600000)
   const results = await Promise.allSettled([claimTicket(next), claimTicket(next)])
   assert.ok(results.filter(r => r.status === 'fulfilled').length <= 1)
@@ -61,10 +86,10 @@ test('reported issues are encrypted; remote disconnect stops reads and uploads f
   const second = (await syncShare(other, other.share, signal)).patch.share
   await registerDevice(second, profile.accountId, signal, { issue: 'Jira sync failed', expires: '2027-01-03' })
   const [record] = await listDevices(first, profile.accountId, signal)
-  assert.equal(deviceWarning(record, '2026-12-30'), 'Jira sync failed · Jira token expires 2027-01-03')
-  assert.equal(deviceWarning(record, '2026-11-30'), 'Jira sync failed')
+  assert.deepEqual(deviceWarning(record, '2026-12-30'), { status: 'failed', expiry: '2027-01-03' })
+  assert.deepEqual(deviceWarning(record, '2026-11-30'), { status: 'failed', expiry: null })
   assert.ok(!(await [...files.values()].at(-1).text()).includes('Jira sync failed'))
-  await assert.rejects(revokeDevice(first, profile.accountId, first.deviceId, signal), /different/)
+  await assert.rejects(revokeDevice(first, profile.accountId, first.deviceId, signal), { key: 'errors.differentDevice' })
   await revokeDevice(first, profile.accountId, second.deviceId, signal)
   await assert.rejects(versionPreview({ ...profile, share: second }, second.head, signal), DeviceRevoked)
   await assert.rejects(syncShare({ ...other, name: 'Stale' }, second, signal), DeviceRevoked)
@@ -87,7 +112,7 @@ test('restore only one dated setting as a new version while retaining current ch
   assert.equal(saved.theme, 'dark')
   assert.deepEqual(saved.marks, { '2026-12-08': 'paid', '2026-12-09': 'paid' })
   assert.deepEqual(saved.reports, b.reports)
-  await assert.rejects(syncShare(b, b.share, signal, edit), /Sync first/)
+  await assert.rejects(syncShare(b, b.share, signal, edit), { key: 'errors.restore' })
 })
 
 test('encrypted device records track readers without creating backups; version history identifies the editor', async t => {
@@ -104,7 +129,7 @@ test('encrypted device records track readers without creating backups; version h
   const { patch: { share } } = await syncShare(edit, second, signal)
   await registerDevice(share, profile.accountId, signal)
   const { version } = await versionPreview({ ...profile, share: first }, share.head, signal)
-  assert.deepEqual(version.metadata.changes, ['Calendar · 2026-12-10'])
+  assert.deepEqual(version.metadata.changes, ['marks/2026-12-10'])
   assert.ok(version.metadata.device.endsWith(second.deviceId.slice(0, 4).toUpperCase()))
   await forgetDevice(share, profile.accountId, signal)
   assert.deepEqual((await listDevices(first, profile.accountId, signal)).map(d => d.id), [first.deviceId])
@@ -117,18 +142,18 @@ test('a daily check detects same-size damage in an older backup and stops before
   const [path, file] = [...files][0]
   files.set(path, new Blob([new Uint8Array(file.size)]))
   share.checks[first.head].checked -= 86_400_000
-  await assert.rejects(syncShare({ ...profile, name: 'Next' }, share, signal), /Could not verify backup 1/)
+  await assert.rejects(syncShare({ ...profile, name: 'Next' }, share, signal), { key: 'errors.versionCheck', params: { sequence: 1 } })
   assert.equal(files.size, 2)
 })
 
 test('device setup reads the latest backup without publishing or replacing unsynced changes', async t => {
   const files = mockShare(t)
-  await assert.rejects(connectDevice(config, profile.accountId), /Sync Share/)
+  await assert.rejects(connectDevice(config, profile.accountId), { key: 'errors.conflict' })
   const data = { ...profile, ...(await syncShare(profile, config, signal)).patch }
   const link = await deviceConfig(data)
   assert.deepEqual(link, config)
   data.marks = { '2026-12-31': 'paid' }
-  await assert.rejects(deviceConfig(data), /Sync your changes/)
+  await assert.rejects(deviceConfig(data), { key: 'errors.pending' })
   Object.assign(data, (await syncShare(data, data.share, signal)).patch)
   const restored = await connectDevice(link, data.accountId)
   assert.deepEqual(restored.marks, data.marks)
@@ -144,8 +169,8 @@ test('encrypted backups carry exact TSV files, never credentials, and reject oth
   const saved = await restore(file, config.password, profile.accountId)
   assert.deepEqual(saved.reports, profile.reports)
   for (const key of ['share', 'token', 'snapshot']) assert(!Object.hasOwn(saved, key))
-  await assert.rejects(restore(file, config.password, 'other'), /another Jira account/)
-  await assert.rejects(restore(file, 'wrong password', profile.accountId), /Cannot open/)
+  await assert.rejects(restore(file, config.password, 'other'), { key: 'errors.account' })
+  await assert.rejects(restore(file, 'wrong password', profile.accountId), { key: 'errors.open' })
 })
 
 test('linking, pulling, independent edits and restoring an older version never overwrite a file', async t => {
@@ -155,7 +180,7 @@ test('linking, pulling, independent edits and restoring an older version never o
   const b = { ...profile, month: '2027-01', reports: {} }
   const link = await syncShare(b, config, signal)
   assert(link.conflict)
-  assert.deepEqual(differences(b, link.saved), ['Archived reports: 2026-11'])
+  assert.deepEqual(differences(b, link.saved), ['reports/2026-11'])
   const accepted = await syncShare(b, config, signal, link)
   Object.assign(b, accepted.patch)
   assert.equal(b.month, '2027-01')
@@ -175,12 +200,32 @@ test('linking, pulling, independent edits and restoring an older version never o
   assert.deepEqual(b.notes, a.notes)
   assert.equal(b.marks['2026-12-14'], 'paid')
   assert.equal(files.size, 4)
-  await assert.rejects(syncShare(b, b.share, signal, link), /Share changed/)
+  await assert.rejects(syncShare(b, b.share, signal, link), { key: 'errors.revision' })
   const old = await versionPreview(b, first.revision, signal)
   const restored = await syncShare(b, b.share, signal, old)
   assert.deepEqual(restored.patch.marks, {})
   assert.deepEqual(restored.patch.notes, {})
   assert.equal(files.size, 5)
+})
+
+test('a different Share fingerprint keeps the old Jira entries for preview only, even when hours match', async t => {
+  mockShare(t)
+  const month = profile.month
+  const row = (time, hash) => ({ time, total: 3600, daily: { '2026-12-01': 3600 }, hashes: { '2026-12-01': hash } })
+  const snapshot = { month, time: 1, entries: [{ seconds: 3600, summary: 'old' }] }
+  const a = { ...profile, snapshot, history: { [month]: row(1, 'old') } }
+  const { patch } = await syncShare(a, config, signal)
+  await syncShare({ ...a, history: { [month]: row(2, 'new') } }, patch.share, signal)
+  let updated = { ...a, ...patch }
+  await syncProfile(updated, { config: patch.share, fill: true }, {
+    signal, devices() {},
+    reader: () => assert.fail('refresh the active month before backfilling history'),
+    commit: change => (updated = { ...updated, ...change(updated) })
+  })
+  assert.deepEqual(updated.history[month], row(2, 'new'))
+  assert.equal(updated.snapshot, null)
+  assert.deepEqual(snapshotFor(updated), snapshot)
+  assert.equal(currentSnapshot(updated, snapshot), false)
 })
 
 test('year plans merge independently across devices and reject dates outside their saved year', async t => {
@@ -195,7 +240,7 @@ test('year plans merge independently across devices and reject dates outside the
   assert.deepEqual(result.patch.yearPlans, { 2027: plan, 2028: other })
   assert.deepEqual(result.patch.marks, {})
   const file = await backup({ ...profile, yearPlans: { 2028: plan } }, config.password)
-  await assert.rejects(restore(file, config.password, profile.accountId), /Invalid profile/)
+  await assert.rejects(restore(file, config.password, profile.accountId), { key: 'errors.profile' })
 })
 
 test('only conflicting dates require a choice; distinct changes and deletions survive either choice', async t => {
@@ -205,13 +250,23 @@ test('only conflicting dates require a choice; distinct changes and deletions su
   await syncShare({ ...user, marks: { '2026-12-09': 'paid' }, notes: {} }, patch.share, signal)
   const local = { ...user, marks: { '2026-12-09': 'work', '2026-12-11': 'paid' } }
   const conflict = await syncShare(local, patch.share, signal)
-  assert.deepEqual(conflict.overlaps, ['marks: 2026-12-09'])
+  assert.deepEqual(conflict.overlaps, ['marks/2026-12-09'])
   for (const version of [conflict.localChoice, conflict.remoteChoice]) {
     assert.deepEqual(version.notes, {})
     assert.equal(version.marks['2026-12-11'], 'paid')
   }
   assert.equal(conflict.remoteChoice.marks['2026-12-09'], 'paid')
   assert.equal(conflict.localChoice.marks['2026-12-09'], 'work')
+  const edited = { ...local, notes: { ...local.notes, '2026-12-12': 'another tab' } }
+  const refreshed = { ...local, history: { [local.month]: { total: 3600, time: 1 } } }
+  await assert.rejects(syncShare(refreshed, patch.share, signal, conflict), { key: 'errors.local' })
+  for (const saved of [conflict.localChoice, conflict.remoteChoice]) {
+    await assert.rejects(syncShare(edited, patch.share, signal, { ...conflict, saved }), { key: 'errors.local' })
+  }
+  const fresh = await syncShare(edited, patch.share, signal)
+  const resolved = await syncShare(edited, patch.share, signal, { ...fresh, saved: fresh.remoteChoice })
+  assert.equal(resolved.patch.notes['2026-12-12'], 'another tab')
+  assert.equal(resolved.patch.marks['2026-12-09'], 'paid')
 })
 
 test('two devices cannot consume the same Saturday twice, including across New Year', async t => {
@@ -221,12 +276,12 @@ test('two devices cannot consume the same Saturday twice, including across New Y
   const dec = { '2026-12-31': source }, jan = { '2027-01-04': source }
   await syncShare({ ...profile, marks: dec }, patch.share, signal)
   const conflict = await syncShare({ ...profile, marks: jan }, patch.share, signal)
-  assert.deepEqual(conflict.overlaps, ['Saturday holiday: 2026-12-26'])
+  assert.deepEqual(conflict.overlaps, ['saturday/2026-12-26'])
   assert.deepEqual(conflict.localChoice.marks, jan)
   assert.deepEqual(conflict.remoteChoice.marks, dec)
   for (const marks of [{ ...jan, ...dec }, { '2027-02-01': source }, { '2027-01-04': 'sat:2026-12-25' }]) {
     const file = await backup({ ...profile, marks }, config.password)
-    await assert.rejects(restore(file, config.password, profile.accountId), /Invalid profile/)
+    await assert.rejects(restore(file, config.password, profile.accountId), { key: 'errors.profile' })
   }
 })
 
@@ -239,7 +294,7 @@ test('a same-size corrupt upload never triggers pruning', async t => {
   }
   t.mock.method(files, 'get', path => new Blob([new Uint8Array(Map.prototype.get.call(files, path).size)]))
   data.name = 'Edited'
-  await assert.rejects(syncShare(data, data.share, signal), /Cannot open/)
+  await assert.rejects(syncShare(data, data.share, signal), { key: 'errors.open' })
   assert.equal(files.size, 6)
 })
 

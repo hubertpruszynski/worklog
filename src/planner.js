@@ -33,7 +33,7 @@ export function bookSaturday(data, holiday, choice, today) {
   const source = saturdayHolidays(data.marks, holiday.slice(0, 4)).find(d => d.date === holiday)
   const fresh = saturdayOptions(data.marks, holiday, today).find(d => d.date === choice.date)
   if (!source || source.taken || !fresh || fresh.mark !== choice.mark) {
-    throw new Error('Your calendar changed. Review the day off again.')
+    throw Object.assign(new Error(), { key: 'planner.saturdayChanged', params: {} })
   }
   return bookDates(data, { ...data.marks, [choice.date]: `sat:${holiday}` })
 }
@@ -50,11 +50,11 @@ export function carriedLeave({ marks, carryover }, today) {
 export function seasonTargets(year, periods, summer, minimum, today, marks, selected) {
   const winter = periods.find(p => p.kind === 'winter' && p.first)
   const school = periods.find(p => p.kind === 'summer' && p.first)
-  let vacation = school ?? { first: `${year}-07-01`, last: `${year}-08-31`, label: 'Summer break' }
+  let vacation = school ?? { first: `${year}-07-01`, last: `${year}-08-31`, kind: 'summer' }
   if (summer === 'any') vacation = null
   else if (summer) {
     const first = `${year}-${summer}-01`
-    vacation = { first, last: shift(first, -1, 1), label: 'Summer holiday' }
+    vacation = { first, last: shift(first, -1, 1), kind: 'summerMonth' }
   }
   // When both cannot fit, a specific month outranks a province, then general summer dates.
   const targets = summer ? [vacation, winter] : [winter, vacation]
@@ -231,16 +231,16 @@ export function addToPlan(data, first, last, today, saturday) {
   if (saturday) {
     const kind = `sat:${saturday}`
     if (Object.values(plans).some(p => Object.values(p.off ?? {}).includes(kind))) {
-      throw new Error('Already planned. Remove the existing day in Year plan before moving it.')
+      throw Object.assign(new Error(), { key: 'planner.alreadyPlanned', params: {} })
     }
     const choice = saturdayOptions(data.marks, saturday, today).find(d => d.date === first)
     if (first !== last || !choice || choice.date < today || !saturdayHolidays(data.marks, saturday.slice(0, 4)).some(d => d.date === saturday && !d.taken)) {
-      throw new Error('Review the day off again.')
+      throw Object.assign(new Error(), { key: 'planner.reviewDay', params: {} })
     }
-    if (isSaturdayOff(plans[first.slice(0, 4)]?.off?.[first])) throw new Error('This day is already assigned to another Saturday.')
+    if (isSaturdayOff(plans[first.slice(0, 4)]?.off?.[first])) throw Object.assign(new Error(), { key: 'planner.alreadyAssigned', params: {} })
   } else {
     const option = savedBreak(data, first, last, today)
-    if (option.reason) throw new Error(option.reason)
+    if (option.reason) throw Object.assign(new Error(), option.reason)
   }
   mergeBreak(data, plans, first, last, saturday)
   return { plans: [], yearPlans: plans }
@@ -298,13 +298,13 @@ export function selectedBreaks(marks, today, year, dates, off = {}) {
 export function applyYear(data, today, year, plan, confirmed = false) {
   const { dates, pool, reserve, off = {} } = plan
   const replacements = Object.entries(off).filter(([, kind]) => isSaturdayOff(kind))
-  if (replacements.length && !confirmed) throw new Error('Confirm the Saturday dates and settlement period first.')
+  if (replacements.length && !confirmed) throw Object.assign(new Error(), { key: 'planner.confirmSaturdays', params: {} })
   const left = leaveBalance(data.marks, data.allowances, String(year)).left
   const fresh = selectedBreaks(data.marks, today, year, dates, off).flatMap(o => o.dates)
   if ((!dates.length && !replacements.length) || fresh.join() !== dates.join() ||
     Object.keys(availableDaysOff(data.marks, today, off)).length !== Object.keys(off).length ||
     dates.length > Math.max(0, Math.min(left ?? pool, pool)) - reserve) {
-    throw new Error('Your calendar or allowance changed. Review the plan before adding leave.')
+    throw Object.assign(new Error(), { key: 'planner.allowanceChanged', params: {} })
   }
   const marks = { ...data.marks, ...Object.fromEntries(replacements) }
   for (const date of dates) marks[date] = 'paid'
@@ -345,7 +345,7 @@ export function planLeave({ marks, allowances }, from, to, goal, amount) {
   })
 
   const options = []
-  for (const { start, end, length, cost } of candidates) {
+  for (const { start, end } of candidates) {
     const first = days[start].date, last = days[end - 1].date
     if (options.some(option => first <= option.last && last >= option.first)) continue
     const span = days.slice(start, end)
@@ -365,15 +365,15 @@ export function savedBreak({ marks, allowances }, first, last, today) {
   const days = rangeDays(first, last)
   const option = describeBreak(days.map(d => ({ ...d, book: d.regular && !marks[d.date] })))
   let reason
-  if (first < today) reason = 'This break has already started.'
-  else if (days.some(d => marks[d.date] === 'work')) reason = 'Includes an explicit working day.'
+  if (first < today) reason = { key: 'planner.started', params: {} }
+  else if (days.some(d => marks[d.date] === 'work')) reason = { key: 'planner.workingDay', params: {} }
   const remaining = {}
   for (const date of option.dates) {
     const year = date.slice(0, 4)
     if (year in remaining) continue
     const left = leaveBalance(marks, allowances, year).left
     remaining[year] = left
-    if (left != null && option.dates.filter(d => d.startsWith(year)).length > left) reason ||= `Not enough paid leave in ${year}.`
+    if (left != null && option.dates.filter(d => d.startsWith(year)).length > left) reason ||= { key: 'planner.notEnough', params: { year } }
   }
   return { ...option, remaining, reason }
 }
@@ -382,7 +382,7 @@ export function nextLeave(marks, today) {
   const date = Object.keys(marks).filter(d => d >= today && ['paid', 'unpaid'].includes(marks[d])).sort()[0]
   if (!date) return
   const days = (Date.parse(date) - Date.parse(today)) / 86400000
-  return { date, text: days === 0 ? 'On leave today' : days === 1 ? 'Leave tomorrow' : `Leave in ${days} days` }
+  return { date, days }
 }
 
 export function longWeekends(data, today, year) {
@@ -446,11 +446,11 @@ export function extendBreaks(options, marks, today, year, off, logged) {
   return [...found.values()].sort((a,b) => b.length - b.before - (a.length - a.before) || b.length - a.length)
 }
 
-export function calendarEvent(periods, now = new Date()) {
+export function calendarEvent(periods, title, now = new Date()) {
   const date = value => value.replaceAll('-', '')
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CO3//Worklog//EN',
     ...[periods].flat().flatMap(({first, last}) => ['BEGIN:VEVENT',
     `UID:${first}-${last}@worklog.co3.io`, `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
     `DTSTART;VALUE=DATE:${date(first)}`, `DTEND;VALUE=DATE:${date(shift(last, 1))}`,
-    'SUMMARY:Time off', 'CLASS:PRIVATE', 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n')
+    `SUMMARY:${title}`, 'CLASS:PRIVATE', 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n')
 }

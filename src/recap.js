@@ -13,7 +13,7 @@ export function highlights(year, marks, rows, entries) {
   }
   const issues = frequentIssues(entries)
   const mostTime = issues.reduce((best, item) => !best || item.seconds > best.seconds ? item : best, null)
-  const pending = rows.filter(r => r.status !== 'Closed' || r.changed || r.invoice === 'Pending')
+  const pending = rows.filter(r => r.status !== 'closed' || r.changed || r.invoice === 'pending')
   return { busiest, longest, frequent: issues[0], mostTime, pending }
 }
 
@@ -22,7 +22,7 @@ export function transferLeave(data, year, days, base, deadline) {
   const left = leaveBalance(data.marks, data.allowances, year).left
   if (!Number.isInteger(days) || days < 1 || days > left || !Number.isInteger(base) ||
       base < 0 || base + days > 366 || !deadline.startsWith(`${next}-`) || next > 2099) {
-    throw new Error('Review the unused days, new allowance and deadline.')
+    throw Object.assign(new Error(), { key: 'year.invalidTransfer', params: {} })
   }
   return {
     allowances: { ...data.allowances, [next]: base + days },

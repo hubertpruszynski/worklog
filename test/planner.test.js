@@ -47,7 +47,11 @@ test('one extra Friday bridges the weekend unless worked; annual ICS uses distin
   const extend = logged => extendBreaks(periods, {}, '2027-07-01', 2027, {}, logged)
   assert.equal(extend({})[0].last, '2027-07-11')
   assert.deepEqual(extend({ '2027-07-09': 60 }), [])
-  const ics = calendarEvent([...periods, { first: '2027-12-24', last: '2027-12-31' }])
+  const events = [...periods, { first: '2027-12-24', last: '2027-12-31' }]
+  const now = new Date('2027-07-01T12:00:00Z')
+  const ics = calendarEvent(events, 'Nieobecność', now)
+  assert.equal(ics.match(/^SUMMARY:Nieobecność$/gm).length, 2)
+  assert.equal(ics.replaceAll('Nieobecność', 'Time off'), calendarEvent(events, 'Time off', now))
   assert.equal(new Set(ics.match(/^UID:.*$/gm)).size, 2)
   assert.match(ics, /DTEND;VALUE=DATE:20270709\r\n/)
   assert.match(ics, /DTEND;VALUE=DATE:20280101\r\n/)
@@ -101,8 +105,8 @@ test('Saturday swaps replace tentative leave, cannot be reused, and free weekend
   Object.assign(data, addToPlan(data, '2027-01-01', '2027-01-03', today))
   assert.deepEqual(data.yearPlans[2026].dates, [])
   assert.equal(data.yearPlans[2027].off['2027-01-01'], 'free')
-  assert.throws(() => addToPlan(data, '2027-01-04', '2027-01-04', today, holiday), /Already planned/)
-  assert.throws(() => applyYear(data, today, 2026, data.yearPlans[2026]), /Confirm/)
+  assert.throws(() => addToPlan(data, '2027-01-04', '2027-01-04', today, holiday), { key: 'planner.alreadyPlanned' })
+  assert.throws(() => applyYear(data, today, 2026, data.yearPlans[2026]), { key: 'planner.confirmSaturdays' })
   const booked = applyYear(data, today, 2026, data.yearPlans[2026], true)
   assert.deepEqual(booked.marks, { [date]: `sat:${holiday}` })
   assert.deepEqual(undoCalendar({ ...data, ...booked }).yearPlans, data.yearPlans)
@@ -150,10 +154,10 @@ test('a Saturday day off removes eight hours for both contracts, never pay or pa
     assert.equal(after.invoice, type === 'B2B' ? 2000000 : null)
   }
   assert.equal(leaveBalance(saved.marks, { 2026: 20 }, '2026').left, 20)
-  assert.throws(() => bookSaturday(saved, holiday, other, day), /calendar changed/)
+  assert.throws(() => bookSaturday(saved, holiday, other, day), { key: 'planner.saturdayChanged' })
   assert.deepEqual(undoCalendar(saved).marks, data.marks)
   const marks = { [choice.date]: 'paid' }
-  assert.throws(() => bookSaturday({ marks }, holiday, choice, day), /calendar changed/)
+  assert.throws(() => bookSaturday({ marks }, holiday, choice, day), { key: 'planner.saturdayChanged' })
   const swapped = bookSaturday({ marks }, holiday, { ...choice, mark: 'paid' }, day)
   assert.equal(leaveBalance(swapped.marks, { 2026: 20 }, '2026').left, 20)
   assert.deepEqual(undoCalendar(swapped).marks, marks)
@@ -254,9 +258,9 @@ test('custom year dates bridge weekends, skip unavailable dates and apply as one
   const edit = applyYear(data, today, 2027, plan)
   assert.equal(edit.marks['2027-08-13'], 'paid')
   assert.deepEqual(undoCalendar({ ...data, ...edit }).marks, data.marks)
-  assert.throws(() => applyYear(data, '2027-08-14', 2027, plan), /changed/)
-  assert.throws(() => applyYear(data, today, 2027, { ...plan, reserve: 2 }), /changed/)
-  assert.throws(() => applyYear({ ...data, allowances: { 2027: 2 } }, today, 2027, plan), /changed/)
+  assert.throws(() => applyYear(data, '2027-08-14', 2027, plan), { key: 'planner.allowanceChanged' })
+  assert.throws(() => applyYear(data, today, 2027, { ...plan, reserve: 2 }), { key: 'planner.allowanceChanged' })
+  assert.throws(() => applyYear({ ...data, allowances: { 2027: 2 } }, today, 2027, plan), { key: 'planner.allowanceChanged' })
 })
 
 test('carryover counts only paid days through the deadline; notices start 60 days before it', () => {
@@ -276,9 +280,9 @@ test('long weekends separate free breaks from one-day bridges and export an excl
   assert.equal(weekends[0].cost, 0)
   const bridge = weekends.find(w => w.first === '2027-05-27')
   assert.deepEqual(bridge.dates, ['2027-05-28'])
-  assert.match(calendarEvent(bridge), /DTSTART;VALUE=DATE:20270527\r\nDTEND;VALUE=DATE:20270531\r\n/)
+  assert.match(calendarEvent(bridge, 'Time off'), /DTSTART;VALUE=DATE:20270527\r\nDTEND;VALUE=DATE:20270531\r\n/)
   data.marks['2027-05-28'] = 'work'
-  assert.match(savedBreak(data, bridge.first, bridge.last, today).reason, /working day/)
+  assert.equal(savedBreak(data, bridge.first, bridge.last, today).reason.key, 'planner.workingDay')
   assert.ok(!longWeekends(data, today).some(w => w.first === bridge.first))
 })
 

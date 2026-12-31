@@ -1,6 +1,6 @@
 "use client"
 
-import * as React from "react"
+import { useLanguage } from '@/i18n/LanguageProvider.jsx'
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
@@ -52,6 +52,7 @@ function SheetContent({
   showCloseButton = true,
   ...props
 }) {
+  const { t } = useLanguage()
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -74,7 +75,7 @@ function SheetContent({
         {showCloseButton ? <>{children}
           <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary">
             <XIcon className="size-4" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{t('common.close')}</span>
           </SheetPrimitive.Close>
         </> : children}
       </SheetPrimitive.Content>

@@ -1,5 +1,6 @@
 {
   "name": "CO3 Worklog",
+  "lang": "en",
   "short_name": "Worklog",
   "id": "./",
   "start_url": "./index.html",

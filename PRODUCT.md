@@ -1,12 +1,55 @@
 # CO3 Worklog
 
-Web utility for CO3 staff reconciling their personal Jira worklogs during the month and sending an English timesheet to accounting. React components built by Vite into static files served under a dedicated HTTPS path. No application server or shared database.
+<!-- impeccable:product-schema 1 -->
 
-Use the official CO3 identity. Make every operation keyboard accessible and label status in words. Show when data was retrieved.
+## Platform
+
+web
+
+## Users
+
+CO3 staff on B2B and UoP contracts review their own Jira worklogs and plan leave. CO3 Accounting receives the submitted timesheet and, for B2B, the invoice.
+
+## Product Purpose
+
+Help each person find missing time, check the effect of leave and send an accurate monthly report. After submission, they can see what changed in Jira without losing the original report.
+
+## Positioning
+
+Worklog reconciles personal Jira entries with the Polish work calendar and the user's contract. It explains why a day can be short even when the month balances, and why time off can reduce required hours without reducing an invoice.
+
+## Operating Context
+
+People check individual days throughout the month, plan leave across the year and close each month after a fresh sync. They can review saved data offline. They attach the documents and send the accounting email themselves.
+
+## Capabilities and Constraints
+
+Vite builds the React app as static files under a dedicated HTTPS path. The browser talks directly to Jira. Core workflows require no application server or shared database.
+
+The EN/PL release must localize all app-controlled text, including help and notifications. Use the browser language once for a profile without a preference, then use the saved profile language. Keep Jira and user content as entered. The accounting email and both TSV reports must remain in English in either interface.
+
+## Brand Commitments
+
+Use the official CO3 identity and the name CO3 Worklog. In Polish, address the user directly without assuming their gender.
+
+## Evidence on Hand
+
+The [invoice example](README.md#contracts-and-invoice-amounts) shows how leave affects pay. [Worklog tests](test/worklog.test.js) and [annual report tests](test/insights.test.js) exercise the calculations. The local CO3 logo is in `public/co3.png`.
+
+## Product Principles
+
+- Keep daily status, monthly hours and invoice proration independent.
+- Show when data was retrieved. Distinguish missing data from zero time.
+- Preview the effects of changes before committing them. Preserve submitted records.
+- Keep personal data local unless the user chooses to transfer it.
+
+## Accessibility & Inclusion
+
+Make every operation keyboard accessible, keep focus visible and label status in words. Provide a tap alternative to gestures and respect reduced motion.
 
 ## Calendar and hours
 
-See [Review a month](README.md#review-a-month) for controls and [Design](DESIGN.md#components) for calendar status cues.
+See [Review a month](README.md#review-a-month) for controls and [Design](.impeccable/design-full.md#components) for calendar status cues.
 
 Show the entire month, including weekends, in a single desktop viewport. Selecting a day reveals its entries without moving other dates. Double-clicking edits that date. Use Warsaw dates, Polish public holidays and full-day exceptions. Color each date independently. Warn about missing time only when all logged hours, including overtime and weekend work, fall short of the target through yesterday or the end of the selected month, whichever comes first. Flag work on leave separately.
 
@@ -66,7 +109,9 @@ Keep the submitted report distinct from the latest sync. Compare future reads wi
 
 See [Connect Jira](README.md#connect-jira) for permissions and [Send the timesheet](README.md#send-the-timesheet) for the export workflow.
 
-Only a successful online read less than five minutes old enables exports. Preserve exact durations in the TSV. Flag potential duplicates without discarding distinct Jira IDs. Users attach documents and send the email themselves.
+Only a successful online read less than five minutes old enables exports. The active month's worklogs and daily fingerprints must come from the same Jira read. If Share replaces that history, keep the previous entries for offline viewing only and refresh Jira before exporting, even if the total hours match.
+
+Preserve exact durations in the TSV. Flag potential duplicates without discarding distinct Jira IDs. Users attach documents and send the email themselves.
 
 Jira editing requires opt-in, an online sync and explicit confirmation for every entry. Only create, edit or delete the signed-in user's worklogs. Check issue permissions, verify ownership and detect changes before editing or deleting. Confirm deletion against the original entry. Keep the issue estimate unchanged. Never retry a write automatically; refresh and flag uncertain outcomes.
 
@@ -80,11 +125,15 @@ Only an explicitly created setup link can transfer credentials and device prefer
 
 Expire setup links after ten minutes. With Share, generate a QR locally for the same single-use link. Claim its ticket only after password verification and reject concurrent claims. Without Share, offer a time-limited link only. Give each syncing profile a new device ID.
 
-Keep encrypted check-ins separate from backup retention. Report the last known sync issue and token expiry. A remote disconnect clears the saved credentials, cached worklogs and remembered session on the next online check. Preserve settings and archives. Record the publishing device and changed fields in each new version, and recheck retained backups during sync after 24 hours or a size change. Stop before publishing or pruning on verification failure. Restore individual settings only against the reviewed revision; keep closing records and archived reports together.
+Keep encrypted check-ins separate from backup retention. Report the last known sync issue and token expiry. A remote disconnect clears the saved credentials, cached worklogs and remembered session on the next online check. Preserve settings and archives. Record the publishing device and changed fields in each new version, and recheck retained backups during sync after 24 hours or a size change. Stop before publishing or pruning on verification failure.
+
+Before restoring a setting or version or resolving a conflict, verify that both the Share revision and the local data under review still match the preview. Require a new preview if either changed. Navigating the calendar or refreshing identical Jira data does not invalidate a preview.
 
 Share sync is optional and disabled by default. Use a private project and a separate backup password per user. Encrypt in the browser and verify each upload by reading it back. Include all saved years and fill missing Jira totals for this and last year while connected. Keep five full versions, deferring cleanup during conflicts. Preview existing data on first connection. Merge independent edits against a common baseline, treating each month's invoice, closing and original file as one unit. Ask about conflicting changes or missing baselines. Preserve each device's selected month, date, amount visibility, calendar preferences and school region.
 
 ## Local access and updates
+
+Save only the settings edited in the current draft. Merge them into the latest profile so a change in another tab survives. If the same setting or a value it depends on changed in the meantime, ask the user to review the latest values before saving.
 
 Require a password on open by default. Offer “Keep me signed in” at setup and unlock for one trusted browser profile across updates. Lock, inactivity expiry and a password change all revoke the remembered session. Check for new versions every four hours while open and on demand in Settings. Let the user activate an available update.
 

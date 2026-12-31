@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze, annualLeave, billingKey, cacheMonth, changedDates, compareEntries, fingerprints, compareProjects, frequentIssues, matchesEntry, missingMonths,
-  closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, yearReport, yearTsv } from '../src/insights.js'
+  closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, yearReport } from '../src/insights.js'
+import { yearTsv } from '../src/exports.js'
 import { calendarEdit, hoursCheckDue, rangePreview, report, undoCalendar, unpaidScenario } from '../src/month.js'
 
 const today = '2026-12-29'
@@ -65,7 +66,7 @@ test('pace uses finished days, and today can be shorter without double-counting 
   const day = '2026-12-02'
   const result = report('2026-12', logs, {}, profile.contracts.initial, day)
   assert.deepEqual(paceHints(result, day), [
-    'Today can be 45 min shorter if you log 8 h on later workdays.', 'At your current pace: Dec 30'
+    { type: 'shorter', seconds: 2700 }, { type: 'finish', date: '2026-12-30' }
   ])
 })
 
@@ -145,7 +146,7 @@ test('report differences survive unchanged Jira syncs and identify local edits s
   assert.deepEqual(changes().calendar, ['2026-12-11'])
   data.name = 'New name'
   data.contracts = { initial: { type: 'B2B', base: 2400000 } }
-  assert.deepEqual(changes().fields, ['Report name', 'Monthly rate'])
+  assert.deepEqual(changes().fields, ['reportName', 'monthlyRate'])
   Object.assign(record, { downloaded: 2, downloadHashes: original, downloadBilling: record.confirmBilling })
   record.confirmBilling = billingKey(data, month)
   assert.equal(changes().since, 'download')
@@ -201,13 +202,13 @@ test('health review and worklog search retain each distinct log, even on leave',
   const result = report('2026-12', entries, { [long.date]: 'paid' }, { type: 'UoP' }, today)
   const { duplicates } = analyze(entries)
   const flags = health(result, duplicates, await fingerprints(entries))
-  assert.deepEqual(flags.map(f => f.label.split(' (')[0]), ['Work on leave', 'Over 24 h in one day',
-    'Long entry', 'Future worklog', 'Long entry', 'Future worklog', 'Possible duplicates'])
+  assert.deepEqual(flags.map(f => f.type), ['onLeave', 'overDay', 'long', 'future', 'long', 'future', 'duplicates'])
+  assert.match(flags[1].id, /^2026-12-30:Over 24 h in one day \(26 h\):/)
   assert.equal(new Set(flags.map(f => f.id)).size, flags.length)
   const day = result.days[29]
-  assert.equal(matches(day, 'MEETING', 'Leave', duplicates), long.seconds)
-  assert.equal(matches(day, 'abc', 'Potential duplicates', duplicates), long.seconds * 2)
-  assert.equal(matches(day, '', 'Weekend work', duplicates), null)
+  assert.equal(matches(day, 'MEETING', 'leave', duplicates), long.seconds)
+  assert.equal(matches(day, 'abc', 'duplicates', duplicates), long.seconds * 2)
+  assert.equal(matches(day, '', 'weekend', duplicates), null)
 })
 
 test('year stats count a worked weekend once, keep issued amounts and omit them from hidden exports', async () => {

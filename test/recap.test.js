@@ -6,9 +6,9 @@ import { nextLeave, longWeekends } from '../src/planner.js'
 
 test('recap distinguishes frequency from duration and bridges weekends in leave', () => {
   const rows = [
-    { status: 'Closed', saved: { total: 7200 } },
-    { status: 'Closed', changed: true, saved: { total: 3600 } },
-    { status: 'Closed', invoice: 'Pending' }, { status: 'Open' }
+    { status: 'closed', saved: { total: 7200 } },
+    { status: 'closed', changed: true, saved: { total: 3600 } },
+    { status: 'closed', invoice: 'pending' }, { status: 'inProgress' }
   ]
   const marks = { '2026-03-27': 'paid', '2026-03-30': 'unpaid', '2026-04-01': 'paid' }
   const result = highlights(2026, marks, rows, [
@@ -24,7 +24,7 @@ test('recap distinguishes frequency from duration and bridges weekends in leave'
 test('carrying unused leave replaces the previous transfer without counting it twice', () => {
   const data = { allowances: { 2026: 5 }, marks: { '2026-12-01': 'paid', '2026-12-02': 'unpaid' } }
   const transfer = count => transferLeave(data, 2026, count, 26, '2027-09-30')
-  assert.throws(() => transfer(5))
+  assert.throws(() => transfer(5), { key: 'year.invalidTransfer' })
   Object.assign(data, transfer(4))
   assert.equal(data.allowances[2027], 30)
   assert.equal(transfer(3).allowances[2027], 29)
@@ -33,8 +33,8 @@ test('carrying unused leave replaces the previous transfer without counting it t
 
 test('leave countdown uses calendar dates and the weekend axis stays in the selected year', () => {
   const marks = { '2026-03-28': 'lieu', '2026-03-30': 'unpaid', '2026-04-01': 'paid' }
-  assert.equal(nextLeave(marks, '2026-03-28').text, 'Leave in 2 days')
-  assert.equal(nextLeave(marks, '2026-03-30').text, 'On leave today')
+  assert.deepEqual(nextLeave(marks, '2026-03-28'), { date: '2026-03-30', days: 2 })
+  assert.deepEqual(nextLeave(marks, '2026-03-30'), { date: '2026-03-30', days: 0 })
   const list = longWeekends({ marks }, '2026-12-30', 2027)
   assert.equal(list[0].first, '2027-01-01')
   assert(list.every(b => b.first.startsWith('2027')))

@@ -29,7 +29,6 @@ const national = {
   2026: { spring: ['04-02', '04-07'], summer: ['06-27', '08-31'], christmas: ['12-23', '12-31'] },
   2027: { spring: ['03-25', '03-30'], summer: ['06-26', '08-31'] }
 }
-export const breaks = { winter: 'Winter break', spring: 'Spring break', summer: 'Summer break', christmas: 'Christmas break' }
 const kinds = new Map([
   ['Ferie zimowe', 'winter'], ['Wiosenna przerwa świąteczna', 'spring'],
   ['Ferie letnie', 'summer'], ['Zimowa przerwa świąteczna', 'christmas']
@@ -53,7 +52,7 @@ export async function holidayFeed(year) {
     const response = await fetch(`https://openholidaysapi.org/${type}Holidays?${query}`, {
       credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(10000)
     })
-    if (!response.ok) throw new Error('Holiday data unavailable.')
+    if (!response.ok) throw Object.assign(new Error(), { key: 'school.unavailable', params: {} })
     const rows = await response.json()
     return rows.filter(r => validDate(r?.startDate, year) && validDate(r.endDate, year) && r.startDate <= r.endDate)
   }
@@ -70,14 +69,17 @@ export async function holidayFeed(year) {
 }
 
 export function schoolBreaks(year, region, corrections, feed) {
-  return Object.entries(breaks).map(([kind, label]) => {
+  return Array.from(kinds.values(), kind => {
     const key = `${year}:${kind}${kind === 'winter' ? `:${region}` : ''}`
     const dates = national[year]?.[kind]
     const men = kind === 'winter' ? winterBreak(year, region) :
       dates && { first: `${year}-${dates[0]}`, last: `${year}-${dates[1]}` }
-    const entry = { kind, key, label }
+    const entry = { kind, key }
     if (kind === 'winter' && !region) return entry
-    if (corrections?.[key]) return { ...entry, ...corrections[key], source: 'Custom' }
+    if (corrections?.[key]) {
+      const { first, last } = corrections[key]
+      return { ...entry, first, last, source: 'custom' }
+    }
     if (men) return { ...entry, ...men, source: 'MEN' }
     const matches = feed?.periods.filter(p => p.kind === kind && (!p.codes || (kind === 'winter'
       ? p.codes.includes(`PL-${provinces[region]}`)

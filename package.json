@@ -1,13 +1,14 @@
 {
   "name": "co3-worklog",
-  "version": "2.4.3",
+  "version": "2.5.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node build-worker.js",
-    "deploy": "npm run build && node deploy.js",
+    "deploy": "npm test && npm run build && node deploy.js",
     "preview": "vite preview",
+    "refresh:almanac": "node import-history.js",
     "test": "node --test"
   },
   "dependencies": {

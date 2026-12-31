@@ -1,11 +1,4 @@
-import { cell, contractAt, duration, elapsed, isSaturdayOff, report, shift, shortDate } from './month.js'
-
-export function compact(seconds) {
-  if (!seconds) return '0 h'
-  return elapsed(seconds).replace(/^0 h /, '').replace(/(^| )0 min( |$)/, '$1').trim()
-}
-
-export const balance = seconds => (seconds > 0 ? '+' : seconds < 0 ? '−' : '') + compact(Math.abs(seconds))
+import { contractAt, isSaturdayOff, report, shift } from './month.js'
 
 export function previousBalance(data, month) {
   const previous = shift(`${month}-01`, 0, -1).slice(0, 7)
@@ -33,11 +26,11 @@ export function paceHints(result, today) {
   const past = days.filter(d => d.date < today).reduce((sum, day) => sum + day.seconds, 0)
   const ahead = past + (carry ?? 0) - dueHours * 3600
   const needed = plan - past - current.seconds
-  if (needed <= 0) return ['Monthly target reached']
+  if (needed <= 0) return [{ type: 'reached' }]
   const hints = []
   if (current.target && ahead > 0) {
     const left = Math.max(0, 28800 - current.seconds)
-    if (left) hints.push(`Today can be ${compact(Math.min(ahead, left))} shorter if you log 8 h on later workdays.`)
+    if (left) hints.push({ type: 'shorter', seconds: Math.min(ahead, left) })
   }
   if (past && dueHours) {
     const pace = past / (dueHours / 8)
@@ -46,11 +39,11 @@ export function paceHints(result, today) {
       if (!day.target || day.date < today) continue
       remaining -= day === current ? Math.max(0, pace - current.seconds) : pace
       if (remaining <= 0.001) {
-        hints.push(`At your current pace: ${shortDate(day.date)}`)
+        hints.push({ type: 'finish', date: day.date })
         break
       }
     }
-    if (remaining > 0.001) hints.push(`At this pace: ${compact(Math.ceil(remaining / 60) * 60)} short at month-end`)
+    if (remaining > 0.001) hints.push({ type: 'shortfall', seconds: Math.ceil(remaining / 60) * 60 })
   }
   return hints
 }
@@ -122,7 +115,7 @@ export async function savedTotal(entries, month, data, today) {
   const hashes = await fingerprints(entries)
   const result = report(month, entries, data.marks, contractAt(data.contracts, month), today)
   const flags = health(result, analyze(entries).duplicates, hashes)
-    .filter(f => f.label !== 'Work on leave').map(({ id, date, label }) => ({ id, date, future: label === 'Future worklog' }))
+    .filter(f => f.type !== 'onLeave').map(({ id, date, type }) => ({ id, date, future: type === 'future' }))
   return { ...monthTotal(entries), hashes, flags }
 }
 
@@ -175,7 +168,7 @@ export function yearReport(data, year, today) {
         for (const [name, seconds] of Object.entries(saved.projects)) projects.set(name, (projects.get(name) || 0) + seconds)
       }
     }
-    const invoice = issued ? 'Issued' : contract.type !== 'B2B' ? '—' : month > current ? 'Upcoming' : 'Pending'
+    const invoice = issued ? 'issued' : contract.type !== 'B2B' ? 'none' : month > current ? 'upcoming' : 'pending'
     const flags = saved?.flags?.filter(f => !f.future || f.date > today) ?? []
     for (const date of [...result.paid, ...result.unpaid]) {
       if (saved?.daily?.[date]) flags.push({ id: flagId(date, 'Work on leave', saved.hashes) })
@@ -185,17 +178,6 @@ export function yearReport(data, year, today) {
     return { month, saved, invoice, amount, status, changed, required: result.required }
   })
   return { rows, totals, weekends: weekends.size, projects: [...projects].sort((a,b) => b[1] - a[1]) }
-}
-
-export function yearTsv({ rows, projects }, hidden) {
-  const lines = [['Month', 'Logged', 'Required', 'Balance', 'Status', 'Invoice', ...hidden ? [] : ['Issued net (PLN)']]]
-  for (const { month, saved, required, status, changed, invoice, amount } of rows) {
-    lines.push([month, saved ? elapsed(saved.total) : '', duration(required * 3600),
-      saved ? balance(saved.total - required * 3600) : '', changed ? `${status} (changed)` : status, invoice,
-      ...hidden ? [] : [amount == null ? '' : (amount / 100).toFixed(2)]])
-  }
-  lines.push([], ['Jira space', 'Logged'], ...projects.map(([name, seconds]) => [cell(name), elapsed(seconds)]))
-  return lines.map(row => row.join('\t')).join('\r\n') + '\r\n'
 }
 
 // Keep a per-day fingerprint for reconciliation, without retaining past worklog text.
@@ -231,12 +213,12 @@ function reportDifferences(since, oldHashes, oldBilling, hashes, billing) {
     try {
       const before = JSON.parse(oldBilling)
       const current = JSON.parse(billing)
-      for (const [i, label] of ['Report name', 'Contract type', 'Monthly rate'].entries()) {
+      for (const [i, label] of ['reportName', 'contractType', 'monthlyRate'].entries()) {
         if (before[i] !== current[i]) fields.push(label)
       }
       calendar = changedDates(Object.fromEntries(before[3]), Object.fromEntries(current[3]))
     } catch {
-      fields.push('Previous billing details unavailable')
+      fields.push('unknownBilling')
     }
   }
   return { since, worklogs, fields, calendar }
@@ -280,42 +262,47 @@ export function submissionChanged(data, month) {
 
 export function closingStatus(data, month, saved, result) {
   const record = data.closing?.[month]
-  if (record?.closed) return 'Closed'
-  if (record?.sent) return 'Submitted'
+  if (record?.closed) return 'closed'
+  if (record?.sent) return 'submitted'
   return saved && saved.total >= result.plan && month <= result.today.slice(0, 7) &&
-    !saved.flags?.some(f => !record?.reviewed?.includes(f.id)) ? 'Ready to submit' : 'In progress'
+    !saved.flags?.some(f => !record?.reviewed?.includes(f.id)) ? 'ready' : 'inProgress'
 }
 
+// The v1 review IDs contain exact English durations. Changing them reopens reviewed alerts.
+function reviewDuration(seconds) {
+  const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60
+  return [hours && `${hours} h`, minutes && `${minutes} min`, seconds % 60 && `${seconds % 60} s`].filter(Boolean).join(' ') || '0 h'
+}
 const flagId = (date, label, hashes, detail = '') => `${date}:${label}:${hashes?.[date] || 'empty'}:${detail}`
 
 export function health(result, duplicates, hashes, baseline) {
   const alerts = []
-  function add(date, label, key = '', detail = '') {
-    alerts.push({ date, label, key, id: flagId(date, label, hashes, detail) })
+  function add(date, type, legacy, key = '', detail = '', seconds, count) {
+    alerts.push({ date, type, key, seconds, count, id: flagId(date, legacy, hashes, detail) })
   }
   for (const { date, logs, status, seconds } of result.days) {
-    if (status === 'On leave') add(date, 'Work on leave')
-    if (seconds > 86400) add(date, `Over 24 h in one day (${compact(seconds)})`)
+    if (status === 'onLeave') add(date, 'onLeave', 'Work on leave')
+    if (seconds > 86400) add(date, 'overDay', `Over 24 h in one day (${reviewDuration(seconds)})`, '', '', seconds)
     for (const log of logs) {
-      if (log.seconds > 12 * 3600) add(date, `Long entry (${compact(log.seconds)})`, log.key, log.id)
-      if (date > result.today) add(date, 'Future worklog', log.key, log.id)
+      if (log.seconds > 12 * 3600) add(date, 'long', `Long entry (${reviewDuration(log.seconds)})`, log.key, log.id, log.seconds)
+      if (date > result.today) add(date, 'future', 'Future worklog', log.key, log.id)
     }
   }
   for (const group of duplicates) {
     const log = group[0]
-    add(log.date, `Possible duplicates (${group.length} × ${compact(log.seconds)})`, log.key, `${log.key}:${log.time}`)
+    add(log.date, 'duplicates', `Possible duplicates (${group.length} × ${reviewDuration(log.seconds)})`, log.key, `${log.key}:${log.time}`, log.seconds, group.length)
   }
-  for (const date of changedDates(baseline, hashes)) add(date, 'Changed since submission', '', baseline[date])
+  for (const date of changedDates(baseline, hashes)) add(date, 'changed', 'Changed since submission', '', baseline[date])
   return alerts
 }
 
 export function matches(day, query, filter, duplicates) {
   const q = query.trim().toLowerCase()
   const filters = {
-    'Missing hours': day.gap > 0, Overtime: day.seconds > (day.target ? 28800 : 0),
-    Leave: ['Paid leave', 'Unpaid leave'].includes(day.label),
-    'Weekend work': [0, 6].includes(day.weekday) && day.seconds > 0,
-    'Potential duplicates': duplicates.some(group => group[0].date === day.date)
+    missing: day.gap > 0, overtime: day.seconds > (day.target ? 28800 : 0),
+    leave: ['paid', 'unpaid'].includes(day.kind),
+    weekend: [0, 6].includes(day.weekday) && day.seconds > 0,
+    duplicates: duplicates.some(group => group[0].date === day.date)
   }
   if (filter && !filters[filter]) return null
   const logs = q ? day.logs.filter(e => matchesEntry(e, q)) : day.logs

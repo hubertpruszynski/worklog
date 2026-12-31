@@ -18,8 +18,6 @@ const themes = [
    hot dog|sandwich|pie|pepper pot|bicarbonate of soda`
 ].map(words => new RegExp(`\\b(${words.replace(/\n\s*/g, '')})\\b`, 'i'))
 const serious = /\b(awareness|prevention|remembrance|memorial|health|disease|rescue|abuse|rights|victims?|homeless|disaster|against|cancer|safety|therapy|adopt|conservation|death|war|veterans?|pro-life)\b/i
-const source = 'https://raw.githubusercontent.com/james-see/everydayisaholiday/main/docs/holidays.json'
-const cacheKey = 'worklog:fun-days:1'
 
 export function funDays(rows) {
   const days = {}
@@ -40,23 +38,4 @@ export function funDays(rows) {
     days[date] = days[date].sort((a, b) => a.score - b.score).map(item => item.name)
   }
   return days
-}
-
-export async function loadFunDays(signal) {
-  let saved
-  try {
-    saved = JSON.parse(localStorage.getItem(cacheKey))
-    if (saved && Date.now() - saved.time < 7 * 86400000) return saved.days
-  } catch { /* Local storage may be disabled. */ }
-  try {
-    const response = await fetch(source, {
-      credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
-    })
-    if (!response.ok) return saved?.days
-    const days = funDays(await response.json())
-    if (!Object.keys(days).length) return saved?.days
-    try { localStorage.setItem(cacheKey, JSON.stringify({ time: Date.now(), days })) } catch { /* Use in memory. */ }
-    return days
-  } catch { return saved?.days }
 }

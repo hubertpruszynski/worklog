@@ -1,0 +1,167 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DatePicker } from '@/components/ui/date-picker'
+import { useState } from 'react'
+import { flushSync } from 'react-dom'
+import { localDay, shift } from './month.js'
+import { jira, identity } from './jira.js'
+import { preferences, preferencePatch } from './preferences.js'
+import { LanguageSwitch, useLanguage } from './i18n/LanguageProvider.jsx'
+import { Confirm, Form, Icon, Panel } from './ui.jsx'
+import { invoiceLink } from './insights.js'
+
+export const tokens = 'https://id.atlassian.com/manage-profile/security/api-tokens'
+
+export function Credentials({ data, onExpiryChange }) {
+  const { t } = useLanguage()
+  const estimate = shift(localDay(), 365)
+  const [expires, setExpires] = useState(data ? data.expires ?? '' : estimate)
+  const label = !data ? t('settings.token') : data.token ? t('settings.replaceToken') : t('settings.reconnect')
+  return <>
+    <label>{t('settings.email')}<Input name="address" type="email" required autoComplete="username" maxLength="254" defaultValue={data?.address} /></label>
+    <label>{label}<Input name="token" type="password" required={!data} autoComplete="off" maxLength="4096"
+      onChange={e => setExpires(e.target.value.trim() ? estimate : data?.expires ?? '')} /></label>
+    <label>{t('settings.expiry')}<DatePicker name="expires" value={expires} clearable
+      onValueChange={date => { setExpires(date); onExpiryChange?.() }} /></label>
+    <small>{t('settings.expiryHint')}</small>
+  </>
+}
+
+export function Contract({ current, month, privateMode }) {
+  const { t, monthName, locale } = useLanguage()
+  const decimal = new Intl.NumberFormat(locale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const [type, setType] = useState(current?.type ?? '')
+  return <><div className="pair">
+    <label>{t('settings.contract')}
+      <NativeSelect name="type" required value={type} onChange={event => setType(event.target.value)}>
+        <option value="">{t('settings.selectType')}</option><option value="B2B" disabled={privateMode && current?.type !== 'B2B'}>B2B</option><option value="UoP">UoP</option>
+      </NativeSelect>
+    </label>
+    {type === 'B2B' && <label>{t('settings.monthlyNet')}
+      {privateMode ? <Input disabled value={t('common.hidden')} /> :
+      <Input name="base" inputMode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder={decimal.format(0)}
+        required title={t('settings.amountHint')}
+        defaultValue={current?.base ? decimal.format(current.base / 100) : ''} />
+      }
+    </label>}
+  </div>
+    {privateMode && <small>{t('settings.privateHint')}</small>}
+    {current && <small>{t('settings.effective', { month: monthName(month) })}</small>}
+  </>
+}
+
+export function parseContract({ type, base }) {
+  if (type === 'UoP') return { type }
+  const cents = Math.round(Number(base.replace(',', '.')) * 100)
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw Object.assign(new Error(), { key: 'settings.amountHint', params: {}, field: 'base' })
+  return { type, base: cents }
+}
+
+export function Preferences({ data, tab, setTab, dirty, setDirty, commit, close, stop, setError }) {
+  const { t } = useLanguage()
+  const [original] = useState(() => preferences(data))
+  const { contract, month } = original
+  const year = month.slice(0, 4)
+  function showInvalid(event) {
+    flushSync(() => setTab(event.target.closest('[role=tabpanel]').id.slice(6)))
+  }
+  async function update(fields) {
+    const name = fields.name.trim()
+    const invoiceUrl = fields.invoiceUrl?.trim()
+    if (!name) {
+      flushSync(() => setTab('Profile'))
+      throw Object.assign(new Error(), { key: 'settings.nameRequired', params: {}, field: 'name' })
+    }
+    if (+fields.carried > 0 && (!fields.deadline || +fields.carried > +fields.allowance)) {
+      flushSync(() => setTab('Profile'))
+      throw Object.assign(new Error(), { key: 'settings.invalidCarry', params: {}, field: 'carried' })
+    }
+    let next
+    try { next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields) }
+    catch (error) {
+      flushSync(() => setTab('Invoicing'))
+      throw error
+    }
+    if (invoiceUrl && !invoiceLink(invoiceUrl)) {
+      flushSync(() => setTab('Invoicing'))
+      throw Object.assign(new Error(), { key: 'settings.invalidUrl', params: {}, field: 'invoiceUrl' })
+    }
+    const extra = [...new Set(fields.keys.toUpperCase().split(/[\s,]+/).filter(Boolean))]
+    if (extra.some(key => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) {
+      flushSync(() => setTab('Jira'))
+      throw Object.assign(new Error(), { key: 'settings.invalidKeys', params: {}, field: 'keys' })
+    }
+    const address = fields.address
+    const token = fields.token.trim() || original.token
+    if ((token !== original.token || address !== original.address) && token) {
+      try { await identity(jira({ address, token }, new AbortController().signal), data.accountId) }
+      catch (e) { setTab('Jira'); throw e }
+    }
+    const draft = {
+      name, invoiceUrl, contract: next, address, token, expires: fields.expires,
+      extra, writeWorklogs: !!fields.writeWorklogs,
+      allowance: fields.allowance === '' ? undefined : Number(fields.allowance),
+      carried: +fields.carried > 0 ? { days: +fields.carried, deadline: fields.deadline } : undefined
+    }
+    await commit(current => preferencePatch(current, month, original, draft))
+    close()
+  }
+  async function disconnect() {
+    await stop()
+    await commit({ token: '', expires: '', writeWorklogs: false, snapshot: null, cache: [] })
+    close()
+  }
+  return <div hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={() => setDirty(true)} onInvalidCapture={showInvalid}>
+    <Form id="preferences" submit={update} action={dirty ? t('settings.save') : null}>
+      <Panel name="Profile" active={tab}>
+        <LanguageSwitch />
+        <label>{t('settings.name')}<Input name="name" required maxLength="120" defaultValue={original.name} /></label>
+        <label>{t('settings.allowance', { year })}
+          <Input type="number" min="0" max="366" step="1" name="allowance" placeholder={t('settings.unset')}
+            defaultValue={original.allowance} />
+        </label>
+        <details className="carrySettings">
+          <summary>{original.carried ? t('settings.carriedCount', { count: original.carried.days }) : t('settings.carryover')}<Icon name="right" /></summary>
+          <small>{t('settings.carryHint')}</small>
+          <div className="pair">
+            <label>{t('settings.carried')}<Input type="number" min="0" max="366" name="carried" placeholder="0" defaultValue={original.carried?.days} /></label>
+            <label>{t('settings.deadline')}<DatePicker name="deadline" min={`${year}-01-01`} max={`${year}-12-31`}
+              defaultValue={original.carried?.deadline ?? `${year}-09-30`} onValueChange={() => setDirty(true)} /></label>
+          </div>
+        </details>
+      </Panel>
+      <Panel name="Invoicing" active={tab}>
+        <div><Contract current={contract} month={month} privateMode={data.hideAmounts} /></div>
+        <div className="invoiceLink">
+          <label>{t('settings.invoiceUrl')}
+            <Input type="url" name="invoiceUrl" maxLength={2048} defaultValue={original.invoiceUrl ?? ''} placeholder="https://" />
+          </label>
+          <div className="row"><small>{t('settings.invoiceHint')}</small>
+            <Button type="button" className="plain" onClick={event => {
+              const field = event.currentTarget.form.elements.invoiceUrl
+              field.value = 'https://www.ifirma.pl/app'
+              setDirty(true)
+              field.focus()
+            }}>{t('settings.ifirma')}</Button>
+          </div>
+        </div>
+      </Panel>
+      <Panel name="Jira" active={tab}>
+        <Credentials data={original} onExpiryChange={() => setDirty(true)} />
+        <small><a target="_blank" rel="noopener" href={tokens}>{t('settings.createToken', { user: 'read:jira-user', work: 'read:jira-work' })}</a></small>
+        <div>
+          <label className="issued"><Checkbox name="writeWorklogs" defaultChecked={original.writeWorklogs} />{t('settings.write')}</label>
+          <small>{t('settings.writeHint', { scope: 'write:jira-work' })}</small>
+        </div>
+        <label>{t('settings.keys')}<Input name="keys" placeholder="ABC-12, DEF-34" defaultValue={original.extra.join(', ')} /></label>
+        <small>{t('settings.keysHint')}</small>
+        {data.token && <Confirm action={t('settings.disconnect')} message={t('settings.disconnectConfirm')}
+          onConfirm={() => disconnect().catch(setError)}>
+          <Button type="button" id="disconnect" disabled={dirty}>{t('settings.disconnect')}</Button>
+        </Confirm>}
+      </Panel>
+    </Form>
+  </div>
+}

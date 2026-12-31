@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from './ui.jsx'
-import { shortDate } from './month.js'
+import { useLanguage } from './i18n/LanguageProvider.jsx'
 
 export const PageMemory = createContext(null)
 
@@ -24,6 +24,7 @@ export function usePageTab(view, fallback, requested) {
 }
 
 export function PullRefresh({ refresh }) {
+  const { t } = useLanguage()
   const [distance, setDistance] = useState(0)
   useEffect(() => {
     if (!refresh) return
@@ -57,10 +58,11 @@ export function PullRefresh({ refresh }) {
       root.removeEventListener('touchcancel', reset)
     }
   }, [refresh])
-  return distance > 8 && <span className="pullRefresh" role="status">{distance >= 80 ? 'Release to refresh' : 'Pull to refresh Jira'}</span>
+  return distance > 8 && <span className="pullRefresh" role="status">{t(distance >= 80 ? 'calendar.release' : 'calendar.pull')}</span>
 }
 
 export function useTouchDates(edit, select, expanded, write, planned, confirmLeave, todayView) {
+  const { t, shortDate } = useLanguage()
   const table = useRef(null)
   const [menu, setMenu] = useState('')
   const [anchor, setAnchor] = useState('')
@@ -134,11 +136,11 @@ export function useTouchDates(edit, select, expanded, write, planned, confirmLea
     setMenu('')
   }
   const actions = menu && <Dialog view="day-actions" title={shortDate(menu)} close={close}>
-    <Button onClick={() => { close(); select({ date: menu }); expanded(true) }}>View day details</Button>
-    <Button onClick={() => { close(); edit(menu) }}>Edit day</Button>
-    <Button onClick={() => { close(); setAnchor(menu) }}>Select range from here</Button>
-    {planned(menu) === 'Planned leave' && <Button onClick={() => { close(); confirmLeave(menu, menu) }}>Confirm leave</Button>}
-    {write && <Button onClick={() => { close(); write(menu) }}>Log time</Button>}
+    <Button onClick={() => { close(); select({ date: menu }); expanded(true) }}>{t('calendar.viewDay')}</Button>
+    <Button onClick={() => { close(); edit(menu) }}>{t('calendar.editDay')}</Button>
+    <Button onClick={() => { close(); setAnchor(menu) }}>{t('calendar.selectRange')}</Button>
+    {planned(menu)?.kind === 'leave' && <Button onClick={() => { close(); confirmLeave(menu, menu) }}>{t('calendar.confirmLeave')}</Button>}
+    {write && <Button onClick={() => { close(); write(menu) }}>{t('calendar.logTime')}</Button>}
   </Dialog>
   const [from, to] = [firstDate, last].sort()
   return { table, choose, actions, suppress, from, to, anchor, cancel: () => setAnchor('') }

@@ -21,11 +21,13 @@ npm run build
 npm run preview -- --base /worklog/
 ```
 
+For the optional browser check, build first, then run `npm install --no-save --package-lock=false playwright`, `npx playwright install chromium --only-shell` and `node checks/language.mjs`. It starts a production preview with mock Jira responses and checks that switching languages preserves the selected day, draft, focus and inbox state.
+
 ## Deploy to share.co3.io
 
 ### Using the Share API
 
-`npm run deploy` builds the app and publishes it to the root of the Worklog project (`01MB0QKE744ZTKJJSRV1PW8TPJ`). Set `SHARE_API_KEY` to the key from the project's **API** tab. This deployment key is separate from your Jira token and the credentials visitors use to access the site.
+`npm run deploy` runs the tests, including translation checks, before building and publishing to the root of the Worklog project (`01MB0QKE744ZTKJJSRV1PW8TPJ`). Set `SHARE_API_KEY` to the key from the project's **API** tab. This deployment key is separate from your Jira token and the credentials visitors use to access the site.
 
 On macOS with zsh, enter the key without saving it in your shell history:
 
@@ -43,7 +45,7 @@ The **Worklog** workflow runs `npm ci`, the tests and a production build on ever
 
 ### Manual deployment
 
-1. Run `npm run build` and upload **the contents of `dist/`** to a dedicated directory such as `https://share.co3.io/worklog/`. Include the web manifest, both app icons and the complete `assets/` directory. The app uses relative paths, so you can choose a different directory name.
+1. Run `npm test` and `npm run build` and upload **the contents of `dist/`** to a dedicated directory such as `https://share.co3.io/worklog/`. Include both language manifests, both app icons and the complete `assets/` directory. Serve `.bin` data files as `application/octet-stream`: the app decompresses these itself. The app uses relative paths, so you can choose a different directory name.
 2. Serve the app over HTTPS at a URL with a trailing `/`. Serve `index.html` for the directory and return `sw.js` and the JavaScript modules with a JavaScript MIME type. Set `Cache-Control: no-cache` for `index.html` and `sw.js`. For updates, upload the assets before `index.html` and `sw.js`, or replace the entire directory atomically.
 3. Open the site online and [connect Jira](#connect-jira). Look for **Jira synced**, compare a familiar day's entries with Jira, and download the TSV. Then reload offline and unlock your profile. The saved month should be visible and exports should be disabled.
 
@@ -52,6 +54,10 @@ The **Worklog** workflow runs `npm ci`, the tests and a production build on ever
 Open the deployed site online. In Safari on macOS Sonoma or newer, choose **File → Add to Dock**. In Chrome, use the install icon in the address bar or **Cast, save, and share → Install page as app**. If the installed app uses separate storage, connect the same Jira account and [restore a backup](#encrypted-backups).
 
 **Settings → Profile → Theme** lets you choose **System**, **Light** or **Dark**. The change applies immediately and is saved with the profile. The lock screen follows the system.
+
+Choose **English** or **Polski** on the lock screen, in **Settings → Profile**, or with **⌘K / Ctrl+K**. Before unlock, Worklog remembers just the last language code. New profiles and older profiles without a language start with the browser language (Polish for `pl` variants, English otherwise), unless you choose a language during setup. Once unlocked, the encrypted profile takes precedence. Its language travels with Share sync, file backups and device setup links or QR codes. Both languages work offline. The browser controls when installed shortcuts refresh and which language system dialogs use.
+
+Search settings and quick actions in either language, with or without Polish accents. Switching languages keeps Jira text, personal notes and names intact. The accounting email and monthly and yearly TSVs always use English. Invoice copy actions keep decimal points, ISO dates and English month names.
 
 Choose a section in the Settings sidebar (the section menu on phones), or search by feature name and press Enter to jump to the first result. Under **Calendar → Calendar & side panel**, choose the **Section order** for totals, the day card and day details. Select **Compact** or **Comfortable** and choose whether to show weekly balances, the planner button, day comments, the forecast, leave totals and the invoice. These display preferences and the preferred school region are local to this device. Hiding a feature does not change calculations.
 
@@ -63,7 +69,7 @@ After an upgrade, **What’s new** shows all releases since the last one you ack
 
 When an update is ready, **Update to new version** appears in Settings and in the header, even when your profile is locked. Save your changes in all tabs before clicking it. The app activates the new version and reloads.
 
-An online reload fetches the latest HTML from the server. Offline, the service worker uses the last installed version. It caches only build files under the app's directory. Moving the app to a different URL path gives it a separate local database.
+An online reload fetches the latest HTML from the server. Offline, the service worker uses the last installed version. It caches only build files under the app's directory. The app files and both history and birthday archives for the current month in Warsaw download first. The remaining 22 archives download in the background, two at a time. Offline installation finishes only when all 24 archives are cached. Updates reuse archives whose content hash has not changed. Moving the app to a different URL path gives it a separate local database.
 
 If you still see the previous version, reload online and click **Update to new version** (formerly **Update**). You can also close all Worklog tabs after the update downloads and reopen the app. To check the deployment without using your existing cache, sign in to the hosting site in a private window. **Clearing site data deletes your saved profiles.**
 
@@ -153,15 +159,17 @@ Open the current month's pace hint for an estimated finish time in Warsaw, assum
 
 Select a date to see its Polish name days, even offline. Open the read-only card for details. In **Settings → Day card**, choose what to display or turn off **Show day card** to hide it. Under **Weather & city**, search for a city in Poland. **Remove city** stops weather requests.
 
-The expanded card shows the ISO week, day of year and Moon phase. With a saved city, [SunCalc](https://github.com/mourner/suncalc) calculates sunrise, sunset and the change in daylight since yesterday locally. Under **Explore**, **Famous birthdays** uses the free [Wikimedia feed](https://api.wikimedia.org/) by month and day and caches the results (Wikipedia contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
+The expanded card shows the ISO week, day of year and Moon phase. With a saved city, [SunCalc](https://github.com/mourner/suncalc) calculates sunrise, sunset and the change in daylight since yesterday locally. **Famous birthdays** starts with five people and expands ten at a time. The Polish selection highlights Polish figures alongside international ones.
 
 Open **Settings → Day card → Private dates** to add recurring birthdays and anniversaries. They appear only on matching dates. Worklog keeps these in your encrypted profile, separate from Jira, Share backups and the public birthday feed. Enable browser alerts in **Settings → Reminders** for notifications from 09:00 Warsaw time while Worklog is open and unlocked.
 
-**Fun holidays** highlights one unusual occasion and lists the other matches under **Just for fun** when you open the card. The browser filters [A Day Is a Holiday](https://github.com/james-see/everydayisaholiday/blob/main/docs/holidays.json) by topic, prioritizing playful traditions and international celebrations. It caches the filtered list locally for seven days and keeps it available offline. The source uses recurring month and day pairs, so some observances may move in a particular year. These dates never change working hours, leave or invoices. Turn off **Fun holidays** in the same settings section to hide the celebrations.
+**Fun holidays** highlights one unusual occasion and lists the other matches under **Just for fun**. The release includes a filtered selection from James Campbell’s [A Day Is a Holiday](https://adayisaholiday.com/) (CC0 1.0), translated into Polish, plus Polish occasions such as Fat Thursday, calculated for the selected year. The source uses recurring month and day pairs, so some observances may move in a particular year. These dates never change working hours, leave or invoices.
 
-**On this day** draws an event each time you open the card. Choose **Another event** to keep exploring the same date. The browser remembers which events it has shown for that anniversary until it runs out, including across reloads. The offline collection covers all 366 dates. Events must predate the selected anniversary and must already have happened today. See **Settings → Help → Data sources** for credits and licenses.
+**On this day** remembers the current event and previous draws separately for each language and date. Choose **Another event** to explore without repeats until all eligible events have appeared. The Polish selection balances Polish and world history while both have entries left. Events must predate the selected anniversary and must already have happened today.
 
-Event text by Wikipedia contributors, filtered and reformatted from [wikipedia-onthisday](https://github.com/mneedham/wikipedia-onthisday/blob/9f30eae49675c8e71453b332f83a6b6b3bb297d4/NOTICE.md), is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). To regenerate the separate data file, run `node import-history.js /path/to/events.jsonl` with that snapshot. The importer checks dates, sources and licensing, excludes synthetic and future rows, and skips duplicates and entries marked as uncertain or needing citations. These checks do not independently verify every historical claim.
+History and birthdays cover all 366 dates offline, selected, filtered and reformatted from [English](https://en.wikipedia.org/) and [Polish](https://pl.wikipedia.org/) Wikipedia by their respective contributors, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each day links to its source revision. The two editions have different entries. The import skips duplicates, future dates and entries marked as uncertain or needing citations. These checks do not independently verify every historical claim.
+
+For a data refresh, run `npm run refresh:almanac` separately from the build. Review any changed occasion names in `fun-days.pl.json`. Only a successful import of both languages replaces `src/almanac-data/`. If a source is unavailable, the previous complete set still builds offline. Review and include the updated files with the release.
 
 Today shows current model estimates. Other days show the high temperature and peak European Air Quality Index (AQI). Open the card for the temperature range and numeric AQI. Data availability varies: Worklog requests dates from 2023 through the next 13 days for weather and three days for air quality.
 
@@ -335,23 +343,30 @@ While linked and online with Jira available, automatic sync fills missing monthl
 
 Each upload writes a separate encrypted file under `worklog-backups/` for the Jira account. Worklog downloads, decrypts and compares it with the original data before retaining the latest five versions. Sync rechecks retained copies after 24 hours or if a file changes size. A failed check blocks upload and cleanup. Cleanup also waits until conflicts are resolved.
 
-Open **Version history → Preview** to see who published a backup and what changed. **Restore one setting** lets you select a change such as a rate, a note, a day off or a yearly plan without replacing the rest of the profile. **Restore this version** restores the whole backup. Both actions create a new version. If another device publishes changes during review, sync and preview again.
+Open **Version history → Preview** to see who published a backup and what changed. **Restore one setting** lets you select a change such as a rate, a note, a day off or a yearly plan without replacing the rest of the profile. **Restore this version** restores the whole backup. Both actions create a new version. If the Share version or your local data changes while you review a restore or conflict, sync and preview again.
 
 **Disconnect Share** stops syncing on this device, removes its saved Share credentials and tries to remove its device record when online. Remote backups remain. Reconnect to replace the API key. A 30-day reminder is available in **Settings → Reminders**.
 
 ## Project structure
 
-- `src/main.jsx`, `src/Account.jsx`, `src/Days.jsx`, `src/Summary.jsx`, and `src/ui.jsx`: React views and forms. `src/Mobile.jsx` handles gestures and navigation memory. `src/CalendarEdits.jsx` handles marking days and undo, `src/BackupSettings.jsx` handles file backup and device setup, and `src/Invoices.jsx` handles invoice confirmations and browser reminders. `src/Inbox.jsx` and `src/notices.js` manage notification history.
-- `src/month.js`: calendar, hour targets, invoice calculations, TSV export, and email text. `test/worklog.test.js` covers the business rules and Jira responses.
+- `src/main.jsx` assembles the dashboard. `src/useNavigation.js` manages dates and dialogs, `src/Mobile.jsx` handles mobile gestures and navigation memory, and `src/ui.jsx` provides shared controls.
+- `src/Account.jsx` handles sign-in and settings. `src/Preferences.jsx` edits a draft; `src/preferences.js` merges edited fields with the latest profile. See `test/preferences.test.js` and `checks/language.mjs` for concurrent edits.
+- `src/Days.jsx` renders the calendar. `src/CalendarEdits.jsx` handles marking days and undo. `src/Alerts.jsx` displays dashboard alerts, `src/Invoices.jsx` handles invoice confirmations and browser reminders, and `src/Inbox.jsx` and `src/notices.js` manage notification history.
+- `src/Summary.jsx` handles monthly closing and the email preview. `src/MonthBreakdown.jsx` shows worklog checks, warnings and changes since the previous report.
+- `src/month.js`: calendar, hour targets and invoice calculations. `src/exports.js` formats the accounting email and both TSVs independently of the interface. See `test/worklog.test.js` and `test/exports.test.js`.
+- `src/i18n/`: language registry, React provider, display formats and feature dictionaries in `en/` and `pl/`. Add semantic keys in both languages with matching parameters and all locale-specific plural forms. For keys built at runtime, cover every possible ID in `domains` in `test/i18n.test.js`. Derive IDs from the feature or list them explicitly: comparing dictionaries alone misses a key removed from both.
 - `src/Overview.jsx` and `src/insights.js`: yearly history, leave, forecasts, weekly balances, project totals, duplicate checks and change comparisons. `src/Recap.jsx` and `src/recap.js` handle year-end highlights, printing and leave carryover. See `test/insights.test.js` and `test/recap.test.js`.
 - `src/Worklogs.jsx` handles annual Jira search and project comparison. `src/Trends.jsx` and `src/trends.js` cover work patterns, daily pace and B2B forecasts. See `test/trends.test.js`.
-- `src/LeavePlanner.jsx`, `src/AnnualPlan.jsx` and `src/planner.js`: comparing breaks, editing the annual plan and booking leave. See `test/planner.test.js`.
-- `src/CalendarKey.jsx` defines the shared calendar legend. `dateTone` in `src/plannerLabels.js` decides which status wins when dates overlap. See [calendar styling](DESIGN.md#components).
+- `src/LeavePlanner.jsx` compares breaks, `src/AnnualPlan.jsx` manages the annual plan and its draft, and `src/YearGrid.jsx` renders the year. `src/planner.js` calculates options and books leave. See `test/planner.test.js`.
+- `src/CalendarKey.jsx` defines the shared calendar legend. `dateTone` in `src/plannerLabels.js` decides which status wins when dates overlap. See [calendar styling](.impeccable/design-full.md#components).
 - `src/Holidays.jsx` and `src/holidays.js`: school dates, provincial coverage, local corrections and public holiday comparison. See `test/holidays.test.js`.
-- `src/DayCard.jsx`, `src/namedays.txt`, `src/history.js`, `src/onthisday.json`, `src/funDays.js` and `src/weather.js`: offline name days and history, filtered celebrations, city lookup, weather and air quality. See `test/funDays.test.js` and `test/weather.test.js`.
-- `src/almanac.js`: daylight, Moon phase, private dates and Wikipedia birthdays.
-- `src/backup.js`: encrypted profile export and validation on restore. `src/share.js`, `src/useShare.js` and `src/ShareBackup.jsx` handle optional versioned sync. `src/device.js` creates and imports encrypted setup links. See `test/share.test.js`.
-- `src/jira.js`: REST requests, pagination, filtering and permission checks. `src/WorklogEditor.jsx` handles issue search, review and confirmation. See `test/jira-write.test.js`. `src/useWorklog.js` manages sync and queues local changes. `src/vault.js` handles encryption and IndexedDB storage.
+- `src/DayCard.jsx`, `src/namedays.txt`, `src/history.js`, `src/almanac-data/` and `src/funDays.js`: offline name days, history, biographies and celebrations. See `test/funDays.test.js`.
+- `src/DayCard.jsx` and `src/TripWeather.jsx` share language-aware city search in `src/useCitySearch.js`. `src/weather.js` fetches locations, weather and air quality. See `test/weather.test.js`.
+- `src/almanac.js`: daylight, Moon phase, private dates and Polish occasions.
+- `src/BackupSettings.jsx` handles file backup and device setup. `src/backup.js` encrypts exports and validates restored profiles. `src/device.js` creates and imports encrypted setup links.
+- `src/ShareBackup.jsx` and `src/useShare.js` expose Share sync to React. `src/shareSync.js` coordinates profile updates, device check-ins and missing Jira history. `src/share.js` handles version storage, comparison and merging. See `test/share.test.js`.
+- `src/jira.js`: REST requests, pagination, filtering and permission checks. `src/WorklogEditor.jsx` handles issue search, review and confirmation. See `test/jira-write.test.js`.
+- `src/sync.js` loads the active month and historical months and checks whether the active snapshot matches its history. `src/useWorklog.js` schedules refreshes and queues profile changes. `src/vault.js` handles encryption and IndexedDB storage. See `test/sync.test.js`.
 - `src/components/ui/`: local shadcn/ui components and Worklog adaptations. `components.json` configures the CLI. `@/` resolves to `src/` in Vite and `jsconfig.json`.
 - `src/theme.css`: Tailwind v4 utilities for the component directory, CO3 token mapping and portal styles. `src/style.css` owns layout, worklog calendar and status styles and imports `planner.css`, `year.css` and `day-card.css`. See `DESIGN.md`.
 - `src/useUpdates.js`: update checks. After Vite builds the app, `build-worker.js` adds the asset list and cache version to the service worker in `src/sw.js` and writes the result to `dist/sw.js`.
