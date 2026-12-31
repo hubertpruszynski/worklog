@@ -1,4 +1,12 @@
 {
+  "todayFocusTitle": "Skrót T przenosi na dziś",
+  "todayFocusText": "Naciśnij T w kalendarzu. Strzałki przeniosą Cię teraz na sąsiednie dni, a na pełnym ekranie Enter otworzy szczegóły dzisiejszego dnia.",
+  "calendarPanTitle": "Przewijanie tygodnia",
+  "calendarPanText": "Jeśli po powiększeniu tekstu kalendarz nie mieści się na ekranie, przesuń go palcem, żeby zobaczyć resztę tygodnia. Miesiąc zmienisz strzałkami przy jego nazwie.",
+  "enlargedPlannerTitle": "Większy tekst na małym ekranie",
+  "enlargedPlannerText": "Filtry wyszukiwania, wybór roku i legenda planu urlopów mieszczą się na wąskim ekranie. Po obróceniu telefonu możesz przewinąć ustawienia planu, żeby dotrzeć do dat.",
+  "offlineDownloadsTitle": "Mniej danych do pobrania",
+  "offlineDownloadsText": "Aktualizacje pomijają pliki, które się nie zmieniły. Skaner QR nadal działa offline i nie obciąża ekranu logowania.",
   "activeDateTitle": "Oznacz wybrany dzień",
   "activeDateText": "„Oznacz dni” otwiera się na dacie widocznej w szczegółach dnia, zarówno z paska narzędzi, jak i z Szybkich akcji.",
   "focusPathTitle": "Powrót do ostatnio oglądanego dnia",

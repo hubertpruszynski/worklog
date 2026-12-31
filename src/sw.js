@@ -8,12 +8,13 @@ async function precache() {
   const month = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', month: '2-digit' }).format()
   const background = []
   async function store(url, priority) {
-    // Vite includes the content hash in each monthly archive's URL.
-    if (url.endsWith('.bin')) {
+    // Only Vite's content-hashed assets can be reused across releases.
+    const hashed = url.startsWith(`${scope}assets/`)
+    if (hashed) {
       const previous = await caches.match(url)
       if (previous) return cache.put(url, previous)
     }
-    return cache.add(new Request(url, { cache: 'reload', priority }))
+    return cache.add(new Request(url, { cache: hashed ? 'force-cache' : 'reload', priority }))
   }
   await Promise.all(assets.map(url => {
     const archive = url.match(/\/[a-z]+-(\d{2})-[^/]+\.bin$/)

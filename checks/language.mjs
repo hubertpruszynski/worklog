@@ -44,6 +44,12 @@ try {
   assert.deepEqual(archives.slice(0, 2).sort(), [`en-${month}`, `pl-${month}`])
   assert.equal(new Set(archives).size, 24)
   const retry = await context.newPage()
+  assert.ok(await page.evaluate(async () => {
+    const scanner = /\/assets\/qr-scanner-.*\.js$/
+    const cache = await caches.open((await caches.keys()).find(key => key.startsWith('co3-worklog:')))
+    return (await cache.keys()).some(request => scanner.test(request.url)) &&
+      !performance.getEntriesByType('resource').some(resource => scanner.test(resource.name))
+  }), 'The QR decoder should be available offline without being loaded by the login page')
   const home = server.resolvedUrls.local[0]
   assert.equal((await retry.goto(`${home}?status=503`)).status(), 200)
   await retry.waitForSelector('#setup')
@@ -113,7 +119,19 @@ try {
   await page.waitForSelector('#day-modal', { state: 'detached' })
   await page.keyboard.press('ArrowDown')
   await page.waitForSelector('.day[data-date="2026-12-10"]:focus')
+  const todayButton = '.day[data-date="2026-12-30"]:focus[aria-pressed=true]'
+  await page.keyboard.press('t')
+  await page.waitForSelector(todayButton)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForSelector('.day[data-date="2026-12-31"]:focus')
   await page.keyboard.press('f')
+  await page.keyboard.press('t')
+  await page.waitForSelector(todayButton)
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#day-modal:focus')
+  assert.match(await page.innerText('#day-modal h2'), /30/)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector(todayButton)
   await page.click('.full .day[data-date="2026-12-10"]')
   await page.waitForSelector('#day-modal:focus')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
@@ -270,12 +288,63 @@ try {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.waitForSelector('.mobileNav button')
   assert.ok(await page.locator('#refresh svg').isVisible(), 'Refresh needs an icon when its text is hidden outside the current month')
-  assert.ok(await page.locator('.mobileNav button').evaluateAll(buttons => buttons.every(button => {
-    const label = document.createRange()
-    label.selectNodeContents(button.lastChild)
-    return label.getClientRects().length === 1
-  })))
+  async function checkDock() {
+    assert.ok(await page.locator('.mobileNav button').evaluateAll(buttons => buttons.length > 0 && buttons.every(button => {
+      const label = document.createRange()
+      label.selectNodeContents(button.lastChild)
+      const box = button.getBoundingClientRect()
+      const text = label.getBoundingClientRect()
+      return label.getClientRects().length === 1 && box.height >= 44 && box.right <= innerWidth &&
+        text.left >= box.left && text.right <= box.right
+    })), 'Mobile navigation labels must fit their tap targets without breaking words')
+  }
+  await checkDock()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  // When the grid is wider than the phone, swiping must reach Sunday without changing months.
+  const touch = await context.newCDPSession(page)
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  for (const zoom of [125, 150, 200]) {
+    await page.evaluate(percent => {
+      document.documentElement.style.fontSize = `${percent}%`
+      const grid = document.querySelector('.monthGrid')
+      grid.scrollLeft = 0
+      grid.scrollIntoView({ block: 'center' })
+    }, zoom)
+    for (let i = 0; i <= 8; i++) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: i ? 'touchMove' : 'touchStart', touchPoints: [{ x: 268 - i * 31, y: 320 }]
+      })
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForFunction(() => document.querySelector('.monthGrid').scrollLeft > 0)
+    assert.ok(await day.isVisible(), `Swipe changed the month at ${zoom}%`)
+  }
+  await touch.detach()
+  async function checkValueFits(selector) {
+    assert.ok(await page.locator(selector).evaluate(field => {
+      const style = getComputedStyle(field)
+      const context = document.createElement('canvas').getContext('2d')
+      context.font = style.font
+      const width = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      return context.measureText(field.selectedOptions?.[0].textContent ?? field.value).width <= width
+    }), `${selector} clips its value at 200% text size`)
+  }
+  assert.ok(await page.locator('#next').evaluate(button => button.getBoundingClientRect().right <= innerWidth))
+  await page.click('.actions button[aria-pressed]')
+  await page.fill('.finder input', 'ABC-1234')
+  await page.selectOption('.finder select', 'duplicates')
+  await checkValueFits('.finder input')
+  await checkValueFits('.finder select')
+  await page.press('.finder input', 'Escape')
+  await page.click('.mobileNav button:nth-child(3)')
+  await page.click('.yearToolbar .periodNav button:last-child')
+  await checkValueFits('.yearToolbar select')
+  assert.ok(await page.locator('.yearKey').evaluate(key => key.scrollWidth <= key.clientWidth),
+    'The planner legend must fit at 200% text size')
+  assert.ok(await page.locator('.mobilePlanTools button:last-child').evaluate(button =>
+    button.getBoundingClientRect().right <= innerWidth && button.scrollWidth <= button.clientWidth))
+  await page.click('.mobileNav button:first-child')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   await day.click()
   for (let week = 0; week < 3; week++) await page.keyboard.press('ArrowDown')
   assert.ok(await page.locator('.day[data-date="2026-11-25"]:focus').evaluate(button => {
@@ -394,6 +463,7 @@ try {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.click('.mobileNav button:last-child')
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  await checkDock()
   assert.ok(await page.locator('.settingsSearch').evaluate(field => field.clientWidth > 200))
   await name.fill('Mobile draft')
   await save.waitFor()

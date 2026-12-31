@@ -20,6 +20,7 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
   }
   const [todayView, setTodayView] = useState(() => phone.matches && window.history.state?.worklog === 'today')
   const [picked, setPicked] = useState('')
+  const focusPicked = useRef(false)
   const [expanded, setExpanded] = useState(false)
   const [search, setSearch] = useState(false)
   const [full, setFull] = useState(false)
@@ -34,7 +35,8 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
     else action()
   }
   const close = () => setDialog(null)
-  function choose(date) {
+  function choose(date, focus = false) {
+    focusPicked.current = focus
     setPicked(date)
     commit(current => ({ selected: { ...current.selected, [date.slice(0, 7)]: date } })).catch(e => setError(e))
   }
@@ -42,9 +44,16 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
     setTodayView(false)
     close()
     setExpanded(false)
-    choose(date)
+    choose(date, true)
     select(date.slice(0, 7))
   }
+  useLayoutEffect(() => {
+    if (!focusPicked.current || !picked.startsWith(month)) return
+    focusPicked.current = false
+    const day = document.querySelector('#days button[aria-pressed=true]')
+    day?.focus({ preventScroll: true })
+    day?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [picked, month, destination])
   async function select(next, summary = false) {
     setError('')
     try {

@@ -23,6 +23,7 @@ export default defineConfig({
           groups: [
             { name: 'translations', test: /src\/i18n\/.*\.json$/ },
             { name: 'react', test: /node_modules\/(react|react-dom|scheduler)\//, priority: 2 },
+            { name: 'qr-scanner', test: /node_modules\/jsqr\//, priority: 2 },
             { name: 'ui', test: /node_modules\// }
           ]
         }

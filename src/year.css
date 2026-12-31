@@ -6,7 +6,7 @@ dialog[data-view=year] { width: min(820px, 94vw); padding-block: 16px }
 #panel-Overview .yearHeading { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px }
 .yearStats { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px }
 .recapLink { background: var(--lime); color: var(--brand); border-radius: 6px }
-.story { background: var(--brand); color: white; border-radius: 16px; padding: clamp(16px,3vw,30px); overflow: hidden }
+.story { background: var(--brand); color: var(--on-solid); border-radius: 16px; padding: clamp(16px,3vw,30px); overflow: hidden }
 .story > div { min-height: 180px; overflow-wrap: anywhere }
 .storyValue { display: flex; align-items: center; justify-content: space-between; gap: 12px }
 .storyValue svg { width: 30%; height: auto; fill: var(--lime); stroke: none }
@@ -14,10 +14,10 @@ dialog[data-view=year] { width: min(820px, 94vw); padding-block: 16px }
 .story p { margin: 3px 0 }
 .story nav { justify-content: space-between; margin-top: 12px }
 .story nav button { background: var(--lime); color: var(--brand); border: none }
-.story nav button:hover { background: white }
+.story nav button:hover { background: var(--on-solid) }
 .recapTools { margin-block: 12px }
-#confirmLog:has(.Missing) button.primary { background: #a02924; color: white }
-#confirmLog:has(.Missing) button.primary:hover:enabled { background: #80201c }
+#confirmLog:has(.Missing) button.primary { background: var(--danger-fill); color: var(--on-solid) }
+#confirmLog:has(.Missing) button.primary:hover:enabled { background: var(--danger-hover) }
 .transfer form { margin-top: 12px }
 .printRecap { display: none }
 @media (prefers-reduced-motion:no-preference) {

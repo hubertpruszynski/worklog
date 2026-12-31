@@ -1,7 +1,7 @@
 dialog[data-view=planner][open] { width: min(1120px, 96vw); height: min(96dvh, 864px); padding-block: 16px; display: flex; flex-direction: column; overflow: hidden }
 #planner-content { display: flex; flex-direction: column; min-height: 0; flex: 1 }
 #planner-content [role=tablist] { flex: none; margin-bottom: 16px }
-#planner-content [role=tabpanel] { overflow: auto; overscroll-behavior: contain; margin: -4px -8px; padding: 4px 8px; scroll-padding-top: 4px }
+#planner-content [role=tabpanel] { position: relative; overflow: auto; overscroll-behavior: contain; margin: -4px -8px; padding: 4px 8px; scroll-padding-top: 4px }
 #planner-modal .heading { position: static; flex: none }
 .backToChoices { display: none }
 .planFields { display: grid; grid-template-columns: 1.4fr 1fr 2.2fr; gap: 16px; align-items: start; margin-bottom: 8px }
@@ -201,7 +201,7 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
   .annualGrid .mobilePlanTools { display: flex; position: sticky; top: -4px; padding-block: 4px; grid-column: 1 / -1; background: var(--surface); z-index: 1; gap: 5px }
   .mobilePlanTools button { padding: 4px; font-size: .8rem }
   .mobilePlanTools button[aria-pressed=true] { background: var(--lime); color: var(--brand) }
-  .mobilePlanTools .reviewYear { flex: 1; justify-content: space-around }
+  .mobilePlanTools .reviewYear { flex: 1; min-width: 0; flex-wrap: wrap; gap: 2px 8px; justify-content: space-around }
   .annualGrid .reviewYear span { color: var(--focus); font-weight: 600 }
 }
 @media (max-width: 600px) {
@@ -210,8 +210,8 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
   .annualResult[data-large=true] .annualGrid { grid-template-columns: 1fr }
   .calendarKey.yearKey { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; font-size: .75rem }
   .yearKey span { padding-inline: 1px }
-  .yearToolbar .periodNav { flex: 1; min-width: 0; gap: 4px }
-  .yearToolbar .periodNav > :first-child { flex: 1 }
+  .yearToolbar .periodNav { flex: 1 0 auto; gap: 4px }
+  .yearToolbar .periodNav > :first-child { flex: 1 0 calc(5ch + 44px) }
   .yearToolbar .toggleSuggest { min-width: 0; padding-inline: 8px; font-size: var(--helper-size) }
   .yearToolbar select { padding-left: 6px; font-size: var(--compact-size) }
   .annualGrid { grid-template-columns: 1fr; gap: 22px }
@@ -222,6 +222,19 @@ button.largeDates[aria-pressed=true] { background: var(--clear) }
   .annualFields label { font-size: var(--helper-size) }
   .annualFields :is(input, select) { padding-left: 6px }
   #planner-content [role=tab] { font-size: .8rem; padding-inline: 2px }
+}
+@container (max-width: 18rem) {
+  .yearToolbar .toggleSuggest { width: 100% }
+  .annualFields label:nth-child(n+3) { grid-column: 1 / -1 }
+  .calendarKey.yearKey { grid-template-columns: repeat(2, 1fr) }
+}
+@container (max-width: 12rem) {
+  .calendarKey.yearKey { grid-template-columns: 1fr }
+}
+.mobilePage[data-view=planner] { container-type: size }
+@container (max-width: 19rem) or (max-height: 30rem) {
+  .mobilePage #planner-content { overflow-y: auto; overscroll-behavior: contain }
+  .mobilePage #planner-content [role=tabpanel] { flex: none; overflow: visible }
 }
 @media (max-height: 540px) {
   dialog[data-view=planner][open] { padding-block: 8px; max-height: 98dvh }

@@ -1,4 +1,12 @@
 {
+  "todayFocusTitle": "Jump to today with T",
+  "todayFocusText": "Press T in the calendar, then use the arrow keys to move from today or Enter to open today’s details in full screen.",
+  "calendarPanTitle": "Scroll across the week",
+  "calendarPanText": "When enlarged text makes the calendar wider than your screen, swipe to see the rest of the week. Use the arrows beside the month to change months.",
+  "enlargedPlannerTitle": "Larger text on small screens",
+  "enlargedPlannerText": "Search filters, the year picker and the leave planner legend now fit narrow screens. You can scroll past the planner controls to reach the dates in landscape.",
+  "offlineDownloadsTitle": "Smaller downloads",
+  "offlineDownloadsText": "Updates reuse unchanged app files. The QR scanner stays available offline without slowing down the sign-in screen.",
   "activeDateTitle": "Mark the selected day",
   "activeDateText": "Mark days starts on the date shown in day details, whether you use the toolbar or Quick actions.",
   "focusPathTitle": "Pick up where you left off",

@@ -273,6 +273,8 @@ export function Days({ result, known, today, todayView, available, period, syncS
     const origin = start.current
     start.current = null
     if (!origin || event.touches.length || touchDates.suppress.current || touchDates.anchor) return
+    const grid = event.currentTarget.parentElement
+    if (grid.scrollWidth > grid.clientWidth) return
     const touch = event.changedTouches[0]
     const dx = touch.clientX - origin.clientX, dy = touch.clientY - origin.clientY
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 2) moveMonth(dx < 0 ? 1 : -1)
@@ -374,6 +376,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
       </div> : <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} data={data} available={available} />}
       {touchDates.actions}
       {touchDates.anchor && <Button className="rangePrompt" onClick={touchDates.cancel}>{t('calendar.rangePrompt', { date: shortDate(touchDates.anchor) })}</Button>}
+      <div className="monthGrid">
       <table ref={touchDates.table} id="days" className={`weeks${weeks}`} aria-label={t('calendar.month')} aria-busy={sync === 'loading'}
         data-range={touchDates.anchor || undefined}
         onContextMenu={e => { if (touchDates.suppress.current) e.preventDefault() }}
@@ -391,6 +394,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
           {weekly && <WeeklyBalance week={totals[week]} monthMet={monthMet} />}
         </tr>)}</tbody>
       </table>
+      </div>
       {!full && <Button className="openDay" onClick={() => setExpanded(true)}
         onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}
         onTouchCancel={() => { start.current = null }}
