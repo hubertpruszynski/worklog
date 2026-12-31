@@ -145,7 +145,7 @@
   "trusted": "Signed in until you click Lock",
   "thisTab": "This tab only",
   "shortcuts": "Keyboard shortcuts",
-  "shortcutsHint": "Single keys and arrows work when a calendar date has focus. Quick actions work anywhere.",
+  "shortcutsHint": "Use the arrow keys to move from the selected date. Letter shortcuts and / work when a date has focus. Quick actions work anywhere.",
   "quickActions": "Open Quick actions",
   "find": "Find worklogs and filter days",
   "yearSearch": "Search worklogs across the year",

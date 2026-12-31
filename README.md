@@ -115,7 +115,7 @@ Click a date to see totals by Jira space, using the prefix of each issue key. Wo
 
 Press `/` to find worklogs by issue key, space, title or comment. Combine the text with a filter for missing hours, overtime, leave, weekend work or potential duplicates. Non-matching days dim. The search bar counts matching days and hours; billing and exports still cover the whole month. Press Enter in the search field to select the first match.
 
-Open **Settings → Help** for keyboard shortcuts. Press **Cmd+K** or **Ctrl+K** for Quick actions, type to filter, then use the arrow keys and Enter. On a phone, tap the command icon in the top bar to open the actions from the bottom. Single-key shortcuts work only when a date in the month grid has focus: `T` goes to today, `R` refreshes Jira and the arrow keys move by day or week. Left and right also work in the expanded day view.
+Open **Settings → Help** for keyboard shortcuts. Press **Cmd+K** or **Ctrl+K** for Quick actions, type to filter, then use the arrow keys and Enter. On a phone, tap the command icon in the top bar to open the actions from the bottom. In the calendar, left and right move by day, up and down by week. You can start from the selected date as soon as the month opens. Left and right also work in the expanded day view. Letter shortcuts and `/` require focus on a date: `T` goes to today and `R` refreshes Jira.
 
 On phones, **Calendar**, **Today**, **Leave**, **Summary** and **Settings** open as full pages with the bottom bar always available. Use the back arrow or your browser’s Back button to return to the previous page. Rotating the phone keeps your current form open.
 

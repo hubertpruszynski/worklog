@@ -108,7 +108,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
         if (previous.current?.isConnected && !previous.current.closest('[inert]')) previous.current.focus({ preventScroll: true })
       }}
       onEscapeKeyDown={event => {
-        if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown), input[role=combobox][aria-expanded=true]')) event.preventDefault()
+        if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown), input[aria-controls=issueOptions][aria-expanded=true]')) event.preventDefault()
       }}
       onPointerDownOutside={event => event.preventDefault()}>
     <dialog open tabIndex={-1} id={`${prefix}modal`} ref={ref} data-view={view}>

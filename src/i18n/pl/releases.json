@@ -1,4 +1,10 @@
 {
+  "keyboardDatesTitle": "Nawigacja strzałkami po kalendarzu",
+  "keyboardDatesText": "Po kliknięciu daty w Safari znów możesz używać strzałek. Na małych ekranach wybrany dzień pozostaje widoczny nad dolnym paskiem.",
+  "searchKeysTitle": "Powrót do wybranego dnia",
+  "searchKeysText": "Esc zamyka wyszukiwanie w kalendarzu i przywraca fokus na wybranym dniu. W Szybkich akcjach strzałki przesuwają kursor bez zmiany daty w tle.",
+  "tooltipArrowTitle": "Czytelniejsze podpowiedzi",
+  "tooltipArrowText": "Strzałki podpowiedzi wskazują właściwy przycisk w jasnym i ciemnym motywie.",
   "logReviewTitle": "Sprawdź wpis czasu przed zapisem",
   "logReviewText": "Esc zamyka podpowiedzi zadań i pozostawia otwarty edytor. Gdy Jira sprawdza zadanie, pola są zablokowane, więc podgląd pokazuje dokładnie te dane, które wpiszesz.",
   "noteDraftsTitle": "Notatki nie znikają po zmianie daty",

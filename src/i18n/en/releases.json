@@ -1,4 +1,10 @@
 {
+  "keyboardDatesTitle": "Move between dates with the arrow keys",
+  "keyboardDatesText": "Arrow keys work again after you click a date in Safari. On small screens, the selected day stays visible above the navigation bar.",
+  "searchKeysTitle": "Return to the selected day",
+  "searchKeysText": "Esc closes calendar search and returns focus to the selected day. In Quick actions, arrow keys move the cursor without changing the day behind the dialog.",
+  "tooltipArrowTitle": "Clearer tooltips",
+  "tooltipArrowText": "Tooltip arrows now point to the right control in both light and dark themes.",
   "logReviewTitle": "Review your time entry",
   "logReviewText": "Esc closes issue suggestions without closing the editor. Fields stay locked while Jira checks the issue, so the review shows exactly what you entered.",
   "noteDraftsTitle": "Keep notes when switching dates",

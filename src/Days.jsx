@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { useTouchDates } from './Mobile.jsx'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { duration, isSaturdayOff, shift } from './month.js'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { yearPlans } from './planner.js'
@@ -85,7 +85,11 @@ function Day({ day, known, monthMet, today, selected, select, edit, dim, school,
     data-date={date} data-planned={planned?.kind} data-saturday-off={isSaturdayOff(day.kind) || undefined}
     aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
     title={t('calendar.editHint', { title })} aria-description={title} aria-controls="details"
-    onClick={event => select(day, event.shiftKey)} onDoubleClick={() => edit(date)}>
+    onClick={event => {
+      // WebKit does not focus buttons on pointer clicks.
+      event.currentTarget.focus({ preventScroll: true })
+      select(day, event.shiftKey)
+    }} onDoubleClick={() => edit(date)}>
     <span className="dayTop"><span className={tone ? tone + (school && tone !== 'schoolDay' ? ' schoolOverlap' : '') : undefined}>{Number(date.slice(-2))}{date === today && <em>{statusLabel('today')}</em>}</span>
       {warning ? <Icon name="alert" /> : (status === 'complete' || status === 'extra') && <Icon name="check" />}
       {!target && !warning && status !== 'extra' && (kind || holiday) && <Icon name="calendar" />}
@@ -173,18 +177,6 @@ function Details({ day, known, monthMet, edit, sync, move, last, note, expanded,
   const panel = useRef(null)
   const pending = useDeferredValue(date) !== date || (!known && sync === 'loading')
   const title = `${weekday(date)}, ${shortDate(date)}`
-  useEffect(() => {
-    if (!expanded) return
-    function keys(e) {
-      if (document.querySelector('[data-view=mark], [data-view=worklog]') || e.altKey || e.ctrlKey || e.metaKey) return
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault()
-        move(e.key === 'ArrowLeft' ? -1 : 1)
-      }
-    }
-    document.addEventListener('keydown', keys)
-    return () => document.removeEventListener('keydown', keys)
-  }, [expanded, move])
   const info = <div role="status" className="dayInfo">
     <span className="sr">{shortDate(date)}: </span>
     {dayLabel(day)} · {known ? duration(seconds) : '—'}{target && ` / ${duration(28800)}`}
@@ -287,6 +279,15 @@ export function Days({ result, known, today, todayView, available, period, syncS
   }
   const selected = days.find(d => d.date === date) || (known && result.issues[0])
     || days.find(d => d.date === today) || days.find(d => d.logs.length) || days[0]
+  function focusDay(date) {
+    const button = touchDates.table.current?.querySelector(`[data-date="${date}"]`)
+    button?.focus({ preventScroll: true })
+    button?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  function dismissSearch() {
+    closeSearch()
+    focusDay(selected.date)
+  }
   function select(day, range = false, focus = false) {
     if (!day) return
     if (range) {
@@ -295,9 +296,9 @@ export function Days({ result, known, today, todayView, available, period, syncS
     }
     setDate(day.date)
     choose(day.date)
-    if (focus) document.querySelector(`[data-date="${day.date}"]`)?.focus({ preventScroll: true })
-    if (full && !focus) setExpanded(true)
-    if (!full && window.matchMedia('(max-width: 960px) and (pointer: coarse)').matches) {
+    if (focus) return focusDay(day.date)
+    if (full) setExpanded(true)
+    if (!full && !expanded && window.matchMedia('(max-width: 960px) and (pointer: coarse)').matches) {
       document.getElementById('details').scrollIntoView({ block: 'nearest' })
     }
   }
@@ -307,15 +308,28 @@ export function Days({ result, known, today, todayView, available, period, syncS
   useEffect(() => {
     if (jump?.date && jump.date.startsWith(data.month)) setDate(jump.date)
   }, [jump, data.month])
-  function navigate(e) {
-    if (e.altKey || e.metaKey || e.ctrlKey || !e.target.matches('button.day')) return
+  const navigate = useEffectEvent(e => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return
     const n = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 7, ArrowUp: -7 }[e.key]
-    if (n) {
+    if (!n) return
+    if (expanded) {
+      if (Math.abs(n) !== 1 || e.target.closest('dialog')?.id !== 'day-modal') return
+      if (e.target.isContentEditable || e.target.matches('input, textarea, select')) return
       e.preventDefault()
-      const current = days.findIndex(day => day.date === e.target.dataset.date)
-      select(days[current + n], false, true)
+      return move(n)
     }
-  }
+    if (!e.target.matches('body, #days button.day, #prev, #next, #expandDay')) return
+    if (document.querySelector('dialog[open], [role=alertdialog]')) return
+    e.preventDefault()
+    const current = e.target.dataset.date || selected.date
+    const index = days.findIndex(day => day.date === current)
+    select(days[index + n], false, true)
+  })
+  useEffect(() => {
+    if (todayView) return
+    document.addEventListener('keydown', navigate)
+    return () => document.removeEventListener('keydown', navigate)
+  }, [todayView])
   const duplicates = filter && search ? analyze(days.flatMap(day => day.logs)).duplicates : []
   const found = search ? days.map(day => matches(day, query, filter, duplicates)) : []
   const count = found.filter(value => value != null).length
@@ -348,7 +362,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
     <div className="layout" data-direction={direction}>
     <section className="monthSheet" aria-label={t('calendar.dailyWorklogs')}>
       {search ? <div className="row finder" onKeyDown={e => {
-        if (e.key === 'Escape') closeSearch()
+        if (e.key === 'Escape') dismissSearch()
         if (e.key === 'Enter' && e.target.tagName === 'INPUT') select(days[found.findIndex(v => v != null)])
       }}>
         <Input autoFocus aria-label={t('calendar.find')} placeholder={t('calendar.query')} value={query} onChange={e => setQuery(e.target.value)} />
@@ -358,12 +372,12 @@ export function Days({ result, known, today, todayView, available, period, syncS
         </NativeSelect></label>
         <small role="status">{!known ? t('calendar.noData') : count ? t('calendar.matches', { count, time: compact(total) }) : t('calendar.noMatches')}</small>
         <Button className="yearSearch" onClick={() => searchYear(query)}>{t('calendar.searchYear')}</Button>
-        <Button className="plain" aria-label={t('calendar.closeSearch')} onClick={closeSearch}><Icon name="cross" /></Button>
+        <Button className="plain" aria-label={t('calendar.closeSearch')} onClick={dismissSearch}><Icon name="cross" /></Button>
       </div> : <Review result={result} selected={selected} select={select} period={period} known={known} sync={sync} data={data} available={available} />}
       {touchDates.actions}
       {touchDates.anchor && <Button className="rangePrompt" onClick={touchDates.cancel}>{t('calendar.rangePrompt', { date: shortDate(touchDates.anchor) })}</Button>}
       <table ref={touchDates.table} id="days" className={`weeks${weeks}`} aria-label={t('calendar.month')} aria-busy={sync === 'loading'}
-        data-range={touchDates.anchor || undefined} onKeyDown={navigate}
+        data-range={touchDates.anchor || undefined}
         onContextMenu={e => { if (touchDates.suppress.current) e.preventDefault() }}
         onClickCapture={e => { if (touchDates.suppress.current && e.detail) { touchDates.suppress.current = false; e.stopPropagation() } }}
         onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}

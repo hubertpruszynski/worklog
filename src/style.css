@@ -97,7 +97,7 @@ h2 { font-size: 1.23rem }
 p, small, pre, dd, td, #user { overflow-wrap: anywhere }
 a { color: inherit; text-underline-offset: .2em; font-weight: 600 }
 a:hover { text-decoration-thickness: 2px }
-svg:where(:not(.setupCode svg)) { height: 18px; width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle }
+svg:where(:not(.setupCode svg, [data-slot=tooltip-arrow])) { height: 18px; width: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle }
 .symbols { display: none }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 button, select, input, textarea { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--gray); border-radius: 8px; min-height: 44px }
