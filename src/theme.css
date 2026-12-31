@@ -21,25 +21,25 @@
 }
 
 /* Radix portals sit outside the app root and inherit its light/dark tokens. */
-[data-slot=tooltip-content], [data-slot=popover-content], [data-slot=select-content], [data-slot=dropdown-menu-content] {
+[data-slot=tooltip-content], [data-slot=popover-content], [data-slot=dropdown-menu-content] {
   z-index: 60;
   border-radius: 10px;
   box-shadow: 0 3px 20px rgb(0 0 0 / .16);
 }
-:is([data-slot=select-content], [data-slot=dropdown-menu-content]) {
+[data-slot=dropdown-menu-content] {
   background: var(--surface);
   color: var(--ink);
-  min-width: max(132px, var(--radix-select-trigger-width, 0px));
+  min-width: 132px;
   border: 1px solid var(--line);
   max-height: min(75dvh, var(--radix-popper-available-height));
   overflow: auto;
 }
-:is([data-slot=select-item], [data-slot=dropdown-menu-radio-item], [data-slot=command-item]) {
+:is([data-slot=dropdown-menu-radio-item], [data-slot=command-item]) {
   min-height: 42px;
   cursor: pointer;
   border-radius: 6px;
 }
-[data-slot=select-item][data-highlighted], [data-slot=dropdown-menu-radio-item][data-highlighted],
+[data-slot=dropdown-menu-radio-item][data-highlighted],
 [data-slot=command-item][aria-selected=true] { background: var(--lime); color: var(--brand) }
 [data-slot=command-list] { max-height: min(50dvh, 390px); overflow-y: auto; padding: 4px }
 [data-slot=command-input-wrapper] { height: auto; display: flex; border: 1px solid var(--gray); margin: 3px 4px 6px; border-radius: 8px }

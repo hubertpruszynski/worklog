@@ -19,7 +19,8 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
     setOverlay(next && { ...next, page: mobilePages.includes(next.view) && (phone.matches || !!dialog?.page) })
   }
   const [todayView, setTodayView] = useState(() => phone.matches && window.history.state?.worklog === 'today')
-  const [jump, setJump] = useState(null)
+  const [picked, setPicked] = useState('')
+  const [expanded, setExpanded] = useState(false)
   const [search, setSearch] = useState(false)
   const [full, setFull] = useState(false)
   const [direction, setDirection] = useState('')
@@ -33,11 +34,14 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
     else action()
   }
   const close = () => setDialog(null)
-  const choose = date => commit(current => ({ selected: { ...current.selected, [date.slice(0, 7)]: date } })).catch(e => setError(e))
+  function choose(date) {
+    setPicked(date)
+    commit(current => ({ selected: { ...current.selected, [date.slice(0, 7)]: date } })).catch(e => setError(e))
+  }
   function go(date) {
     setTodayView(false)
     close()
-    setJump({ date })
+    setExpanded(false)
     choose(date)
     select(date.slice(0, 7))
   }
@@ -48,7 +52,7 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
         setTodayView(false)
         setDirection(next > month ? 'forward' : 'back')
         setSearch(false)
-        setJump(previous => previous?.date.startsWith(next) ? previous : null)
+        setPicked(previous => previous.startsWith(next) ? previous : '')
         await commit({ month: next })
       }
       if (summary) setDialog({ view: 'summary' })
@@ -89,6 +93,7 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
       window.removeEventListener('popstate', restorePage)
     }
   }, [showDock])
+  useLayoutEffect(() => setExpanded(false), [destination, month])
   useLayoutEffect(() => {
     if (!showDock || (dialog && !page)) return
     const stack = window.history
@@ -125,7 +130,7 @@ export function useNavigation({ month, currentMonth, commit, setError }) {
     const next = shift(`${month}-01`, 0, offset).slice(0, 7)
     if (next >= '2000-01' && next <= '2099-12') select(next)
   }
-  return { navigation, navigate, dialog, setDialog, setTodayView, jump, search, setSearch,
+  return { navigation, navigate, dialog, setDialog, setTodayView, picked, expanded, setExpanded, search, setSearch,
     full, setFull, direction, onToday, mobile, page, showDock, destination, close, choose, go,
     select, showToday, calendar, pageBack, move }
 }

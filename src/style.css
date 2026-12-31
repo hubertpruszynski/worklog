@@ -19,6 +19,7 @@
 :root {
   --ink: #121a1b;
   --lime: #eafcc5;
+  --lime-hover: #d5f79a;
   --gray: #c8c8c8;
   --field-border: #778684;
   --helper-size: .825rem;
@@ -82,7 +83,7 @@
   --missing: #442729;
   --focus: #83d6cf;
   button.primary { background: var(--lime); color: var(--brand) }
-  button.primary:hover:enabled { background: #d5f79a }
+  button.primary:hover:enabled { background: var(--lime-hover) }
   .invoiceDue { border-color: #927446 }
   .day[aria-current]:not(.Short,.On) { background: #304433 }
   .day[aria-current] .dayTop span:not([class]) { background: var(--lime); color: var(--brand) }
@@ -228,7 +229,7 @@ aside .hours { margin-top: 14px }
 .amounts > div:first-child dd { font-weight: 500; font-size: .9rem }
 aside .amounts { font-size: .94rem }
 #summary { width: 100%; justify-content: space-between; background: var(--lime); color: var(--brand) }
-#summary:hover { background: #d5f79a }
+#summary:hover { background: var(--lime-hover) }
 .amounts + #summary { margin-top: 16px }
 .issued { display: flex; align-items: center; min-height: 44px; gap: 10px; cursor: pointer }
 button[role=checkbox] { width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 5px; flex: none; border-color: var(--field-border) }
@@ -748,7 +749,15 @@ details + details { border-top: 0 }
 .finder small { min-width: 9em; text-align: right }
 .finder button:not(.yearSearch) { width: 44px; padding: 0 }
 .finder .yearSearch { white-space: nowrap; padding-inline: 8px; font-size: var(--compact-size) }
-.day.dim:not(:focus,:hover) { opacity: .38 }
+.day[data-match=false]:not(:focus,:hover,[aria-pressed=true],[aria-current]) {
+  background: var(--surface);
+  color: var(--muted);
+}
+.day[data-match=false]:not(:focus,:hover,[aria-pressed=true]) strong { color: inherit }
+.day[data-match=true] strong {
+  text-decoration: underline 2px var(--focus);
+  text-underline-offset: 2px;
+}
 #details .dayScroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain }
 .dayScroll .entries { margin: 0; padding: 0; overflow: visible }
 #details .dayScroll .entries { margin-top: 10px }
@@ -908,8 +917,9 @@ button.simulate { padding: 0; min-height: 28px; gap: 2px; margin-block: -4px; fo
   .settingsUpdates .newsLink { font-size: .8rem; padding: 0 }
   .settingsLayout [role=tablist] { display: none }
   .settingsBody > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0 }
-  .settingsPicker { display: grid; gap: 0; padding: 0 16px 12px; border-bottom: 1px solid var(--line) }
-  .settingsPicker [role=combobox] { justify-content: space-between; width: 100%; font-weight: 600 }
+  .settingsPicker { display: grid; padding: 0 16px 12px; border-bottom: 1px solid var(--line) }
+  .settingsPicker > span { display: none }
+  .settingsPicker select { font-weight: 600 }
   [data-view=settings] .heading { border: 0; padding: 12px 10px 12px 16px }
   .settingsBody, .settingResults { padding: 16px }
   .settingsSearch { width: 100% }
@@ -984,6 +994,9 @@ button.openDay { display: none }
   @container (max-width: 19rem) {
     .mobilePage[data-view=settings] > .heading { flex-wrap: wrap; padding-inline: 12px }
     .mobilePage .settingsSearch { flex-basis: 100%; max-width: none }
+    /* A native select cannot wrap the active section name at large text sizes. */
+    .settingsPicker > span { display: block; grid-area: 2 / 1; padding: 9px 37px 9px 11px; font-weight: 600; overflow-wrap: anywhere }
+    .settingsPicker select { height: 100%; color: transparent; background: transparent }
     .settingResults .command { flex-direction: column; align-items: flex-start; overflow-wrap: anywhere }
     .settingsLayout { overflow-y: auto }
     .settingsBody { flex: none; overflow: visible }

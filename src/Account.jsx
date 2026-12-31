@@ -374,7 +374,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     reset()
   }
   return <Dialog view="settings" page={page} title={t('settings.title')} close={dirty ? () => confirmLeave(close) : close} tabs={[tab, setTab]} tools={
-    <Input className="settingsSearch" aria-label={t('settings.search')} type="search" placeholder={t('settings.search')} value={query}
+    <Input className="settingsSearch" aria-label={t('settings.search')} type="search" placeholder={t('common.search')} value={query}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => {
         if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
         if (e.key === 'Escape' && query) { e.preventDefault(); setQuery('') }

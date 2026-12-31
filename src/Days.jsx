@@ -59,7 +59,7 @@ function Review({ result, selected, select, period, known, sync, data, available
   </div>
 }
 
-function Day({ day, known, monthMet, today, selected, select, edit, dim, school, planned, tone, weekend }) {
+function Day({ day, known, monthMet, today, selected, select, edit, match, school, planned, tone, weekend, full }) {
   const { t, dayLabel, statusLabel, shortDate, compact, elapsed } = useLanguage()
   const { date, seconds, target, gap, kind, holiday } = day
   const label = dayLabel(day)
@@ -81,10 +81,12 @@ function Day({ day, known, monthMet, today, selected, select, edit, dim, school,
     if (planned) return t('calendar.plannedDay')
     if (weekend && day.regular && !kind) return t('calendar.bridge')
   }
-  return <Button className={`day ${statusClass[status]} ${target ? '' : 'off'} ${dim ? 'dim' : ''}`}
+  return <Button className={`day ${statusClass[status]} ${target ? '' : 'off'}`}
+    tabIndex={selected ? 0 : -1} data-match={match}
     data-date={date} data-planned={planned?.kind} data-saturday-off={isSaturdayOff(day.kind) || undefined}
     aria-pressed={selected} aria-current={date === today ? 'date' : undefined}
-    title={t('calendar.editHint', { title })} aria-description={title} aria-controls="details"
+    title={t('calendar.editHint', { title })} aria-description={title}
+    aria-controls={full ? undefined : 'details'} aria-haspopup={full ? 'dialog' : undefined}
     onClick={event => {
       // WebKit does not focus buttons on pointer clicks.
       event.currentTarget.focus({ preventScroll: true })
@@ -250,7 +252,7 @@ function Today({ result, today, known, available, data, edit, write, card, plann
   </section>
 }
 
-export function Days({ result, known, today, todayView, available, period, syncStatus, edit, sync, children, data, choose, search, searchYear, closeSearch, jump, full, moveMonth, write, confirmLeave, direction }) {
+export function Days({ result, known, today, todayView, available, period, syncStatus, edit, sync, children, data, selected, choose, search, searchYear, closeSearch, expanded, setExpanded, full, moveMonth, write, confirmLeave, direction }) {
   const { t, weekday, shortDate, spanLabel, markLabel, weekendHints, compact } = useLanguage()
   const { days } = result
   const year = data.month.slice(0, 4)
@@ -263,10 +265,8 @@ export function Days({ result, known, today, todayView, available, period, syncS
     if (isSaturdayOff(plan.off?.[date])) return { kind: 'saturday', label: t('calendar.plannedOff', { mark: markLabel(plan.off[date]) }) }
     if (plan.off?.[date] === 'free') return { kind: 'free', label: t('calendar.plannedBreak') }
   }
-  const [date, setDate] = useState(data.selected?.[data.month] || '')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
-  const [expanded, setExpanded] = useState(false)
   const touchDates = useTouchDates(edit, select, setExpanded, write, planned, confirmLeave, todayView)
   const start = useRef(null)
   function swipe(event) {
@@ -277,8 +277,6 @@ export function Days({ result, known, today, todayView, available, period, syncS
     const dx = touch.clientX - origin.clientX, dy = touch.clientY - origin.clientY
     if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 2) moveMonth(dx < 0 ? 1 : -1)
   }
-  const selected = days.find(d => d.date === date) || (known && result.issues[0])
-    || days.find(d => d.date === today) || days.find(d => d.logs.length) || days[0]
   function focusDay(date) {
     const button = touchDates.table.current?.querySelector(`[data-date="${date}"]`)
     button?.focus({ preventScroll: true })
@@ -294,7 +292,6 @@ export function Days({ result, known, today, todayView, available, period, syncS
       const [from, to] = [selected.date, day.date].sort()
       return edit(from, to)
     }
-    setDate(day.date)
     choose(day.date)
     if (focus) return focusDay(day.date)
     if (full) setExpanded(true)
@@ -305,9 +302,6 @@ export function Days({ result, known, today, todayView, available, period, syncS
   function move(n) {
     select(days[days.indexOf(selected) + n])
   }
-  useEffect(() => {
-    if (jump?.date && jump.date.startsWith(data.month)) setDate(jump.date)
-  }, [jump, data.month])
   const navigate = useEffectEvent(e => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return
     const n = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 7, ArrowUp: -7 }[e.key]
@@ -332,6 +326,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
   }, [todayView])
   const duplicates = filter && search ? analyze(days.flatMap(day => day.logs)).duplicates : []
   const found = search ? days.map(day => matches(day, query, filter, duplicates)) : []
+  const filtering = search && known && (query.trim() || filter)
   const count = found.filter(value => value != null).length
   const total = found.reduce((sum, n) => sum + n, 0)
   const offset = (days[0].weekday + 6) % 7
@@ -362,7 +357,10 @@ export function Days({ result, known, today, todayView, available, period, syncS
     <div className="layout" data-direction={direction}>
     <section className="monthSheet" aria-label={t('calendar.dailyWorklogs')}>
       {search ? <div className="row finder" onKeyDown={e => {
-        if (e.key === 'Escape') dismissSearch()
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          dismissSearch()
+        }
         if (e.key === 'Enter' && e.target.tagName === 'INPUT') select(days[found.findIndex(v => v != null)])
       }}>
         <Input autoFocus aria-label={t('calendar.find')} placeholder={t('calendar.query')} value={query} onChange={e => setQuery(e.target.value)} />
@@ -388,7 +386,7 @@ export function Days({ result, known, today, todayView, available, period, syncS
             const day = days[week * 7 + i - offset]
             return <td key={i} data-inrange={day && (day.date === touchDates.anchor || (day.date >= touchDates.from && day.date <= touchDates.to)) || undefined}>{day && <Day day={day} known={known} monthMet={monthMet} today={today} selected={selected === day} select={touchDates.choose} edit={edit}
               planned={planned(day.date)} school={school(day.date)} tone={tones[week * 7 + i - offset]} weekend={weekends.get(day.date)}
-              dim={search && known && found[days.indexOf(day)] == null} />}</td>
+              full={full} match={filtering ? found[week * 7 + i - offset] != null : undefined} />}</td>
           })}
           {weekly && <WeeklyBalance week={totals[week]} monthMet={monthMet} />}
         </tr>)}</tbody>

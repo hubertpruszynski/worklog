@@ -1,5 +1,5 @@
 import { useLanguage } from '@/i18n/LanguageProvider.jsx'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
+import { NativeSelect } from './native-select'
 
 // Keep the panel tree mounted when the sidebar collapses so form drafts survive.
 export function Sidebar({ children, label, active, select, names }) {
@@ -7,12 +7,10 @@ export function Sidebar({ children, label, active, select, names }) {
   return <>
     {children}
     <div className="settingsPicker" data-slot="sidebar-mobile">
-      <Select value={active} onValueChange={select}>
-        <SelectTrigger aria-label={t('common.section', { label })}><SelectValue /></SelectTrigger>
-        <SelectContent position="popper" sideOffset={4}>
-          {names.map(name => <SelectItem value={name} key={name}>{tabLabel(name)}</SelectItem>)}
-        </SelectContent>
-      </Select>
+      <span aria-hidden="true">{tabLabel(active)}</span>
+      <NativeSelect aria-label={t('common.section', { label })} value={active} onChange={event => select(event.target.value)}>
+        {names.map(name => <option value={name} key={name}>{tabLabel(name)}</option>)}
+      </NativeSelect>
     </div>
   </>
 }

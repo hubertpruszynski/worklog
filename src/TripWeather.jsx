@@ -32,7 +32,7 @@ function Archive({ first, last, city }) {
     <h3>{spanLabel(first, last)}</h3>
     <form noValidate onSubmit={search}>
       <Input name="city" onChange={reset} aria-label={t('almanac.destination')} placeholder={t('almanac.world')} maxLength={100} required />
-      <Button type="submit">{t('almanac.search')}</Button>
+      <Button type="submit">{t('common.search')}</Button>
     </form>
     <div role="status">{message && t(message)}</div>
     {results?.map(p => <Button key={`${p.latitude}:${p.longitude}:${p.name}`} className="plain" onClick={() => {

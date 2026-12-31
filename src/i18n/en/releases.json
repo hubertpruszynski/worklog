@@ -1,4 +1,12 @@
 {
+  "activeDateTitle": "Mark the selected day",
+  "activeDateText": "Mark days starts on the date shown in day details, whether you use the toolbar or Quick actions.",
+  "focusPathTitle": "Pick up where you left off",
+  "focusPathText": "Tab stops once in the calendar. Use the arrow keys to move between dates. When you close full-screen details, you return to the last day you viewed.",
+  "filterContrastTitle": "Clearer search results",
+  "filterContrastText": "Matching days are underlined. Other dates and their warnings stay readable in both themes.",
+  "mobileSectionsTitle": "Mobile settings",
+  "mobileSectionsText": "Use your phone’s section picker to switch settings without losing unsaved changes.",
   "keyboardDatesTitle": "Move between dates with the arrow keys",
   "keyboardDatesText": "Arrow keys work again after you click a date in Safari. On small screens, the selected day stays visible above the navigation bar.",
   "searchKeysTitle": "Return to the selected day",

@@ -1,6 +1,15 @@
 // Newest first. Profiles created before What's new have no seenRelease.
 export const releases = [
   {
+    version: 'v2.5.6',
+    changes: [
+      ['releases.activeDateTitle', 'releases.activeDateText'],
+      ['releases.focusPathTitle', 'releases.focusPathText'],
+      ['releases.filterContrastTitle', 'releases.filterContrastText'],
+      ['releases.mobileSectionsTitle', 'releases.mobileSectionsText']
+    ]
+  },
+  {
     version: 'v2.5.5',
     changes: [
       ['releases.keyboardDatesTitle', 'releases.keyboardDatesText'],

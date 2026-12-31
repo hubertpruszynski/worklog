@@ -111,7 +111,7 @@ export function CitySearch({ city, save }) {
       <div className="row">
         <label>{t('almanac.city')}<Input name="city" required minLength="2" maxLength="90" placeholder={t('almanac.example')} autoComplete="off"
           disabled={saving} onChange={() => { reset(); setError('') }} /></label>
-        <Button className="primary" disabled={busy}>{busy ? t('common.wait') : t('almanac.search')}</Button>
+        <Button className="primary" disabled={busy}>{busy ? t('common.wait') : t('common.search')}</Button>
       </div>
       {results?.map(place => <Button className="plain cityResult" key={`${place.latitude}:${place.longitude}:${place.name}`}
         type="button" disabled={busy} onClick={() => choose(place)}>{place.name}<small>{place.area}</small></Button>)}

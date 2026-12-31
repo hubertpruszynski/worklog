@@ -80,6 +80,22 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
     target.focus({ preventScroll: true })
     if (origin?.current) motion.current = expandFrom(dialog, origin.current)
   }
+  function restoreFocus(event) {
+    event.preventDefault()
+    // A replacement dialog or search field may already have taken focus.
+    if (document.activeElement !== document.body) return
+    const parent = document.querySelector('dialog[open]:not([aria-hidden=true])')
+    const opener = previous.current
+    if (parent && !parent.contains(opener)) return parent.focus({ preventScroll: true })
+    // Quick actions may have been replaced by the dialog that just closed.
+    if (!opener?.isConnected || opener.matches('#days button.day')) {
+      const active = document.querySelector('#days button[aria-pressed=true]')
+      active?.focus({ preventScroll: true })
+      active?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    } else if (!opener.closest('[inert]')) {
+      opener.focus({ preventScroll: true })
+    }
+  }
   function dismiss(event) {
     event?.preventDefault()
     const animation = motion.current
@@ -103,10 +119,7 @@ export function Dialog({ view, title, close, children, origin, tools, tabs, page
   </main>
   return <Modal open onOpenChange={open => { if (!open) dismiss() }}>
     <Content showCloseButton={false} asChild {...(sheet && { side: 'bottom' })} aria-describedby={undefined}
-      onOpenAutoFocus={focus} onCloseAutoFocus={event => {
-        event.preventDefault()
-        if (previous.current?.isConnected && !previous.current.closest('[inert]')) previous.current.focus({ preventScroll: true })
-      }}
+      onOpenAutoFocus={focus} onCloseAutoFocus={restoreFocus}
       onEscapeKeyDown={event => {
         if (document.activeElement?.matches('.settingsSearch:not(:placeholder-shown), input[aria-controls=issueOptions][aria-expanded=true]')) event.preventDefault()
       }}

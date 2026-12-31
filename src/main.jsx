@@ -200,7 +200,7 @@ function Dashboard({ session, updates, reset, worklog }) {
   const entries = known ? snapshot.entries : []
   const { today, due, leave, error: reminderError } = useInvoices(data, session.vault.number, commit, available)
   const currentMonth = today.slice(0, 7)
-  const { navigation, navigate, dialog, setDialog, setTodayView, jump, search, setSearch,
+  const { navigation, navigate, dialog, setDialog, setTodayView, picked, expanded, setExpanded, search, setSearch,
     full, setFull, direction, onToday, mobile, page, showDock, destination, close, choose, go,
     select, showToday, calendar, pageBack, move } = useNavigation({ month, currentMonth, commit, setError })
   const cloud = useShare(data, commit, !!dialog, available, sync.state, disconnectRemote)
@@ -254,7 +254,22 @@ function Dashboard({ session, updates, reset, worklog }) {
   const period = month < currentMonth ? (invoiced ? t('shell.invoiced') : t('shell.past'))
     : month > currentMonth ? t('shell.future') : ''
   const result = report(month, entries, marks, contract, today, previousBalance(data, month))
+  const date = picked.startsWith(month) ? picked : data.selected?.[month]
+  const selected = result.days.find(day => day.date === date) || (known && result.issues[0])
+    || result.days.find(day => day.date === today) || result.days.find(day => day.logs.length) || result.days[0]
   const edit = (date, end) => setDialog({ view: 'mark', date, end })
+  const markDays = () => edit(onToday ? today : selected.date)
+  function findLogs() {
+    setExpanded(false)
+    setTodayView(false)
+    setSearch(true)
+    requestAnimationFrame(() => document.querySelector('.finder input')?.focus())
+  }
+  function toggleFull() {
+    setExpanded(false)
+    setTodayView(false)
+    setFull(!full)
+  }
   const confirmLeave = (date, end) => setDialog({ view: 'mark', date, end, confirm: true })
   const write = data.writeWorklogs && available && ((date, log) => setDialog({ view: 'worklog', date, log }))
   function written(draft, id) {
@@ -288,7 +303,7 @@ function Dashboard({ session, updates, reset, worklog }) {
   const actions = dialog || news.length ? languageActions : [
     ...languageActions,
     ['shell.notifications', () => setDialog({ view: 'inbox' })],
-    ['shell.filter', () => { setTodayView(false); setSearch(true) }, '/'],
+    ['shell.filter', findLogs, '/'],
     ['shell.searchYear', () => searchYear(), 'Y'],
     ['shell.goToday', () => go(today), 'T'],
     [onToday ? 'shell.showCalendar' : 'shell.todayView', onToday ? calendar : showToday],
@@ -297,9 +312,9 @@ function Dashboard({ session, updates, reset, worklog }) {
     ['shell.year', () => setDialog({ view: 'year' })],
     ['shell.recap', openRecap, undefined, { year: lastYear }],
     ['shell.plan', () => setDialog({ view: 'planner' }), 'P'],
-    [full ? 'shell.exitFull' : 'shell.full', () => { setTodayView(false); setFull(!full) }, 'F'],
+    [full ? 'shell.exitFull' : 'shell.full', toggleFull, 'F'],
     ...result.invoice != null ? [['shell.calculator', simulate]] : [],
-    ['shell.mark', () => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))],
+    ['shell.mark', markDays],
     ...data.undo || data.edits?.length ? [['shell.undo', undoLast]] : [],
     ['shell.history', history],
     [data.hideAmounts ? 'shell.show' : 'shell.hide', toggle],
@@ -357,7 +372,7 @@ function Dashboard({ session, updates, reset, worklog }) {
   const alerts = <Alerts {...{ data, today, cloud, setDialog, openRecap, go }} />
   return <AmountVisibility value={!!data.hideAmounts}><PageMemory value={page ? navigation.current : null}>
     {!page && <>
-    <Header name={name} privateMode={!!data.hideAmounts} togglePrivacy={toggle} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setCommands(true)} full={full} toggleFull={() => { setTodayView(false); setFull(!full) }}
+    <Header name={name} privateMode={!!data.hideAmounts} togglePrivacy={toggle} settings={() => setDialog({ view: 'settings' })} lock={lock} update={update} commands={() => setCommands(true)} full={full} toggleFull={toggleFull}
       inbox={() => setDialog({ view: 'inbox' })} unread={items.filter(n => !n.read).length} />
     <main className={`wrap${full ? ' full' : ''}${display.compact ? ' compact' : ''}${display.hideComments ? ' noComments' : ''}`} id="workspace">
       {mobile && !dialog && data.token && sync.state !== 'loading' && <PullRefresh refresh={refresh} />}
@@ -380,12 +395,12 @@ function Dashboard({ session, updates, reset, worklog }) {
           <Tool aria-label={t('shell.findLogs')} title={t('shell.findHint')} aria-pressed={search} onClick={() => setSearch(!search)}><Icon name="search" /></Tool>
           <Tool id="refresh" title={sync.state === 'loading' ? t('common.cancel') : `${t('shell.refreshJira')} (R)`} disabled={!data.token} onClick={sync.state === 'loading' ? cancel : refresh}><Icon name="sync" />{sync.state === 'loading' ? t('common.cancel') : <span>{t('shell.refresh')}</span>}</Tool>
           {!display.hidePlanner && <Tool id="planLeave" title={`${t('shell.plan')} (P)`} onClick={() => setDialog({ view: 'planner' })}>{t('shell.plan')}</Tool>}
-          <Button id="mark" onClick={() => edit(data.selected?.[month] || (month === currentMonth ? today : `${month}-01`))}><Icon name="calendar" />{t('shell.mark')}</Button>
+          <Button id="mark" onClick={markDays}><Icon name="calendar" />{t('shell.mark')}</Button>
         </div>
       </div>}
       <Days key={month} todayView={onToday} available={available} direction={direction} result={result} known={known} today={today} period={period} edit={edit} confirmLeave={confirmLeave} sync={sync.state} write={write}
         syncStatus={<SyncState sync={sync} snapshot={snapshot || data.snapshot} known={known} select={select} alerts={alerts} today={today} />}
-        data={data} jump={jump} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
+        data={data} selected={selected} expanded={expanded} setExpanded={setExpanded} choose={choose} search={search} searchYear={searchYear} closeSearch={() => setSearch(false)} moveMonth={move} full={full}>
         <aside key="totals" className="paper">
           <div className="row headingTotals"><h2>{t('shell.totals')}</h2><small>{record?.closed ? t('shell.closed') : record?.sent ? t('shell.submitted') : ''}</small></div>
           <Totals result={result} contract={contract} known={known} simulate={simulate} display={display} openArchive={openArchive}>

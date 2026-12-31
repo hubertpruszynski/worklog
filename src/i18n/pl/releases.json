@@ -1,4 +1,12 @@
 {
+  "activeDateTitle": "Oznacz wybrany dzień",
+  "activeDateText": "„Oznacz dni” otwiera się na dacie widocznej w szczegółach dnia, zarówno z paska narzędzi, jak i z Szybkich akcji.",
+  "focusPathTitle": "Powrót do ostatnio oglądanego dnia",
+  "focusPathText": "Tab zatrzymuje się w kalendarzu tylko raz. Między datami przechodzisz strzałkami. Po zamknięciu szczegółów na pełnym ekranie wracasz do ostatnio oglądanego dnia.",
+  "filterContrastTitle": "Czytelniejsze wyniki wyszukiwania",
+  "filterContrastText": "Pasujące dni są podkreślone. Pozostałe daty i ostrzeżenia pozostają czytelne w obu motywach.",
+  "mobileSectionsTitle": "Ustawienia na telefonie",
+  "mobileSectionsText": "Sekcję ustawień wybierzesz z listy systemowej telefonu. Przy zmianie sekcji zachowasz niezapisane zmiany.",
   "keyboardDatesTitle": "Nawigacja strzałkami po kalendarzu",
   "keyboardDatesText": "Po kliknięciu daty w Safari znów możesz używać strzałek. Na małych ekranach wybrany dzień pozostaje widoczny nad dolnym paskiem.",
   "searchKeysTitle": "Powrót do wybranego dnia",
