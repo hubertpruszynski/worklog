@@ -1,4 +1,12 @@
 {
+  "draftSafetyTitle": "Szkic ustawień zostaje po zmianie miesiąca",
+  "draftSafetyText": "Zmiana miesiąca w innej karcie nie usuwa już szkicu. Jeśli odrzucisz zmiany podczas sprawdzania połączenia z Jirą, Worklog anuluje zapis.",
+  "fieldErrorsTitle": "Łatwiej znaleźć pole do poprawy",
+  "fieldErrorsText": "Komunikat o błędzie nie znika po edycji innego pola. Gdy cofniesz wszystkie zmiany, wyjdziesz bez pytania o ich odrzucenie.",
+  "largerTextTitle": "Większy tekst na telefonie",
+  "largerTextText": "Wyszukiwarka ustawień ma więcej miejsca, pasek zapisu nie zasłania edytowanego pola, a potwierdzenie wysyłki e-maila mieści się przy powiększeniu tekstu do 200%.",
+  "daySpacingTitle": "Więcej miejsca wokół przycisku „Zarejestruj czas”",
+  "daySpacingText": "W panelu dnia przyciski są wyraźniej oddzielone od informacji o przerwie szkolnej i wpisów z Jiry.",
   "settingsDraftTitle": "Zapis ustawień z każdej zakładki",
   "settingsDraftText": "Możesz zapisać lub odrzucić zmiany bez przełączania zakładek. Jeśli spróbujesz wyjść bez zapisu, Worklog poprosi o potwierdzenie.",
   "monthReviewTitle": "Łatwiej sprawdzisz zamknięty miesiąc",

@@ -1,4 +1,12 @@
 {
+  "draftSafetyTitle": "Keep your settings draft across tabs",
+  "draftSafetyText": "Switching months in another tab no longer clears your draft. Discarding changes while Jira checks your connection cancels the save.",
+  "fieldErrorsTitle": "Find the field that needs attention",
+  "fieldErrorsText": "Editing another field no longer hides a validation error. If you undo all your edits, you can leave without a discard prompt.",
+  "largerTextTitle": "Larger text on phones",
+  "largerTextText": "The settings search has more room, the save bar keeps the active field in view, and the email confirmation fits at 200% text size.",
+  "daySpacingTitle": "More space around Log time",
+  "daySpacingText": "The day panel separates the action buttons from school breaks and Jira entries.",
   "settingsDraftTitle": "Save settings from any tab",
   "settingsDraftText": "Save or discard your edits without switching tabs. If you try to leave with unsaved changes, Worklog asks before discarding them.",
   "monthReviewTitle": "Check a submitted month",

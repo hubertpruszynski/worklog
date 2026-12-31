@@ -3,11 +3,10 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DatePicker } from '@/components/ui/date-picker'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { localDay, shift } from './month.js'
-import { jira, identity } from './jira.js'
-import { preferences, preferencePatch } from './preferences.js'
+import { preferences } from './preferences.js'
 import { LanguageSwitch, useLanguage } from './i18n/LanguageProvider.jsx'
 import { Confirm, Form, Icon, Panel } from './ui.jsx'
 import { invoiceLink } from './insights.js'
@@ -59,11 +58,37 @@ export function parseContract({ type, base }) {
   return { type, base: cents }
 }
 
-export function Preferences({ data, tab, setTab, dirty, markEdited, commit, close, stop, setError, actionsRef, children }) {
+function editedSections(fields, original) {
+  const sections = []
+  if (fields.name.trim() !== original.name || fields.allowance !== String(original.allowance ?? '') ||
+      Number(fields.carried) !== (original.carried?.days ?? 0) ||
+      (+fields.carried > 0 && fields.deadline !== original.carried?.deadline)) sections.push('Profile')
+  if (fields.type !== original.contract.type || fields.invoiceUrl.trim() !== original.invoiceUrl ||
+      (fields.base !== undefined && Math.round(Number(fields.base.replace(',', '.')) * 100) !== original.contract.base)) sections.push('Invoicing')
+  if (fields.address !== original.address || fields.token.trim() || fields.expires !== original.expires ||
+      !!fields.writeWorklogs !== original.writeWorklogs || issueKeys(fields.keys).join() !== original.extra.join()) sections.push('Jira')
+  return sections
+}
+
+function issueKeys(value) {
+  return [...new Set(value.toUpperCase().split(/[\s,]+/).filter(Boolean))]
+}
+
+export function Preferences({ data, tab, setTab, dirty, setDraft, savePreferences, commit, close, stop, setError, actionsRef, children }) {
   const { t } = useLanguage()
   const [original] = useState(() => preferences(data))
   const { contract, month } = original
   const year = month.slice(0, 4)
+  const container = useRef(null)
+  function markEdited() {
+    // Let controlled selects and date pickers update their submitted fields first.
+    queueMicrotask(() => {
+      if (!container.current) return
+      const form = container.current.querySelector('form')
+      const sections = editedSections(Object.fromEntries(new FormData(form)), original)
+      setDraft(sections.length ? { month, sections } : null)
+    })
+  }
   function showInvalid(event) {
     flushSync(() => setTab(event.target.closest('[role=tabpanel]').id.slice(6)))
   }
@@ -88,33 +113,28 @@ export function Preferences({ data, tab, setTab, dirty, markEdited, commit, clos
       flushSync(() => setTab('Invoicing'))
       throw Object.assign(new Error(), { key: 'settings.invalidUrl', params: {}, field: 'invoiceUrl' })
     }
-    const extra = [...new Set(fields.keys.toUpperCase().split(/[\s,]+/).filter(Boolean))]
+    const extra = issueKeys(fields.keys)
     if (extra.some(key => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) {
       flushSync(() => setTab('Jira'))
       throw Object.assign(new Error(), { key: 'settings.invalidKeys', params: {}, field: 'keys' })
     }
     const address = fields.address
     const token = fields.token.trim() || original.token
-    if ((token !== original.token || address !== original.address) && token) {
-      try { await identity(jira({ address, token }, new AbortController().signal), data.accountId) }
-      catch (e) { setTab('Jira'); throw e }
-    }
     const draft = {
       name, invoiceUrl, contract: next, address, token, expires: fields.expires,
       extra, writeWorklogs: !!fields.writeWorklogs,
       allowance: fields.allowance === '' ? undefined : Number(fields.allowance),
       carried: +fields.carried > 0 ? { days: +fields.carried, deadline: fields.deadline } : undefined
     }
-    await commit(current => preferencePatch(current, month, original, draft))
-    close()
+    await savePreferences(original, draft)
   }
   async function disconnect() {
     await stop()
     await commit({ token: '', expires: '', writeWorklogs: false, snapshot: null, cache: [] })
     close()
   }
-  return <div hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={markEdited} onInvalidCapture={showInvalid}>
-    <Form id="preferences" submit={update} action={dirty ? t('settings.save') : null}
+  return <div ref={container} hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={markEdited} onInvalidCapture={showInvalid}>
+    <Form id="preferences" submit={update} action={dirty && data.month === month ? t('settings.save') : null}
       actionsRef={actionsRef} secondary={children}>
       <Panel name="Profile" active={tab}>
         <LanguageSwitch />

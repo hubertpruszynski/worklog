@@ -10,11 +10,9 @@
   .compact #days button.day { min-height: 52px }
   .compact .day strong { font-size: .86rem }
   .send { padding-block: 10px max(12px, env(safe-area-inset-bottom)) }
-  .send .row { flex-wrap: nowrap }
   .send .row > button { padding-inline: 8px }
   .send .row > button:only-child { width: 100% }
   .send .row .issued { justify-content: flex-start }
-  .send .row:has(button:nth-child(3)) { flex-wrap: wrap }
   .closingSteps { margin-bottom: 10px }
 }
 
@@ -191,7 +189,7 @@ dd:has(.copyAmount) { position: relative }
 .calendarKey { display: flex; gap: 4px 8px; flex-wrap: wrap; font-size: .8rem }
 .calendarKey:empty { display: none }
 .calendarKey span, .dayInfo .schoolDay { padding: 1px 6px; border-radius: 5px; font-weight: 600 }
-.dayInfo .schoolDay { display: inline-block }
+.dayInfo .schoolDay { display: inline-block; margin-top: 4px }
 .calendarKey.yearKey span { white-space: nowrap }
 #syncState:not(.danger) { color: var(--muted) }
 #saved { text-decoration: underline }
@@ -469,7 +467,8 @@ dialog[data-view=mark] .heading { position: static; margin-top: 0; padding-top: 
 .shortcuts div + div { border-top: 1px solid var(--line) }
 .shortcuts dd { white-space: nowrap; font-size: var(--helper-size); font-weight: 400; margin: 0 }
 kbd { display: inline-block; font: 600 var(--helper-size)/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; min-width: 26px; padding-inline: 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--off); text-align: center }
-#preferences [role=tabpanel] { display: grid; gap: 18px }
+#preferences fieldset { margin: 0; border: 0; padding: 0; min-width: 0 }
+#preferences [role=tabpanel] { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) }
 .settingsActions:not(:empty) { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; padding: 8px 16px; border-top: 1px solid var(--line) }
 .settingsActions small { margin-right: auto }
 .settingsActions [role=alert] { width: 100% }
@@ -514,7 +513,7 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
 .send { position: sticky; bottom: -16px; padding: 16px 0 18px; margin-bottom: -16px; border-top: 1px solid var(--line) }
 .send .row { justify-content: space-between }
 .send button.primary { margin-left: auto }
-.send .issued { flex: 1 1 145px; justify-content: flex-end; line-height: 1.3 }
+.send .issued { flex: 1 1 9rem; justify-content: flex-end; line-height: 1.3; overflow-wrap: anywhere }
 .send .issued input { flex: none }
 .send .row p { flex-basis: 100% }
 .send p { margin-bottom: 10px }
@@ -540,7 +539,7 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
 .reportInfo dd { text-align: right }
 .reportInfo svg { color: var(--success) }
 .compose { margin-block: 16px 8px }
-.compose button { flex: 1 0 auto }
+.compose button { flex: 1 1 auto; max-width: 100%; overflow-wrap: anywhere }
 @media (max-width: 560px) {
   .closingSteps button.plain { flex: 1; flex-direction: column; font-size: .8rem; gap: 4px; padding: 4px 0 }
   .closingHeading { gap: 2px 6px }
@@ -750,8 +749,11 @@ details + details { border-top: 0 }
 .finder .yearSearch { white-space: nowrap; padding-inline: 8px; font-size: .86rem }
 .day.dim:not(:focus,:hover) { opacity: .38 }
 #details .dayScroll { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain }
-.dayScroll .entries { margin: 4px 0 0; padding: 0; overflow: visible }
+.dayScroll .entries { margin: 0; padding: 0; overflow: visible }
+#details .dayScroll .entries { margin-top: 10px }
 .entryActions { gap: 4px; font-size: .88rem }
+.entryActions:has(.logTime) { margin-bottom: 10px }
+.entryActions button:focus-visible { outline-offset: -3px }
 .entryActions .logTime { width: auto; margin: 0; padding-inline: 8px; font-size: inherit }
 .entries .toggleSpaces { display: flex; margin-left: auto; font-size: .88rem; padding: 0 4px }
 .dayTools { margin-bottom: 12px }
@@ -955,7 +957,7 @@ button.openDay { display: none }
   .toast { bottom: calc(var(--dock) + 10px) }
 }
 @media screen {
-  :root { --dock: calc(66px + env(safe-area-inset-bottom)) }
+  :root { --dock: calc(max(66px, 32px + 1.8rem) + env(safe-area-inset-bottom)) }
   :root:has(.mobileNav) { scroll-padding-bottom: var(--dock) }
   .mobileNav { display: flex; position: fixed; bottom: 0; inset-inline: 0; z-index: 20; height: var(--dock); gap: 2px;
     background: var(--surface); border-top: 1px solid var(--line); padding: 5px 5px calc(5px + env(safe-area-inset-bottom)) }
@@ -964,7 +966,7 @@ button.openDay { display: none }
   .mobileNav button:hover:enabled { background: var(--hover) }
   .mobileNav button[aria-current]:enabled { background: var(--lime); color: var(--brand) }
   .mobileNav svg { display: block !important; height: 20px; width: 20px }
-  .mobilePage { display: flex; flex-direction: column; height: calc(100dvh - var(--dock)); overflow: hidden;
+  .mobilePage { display: flex; flex-direction: column; height: calc(100dvh - var(--dock)); overflow: hidden; container-type: inline-size;
     background: var(--surface); padding-top: env(safe-area-inset-top) }
   .mobilePage > .heading { flex: none; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; margin: 0;
     padding: 8px 16px 8px 4px; background: var(--surface); border: none }
@@ -977,6 +979,19 @@ button.openDay { display: none }
   .mobilePage[data-view=summary] #content { padding-inline: 16px }
   .mobilePage .send { bottom: 0; padding-block: 10px }
   .mobilePage .settingsSearch { flex: 1 }
+  @container (max-width: 19rem) {
+    .mobilePage[data-view=settings] > .heading { flex-wrap: wrap; padding-inline: 12px }
+    .mobilePage .settingsSearch { flex-basis: 100%; max-width: none }
+    .settingResults .command { flex-direction: column; align-items: flex-start; overflow-wrap: anywhere }
+    .settingsLayout { overflow-y: auto }
+    .settingsBody { flex: none; overflow: visible }
+    .settingsActions button { flex: 1 1 auto; padding-inline: 8px }
+    .settingsActions small { width: 100% }
+    .settingsActions:not(:empty) { max-height: 45%; overflow-y: auto }
+    .mobilePage .send, .mobilePage[data-view=summary] .heading { position: static }
+    .closingSteps { flex-wrap: wrap }
+    .closingSteps button.plain { flex-basis: 40% }
+  }
   @media (max-height: 540px) {
     .mobilePage > .heading { padding-block: 0 }
     .mobilePage[data-view=summary] .heading { position: static }

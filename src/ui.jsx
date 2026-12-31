@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { createContext, useContext, useId, useRef, useState } from 'react'
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { Dialog as Root, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -153,6 +153,9 @@ export function Form({ id, submit, action, children, secondary, actionsRef }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [invalid, setInvalid] = useState(null)
+  useLayoutEffect(() => {
+    if (!busy) invalid?.focus()
+  }, [busy, invalid])
   function clearInvalid() {
     if (!invalid) return
     invalid.removeAttribute('aria-invalid')
@@ -167,11 +170,10 @@ export function Form({ id, submit, action, children, secondary, actionsRef }) {
     field.setAttribute('aria-invalid', 'true')
     field.setAttribute('aria-errormessage', messageId)
     setError(error)
-    field.focus()
   }
   async function send(event) {
     event.preventDefault()
-    if (busy) return
+    if (busy || (actionsRef && !action)) return
     clearInvalid()
     const form = event.currentTarget
     const field = form.querySelector('input:invalid, select:invalid, textarea:invalid')
@@ -202,8 +204,10 @@ export function Form({ id, submit, action, children, secondary, actionsRef }) {
     {action && <Button form={actionsRef ? id : undefined} className="primary" disabled={busy}>{busy ? t('common.wait') : action}</Button>}
     {!busy && !actionsRef && secondary}
   </>
-  return <form id={id} noValidate onInput={clearInvalid} onSubmit={send}>
-    {children}
+  return <form id={id} noValidate onInput={event => {
+    if (event.target === invalid && invalid.validity.valid) clearInvalid()
+  }} onSubmit={send}>
+    {actionsRef ? <fieldset disabled={busy}>{children}</fieldset> : children}
     {label && createPortal(message, label)}
     {actionsRef?.current ? createPortal(actions, actionsRef.current) : actions}
   </form>

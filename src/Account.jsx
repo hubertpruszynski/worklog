@@ -7,6 +7,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { localDay } from './month.js'
 import { jira, identity } from './jira.js'
+import { preferencePatch } from './preferences.js'
 import { createVault, unlock, save, change, remember, locks, changePassword, enrollPasskey, unlockPasskey } from './vault.js'
 import { keywords, LanguageSwitch, useLanguage } from './i18n/LanguageProvider.jsx'
 import { normalize } from './i18n/languages.js'
@@ -272,28 +273,56 @@ function Biometrics({ vault, update }) {
 }
 
 export function Settings({ data, cloud, contract, session, commit, updatePasskey, stop, close, updates, updateApp, showNews, reset, initialTab, page }) {
-  const { t, errorText, tabLabel } = useLanguage()
+  const { t, errorText, tabLabel, monthName } = useLanguage()
   const theme = t(`settings.${data.theme || 'system'}`)
   const { vault, trusted } = session
   const [error, setError] = useState('')
   const memory = useContext(PageMemory)
   const actionsRef = useRef(null)
-  const [edited, setEdited] = useState([])
-  const dirty = edited.length > 0
+  const [draft, setDraft] = useState(null)
+  const dirty = !!draft
+  const month = draft?.month ?? data.month
+  const pending = useRef(null)
   const [revision, setRevision] = useState(0)
   const [leave, setLeave] = useState(null)
   const [tab, setTab] = usePageTab('settings', data.token ? 'Profile' : 'Jira', initialTab)
-  function markEdited() {
-    if (!edited.includes(tab)) setEdited([...edited, tab])
+  async function savePreferences(original, values) {
+    const request = { controller: new AbortController(), committing: false }
+    const { signal } = request.controller
+    pending.current = request
+    try {
+      const { token, address } = values
+      if (token && (token !== original.token || address !== original.address)) {
+        try { await identity(jira({ address, token }, signal), data.accountId) }
+        catch (error) {
+          if (signal.aborted) return
+          setQuery('')
+          setTab('Jira')
+          throw error
+        }
+      }
+      if (signal.aborted) return
+      request.committing = true
+      await commit(current => preferencePatch(current, original.month, original, values))
+      if (!signal.aborted) close()
+    } finally {
+      pending.current = null
+    }
+  }
+  function confirmLeave(action) {
+    if (pending.current?.committing) return
+    pending.current?.controller.abort()
+    setLeave(() => action)
   }
   function discard() {
-    setEdited([])
+    setDraft(null)
     setRevision(n => n + 1)
   }
+  useLayoutEffect(() => () => pending.current?.controller.abort(), [])
   useLayoutEffect(() => {
     if (!dirty) return
     function warn(event) { event.preventDefault(); event.returnValue = true }
-    if (memory) memory.confirmLeave = action => setLeave(() => action)
+    if (memory) memory.confirmLeave = confirmLeave
     window.addEventListener('beforeunload', warn)
     return () => {
       if (memory) delete memory.confirmLeave
@@ -302,6 +331,14 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
   }, [dirty, memory])
   const body = useRef(null)
   useLayoutEffect(() => { if (!page) body.current.scrollTop = 0 }, [tab, page])
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => {
+      const field = document.activeElement
+      if (body.current?.contains(field)) field.scrollIntoView({ block: 'nearest' })
+    })
+    observer.observe(body.current.parentElement)
+    return () => observer.disconnect()
+  }, [])
   const [query, setQuery] = useState('')
   const words = normalize(query).trim().split(/\s+/)
   const matches = settingsIndex.filter(item => words.every(word => item.search.includes(word)))
@@ -324,7 +361,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     await changePassword(vault, current, password)
     reset()
   }
-  return <Dialog view="settings" page={page} title={t('settings.title')} close={dirty ? () => setLeave(() => close) : close} tabs={[tab, setTab]} tools={
+  return <Dialog view="settings" page={page} title={t('settings.title')} close={dirty ? () => confirmLeave(close) : close} tabs={[tab, setTab]} tools={
     <Input className="settingsSearch" aria-label={t('settings.search')} type="search" placeholder={t('settings.search')} value={query}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => {
         if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
@@ -341,11 +378,13 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
     </Sidebar>
     <div className="settingsBody" ref={body}>
     <h2>{tabLabel(tab)}</h2>
-    <Preferences key={revision} {...{ data, tab, dirty, commit, close, stop, setError, actionsRef }}
-      setTab={name => { setQuery(''); setTab(name) }} markEdited={markEdited}>
+    <Preferences key={`${month}:${revision}`} {...{ data, tab, dirty, commit, close, stop, setError, actionsRef, savePreferences, setDraft }}
+      setTab={name => { setQuery(''); setTab(name) }}>
       {dirty && <>
-        <small role="status">{t('settings.unsaved', { sections: edited.map(tabLabel).join(', ') })}</small>
-        <Button type="button" className="plain" onClick={discard}>{t('settings.discard')}</Button>
+        {month !== data.month
+          ? <small role="alert">{t('settings.monthChanged', { month: monthName(month) })}</small>
+          : <small role="status">{t('settings.unsaved', { sections: draft.sections.map(tabLabel).join(', ') })}</small>}
+        <Button type="button" className="plain" onClick={discard}>{t('settings.discardDraft')}</Button>
       </>}
     </Preferences>
     <Display data={data} tab={tab} save={commit} onError={setError} />

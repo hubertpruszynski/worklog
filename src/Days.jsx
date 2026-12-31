@@ -192,7 +192,7 @@ function Details({ day, known, monthMet, edit, sync, move, last, note, expanded,
     {known && gap > 0 && (monthMet ? <b>{t('calendar.dayBalance', { time: compact(gap) })}</b>
       : <b className={statusClass[status]}>{t(status === 'missing' ? 'calendar.missingBy' : 'calendar.shortBy', { time: compact(gap) })}</b>)}
     {known && status === 'onLeave' && <b className="On">{t('calendar.loggedOnLeave')}</b>}
-    {school && <> · <span className="schoolDay">{school}</span></>}
+    {school && <> <span className="schoolDay">{school}</span></>}
   </div>
   const logTime = write && <Button className="logTime" onClick={() => write(date)}>{t('calendar.logTime')}</Button>
   const content = expandAll => <div className="dayScroll" key={date}>
