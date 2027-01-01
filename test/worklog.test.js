@@ -142,7 +142,7 @@ test('Jira browser sync uses GET across search pages, extra keys and filtered wo
     { type: 'paragraph', content: [{ type: 'text', text: 'Done' }] }
   ] }
   const pages = {
-    'TEST-1': [first, first, log('2', '2026-02-28T22:59:00Z'), log('3', '2026-03-31T22:00:00Z')],
+    'TEST-1': [first, { ...first, id: 1 }, log('2', '2026-02-28T22:59:00Z'), log('3', '2026-03-31T22:00:00Z')],
     'TEST-2': [log('4', '2026-03-05T13:00:00Z', 'other')],
     'TEST-3': [{ ...log('5', '2026-03-31T21:59:00Z'), comment: '  Plain text  ' }]
   }
@@ -203,4 +203,15 @@ test('an incomplete page fails the whole sync', async () => {
     ? { issues: [{ key: 'TEST-1', fields: { summary: 'Test' } }], isLast: true }
     : { startAt: 0, total: 1, worklogs: [] }
   await assert.rejects(worklogs(partial, 'me', month, []), { key: 'errors.incomplete' })
+})
+
+test('a shrinking worklog total cannot turn an incomplete read into a complete snapshot', async () => {
+  const request = async path => {
+    if (path.startsWith('search')) return { issues: [{ key: 'DEMO-1', fields: { summary: 'Test' } }] }
+    const startAt = +new URL(path, 'https://example.test').searchParams.get('startAt')
+    return startAt === 0
+      ? { startAt, total: 2, worklogs: [{ author: { accountId: 'other' } }] }
+      : { startAt, total: 1, worklogs: [] }
+  }
+  await assert.rejects(worklogs(request, 'me', month, []), { key: 'errors.incomplete' })
 })

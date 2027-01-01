@@ -1,4 +1,12 @@
 {
+  "plannerChoicesTitle": "Planer pamięta wybrane dni",
+  "plannerChoicesText": "Po zmianie zakładki wrócisz do wybranego długiego weekendu. Plan z samym odbiorem za sobotę zachowuje termin, także w następnym roku.",
+  "protectedSettingsTitle": "Ustawienia zachowują wpisane wartości",
+  "protectedSettingsText": "Po powrocie do B2B zobaczysz wpisaną stawkę. Poprawienie tokenu Jiry zachowa wybraną datę ważności. Na niskim ekranie łatwiej zapisać lub odrzucić zmiany.",
+  "tabConflictsTitle": "Bezpieczniejsza praca w kilku kartach",
+  "tabConflictsText": "Jeśli w innej karcie zmienią się te same dni lub limit urlopu na kolejny rok, aplikacja poprosi o sprawdzenie zmian. „Cofnij” w powiadomieniu nie wycofa nowszej edycji.",
+  "stableTotalsTitle": "Spójne godziny i salda",
+  "stableTotalsText": "Kalendarz i Bilans tak samo oznaczają tydzień bez normy. Synchronizacja liczy każdy wpis Jiry raz i zatrzymuje się, jeśli liczba wpisów zmieni się w trakcie pobierania.",
   "todayFocusTitle": "Skrót T przenosi na dziś",
   "todayFocusText": "Naciśnij T w kalendarzu. Strzałki przeniosą Cię teraz na sąsiednie dni, a na pełnym ekranie Enter otworzy szczegóły dzisiejszego dnia.",
   "calendarPanTitle": "Przewijanie tygodnia",

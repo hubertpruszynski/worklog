@@ -55,7 +55,9 @@ Show the entire month, including weekends, in a single desktop viewport. Selecti
 
 Adjust the plan and hours alerts only for the immediately preceding calendar month, and only while it is submitted and closed. Subtract that month's submitted hours minus its unadjusted requirement from the new plan. Reopening removes the adjustment. Later Jira edits must never silently change the submitted balance. Keep raw requirements, annual totals and invoice calculations independent of this adjustment.
 
-Forecast the plan over remaining scheduled days, including today. Estimate pace from completed days. Clip weekly balances at month boundaries and include only completed Warsaw days in both logged and required hours. Keep daily and monthly history separate from the six-month detailed cache. Save each completed month during year sync and preserve it on cancellation or failure. For year-to-date balances, compare the logged hours of covered months with the hours due through yesterday.
+Forecast the plan over remaining scheduled days, including today. Estimate pace from completed days. Clip weekly balances at month boundaries and include only completed Warsaw days in both logged and required hours. In Calendar and Summary, distinguish a week with zero logged and zero required hours from missing data or a met target. Keep a weekly shortfall visible but neutral when the month is covered.
+
+Keep daily and monthly history separate from the six-month detailed cache. Save each completed month during year sync and preserve it on cancellation or failure. For year-to-date balances, compare the logged hours of covered months with the hours due through yesterday.
 
 Today’s estimate counts work through today, assumes eight hours on each remaining scheduled day and uses the Warsaw clock for the finish time. Do not book a day that surplus hours could cover. Average the seven previous calendar days only with complete coverage. In Patterns, distinguish zero hours from unknown days and break streaks at either. Count distinct weekends and months with work on leave to identify recurring patterns.
 
@@ -64,6 +66,8 @@ Today’s estimate counts work through today, assumes eight hours on each remain
 Allow ranges across months and years. Paid leave, unpaid leave and time off for extra work always skip weekends, Polish public holidays and manually marked holidays, even when a weekend or statutory holiday was marked as a working day. Preview the effects per month and year. Subtract booked paid dates, past and future, from the annual allowance. Unpaid leave and time off for extra work never use the allowance. Keep private notes out of accounting reports.
 
 Apply the same Saturday holiday policy to B2B and UoP. Link each statutory Saturday holiday to at most one working day off, including across devices. Exclude Sundays. Prefer the holiday's own month, then offer the following month only with confirmation of a shared settlement period. Rank longer breaks first within each month. Remove eight required hours without consuming paid leave or changing B2B proration.
+
+Keep a plan that contains only a Saturday replacement, even with no paid dates. Show a December holiday's planned January replacement against that holiday in Saturdays. Count the replacement as a day to book, not as paid leave or as another available holiday.
 
 ### Year recap and carryover
 
@@ -111,7 +115,7 @@ See [Connect Jira](README.md#connect-jira) for permissions and [Send the timeshe
 
 Only a successful online read less than five minutes old enables exports. The active month's worklogs and daily fingerprints must come from the same Jira read. If Share replaces that history, keep the previous entries for offline viewing only and refresh Jira before exporting, even if the total hours match.
 
-Preserve exact durations in the TSV. Flag potential duplicates without discarding distinct Jira IDs. Users attach documents and send the email themselves.
+Preserve exact durations in the TSV. Compare Jira worklog IDs as strings across pages and direct lookups. Flag potential duplicates without discarding distinct Jira IDs. Reject an inconsistent page total rather than publishing a partial snapshot. Users attach documents and send the email themselves.
 
 Jira editing requires opt-in, an online sync and explicit confirmation for every entry. Only create, edit or delete the signed-in user's worklogs. Check issue permissions, verify ownership and detect changes before editing or deleting. Confirm deletion against the original entry. Keep the issue estimate unchanged. Never retry a write automatically; refresh and flag uncertain outcomes.
 
@@ -134,6 +138,10 @@ Share sync is optional and disabled by default. Use a private project and a sepa
 ## Local access and updates
 
 Save only the settings edited in the current draft. Merge them into the latest profile so a change in another tab survives. If the same setting or a value it depends on changed in the meantime, ask the user to review the latest values before saving.
+
+Check calendar edits against the affected dates and notes as they were when editing began. Check a leave transfer against the receiving year's allowance and carryover as reviewed. An Undo action in a notification belongs to that specific edit; it must never undo a newer change from another tab.
+
+Keep the typed B2B rate when switching contract types within a draft. An explicit Jira expiry date takes precedence over the suggested date, even if the token is edited again. Protect independent private-date and Share drafts when leaving Settings, without persisting unfinished credentials.
 
 Require a password on open by default. Offer “Keep me signed in” at setup and unlock for one trusted browser profile across updates. Lock, inactivity expiry and a password change all revoke the remembered session. Check for new versions every four hours while open and on demand in Settings. Let the user activate an available update.
 

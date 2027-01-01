@@ -11,6 +11,7 @@
   "search": "Search",
   "wait": "Please wait…",
   "required": "Fill in this field.",
+  "requiredCheckbox": "Check the box to confirm before saving.",
   "invalid": "Check the value in this field.",
   "minimum": "Enter a value of at least {min}.",
   "maximum": "Enter a value no greater than {max}.",

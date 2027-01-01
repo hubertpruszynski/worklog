@@ -3,6 +3,7 @@ import { ChevronDownIcon } from "lucide-react"
 
 function NativeSelect({
   className,
+  displayValue,
   size = "default",
   ...props
 }) {
@@ -11,6 +12,7 @@ function NativeSelect({
       className="group/native-select relative min-w-0 w-full has-[select:disabled]:opacity-50"
       data-slot="native-select-wrapper"
     >
+      {displayValue && <span className="selectValue" aria-hidden="true">{displayValue}</span>}
       <select
         data-slot="native-select"
         data-size={size}

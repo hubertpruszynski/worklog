@@ -40,6 +40,7 @@ export function MarkDays({ data, date, end, today, commit, close, history, confi
   const [planning, setPlanning] = useState(false)
   const [from, setFrom] = useState(date)
   const [to, setTo] = useState(end || date)
+  const [original] = useState(() => ({ marks: data.marks, notes: data.notes }))
   const [draftNotes, setDraftNotes] = useState({})
   const plans = yearPlans(data)
   const planned = plannedDates(plans)
@@ -64,8 +65,17 @@ export function MarkDays({ data, date, end, today, commit, close, history, confi
     if (checkPeriod && !approved) throw validationError('calendar.confirmPeriod')
     if (!editingPlan && !preview) throw validationError('calendar.invalidRange')
     await commit(current => {
+      // Broadcasts refresh the preview, but not the schedule or note being edited.
+      const affected = new Set([...Object.keys(original.marks), ...Object.keys(current.marks)])
+      for (const day of affected) {
+        if (day >= from && day <= to && original.marks[day] !== current.marks[day])
+          throw validationError('calendar.calendarChanged')
+      }
       const notes = { ...current.notes }
       if (note !== undefined) {
+        const previous = draftNotes[from] === undefined ? data.notes : original.notes
+        if (previous?.[from] !== notes[from])
+          throw validationError('calendar.calendarChanged')
         if (note.trim()) notes[from] = note.trim()
         else delete notes[from]
       }

@@ -12,7 +12,7 @@ import { CalendarKey } from './CalendarKey.jsx'
 import { useHolidays } from './Holidays.jsx'
 import { DayCard } from './DayCard.jsx'
 import { dailyPace, finishTime } from './trends.js'
-import { analyze, matches, spaces, submissionChanged, weeks as weekTotals } from './insights.js'
+import { analyze, matches, spaces, submissionChanged, weeks as weekTotals, weekStatus } from './insights.js'
 
 const statusClass = {
   extra: 'Extra', off: 'Off', upcoming: 'Upcoming', complete: 'Complete',
@@ -163,11 +163,13 @@ function Entries({ logs, expandAll, write, logTime }) {
 
 function WeeklyBalance({ week, monthMet }) {
   const { t, balance, compact, shortDate } = useLanguage()
-  if (!week || (!week.total && !week.required)) return <td className="weekly">—</td>
-  const ok = week.balance >= 0
+  if (!week) return <td className="weekly">—</td>
+  const status = weekStatus(week, monthMet)
+  const ok = status === 'met'
   const title = t('calendar.weekThrough', { date: shortDate(week.to), logged: compact(week.total), required: compact(week.required) })
+  if (status === 'off') return <td className="weekly" title={title}>{t('calendar.noTarget')}</td>
   return <td className="weekly" title={title}>
-    {!ok && monthMet ? <span>{t('calendar.week')}</span> :
+    {status === 'covered' ? <span>{t('calendar.week')}</span> :
       <span className={ok ? 'met' : 'Missing'}><Icon name={ok ? 'check' : 'alert'} />{t(ok ? 'calendar.weekMet' : 'calendar.weekShort')}</span>}
     {balance(week.balance)}
   </td>
@@ -180,13 +182,14 @@ function Details({ day, known, monthMet, edit, sync, move, last, note, expanded,
   const pending = useDeferredValue(date) !== date || (!known && sync === 'loading')
   const title = `${weekday(date)}, ${shortDate(date)}`
   const info = <div role="status" className="dayInfo">
-    <span className="sr">{shortDate(date)}: </span>
-    {dayLabel(day)} · {known ? duration(seconds) : '—'}{target && ` / ${duration(28800)}`}
-    {known && logs.length > 0 && <> · {t('calendar.entryCount', { count: logs.length })}</>}
+    <span><span className="sr">{shortDate(date)}: </span>
+      {dayLabel(day)} · {known ? duration(seconds) : '—'}{target && ` / ${duration(28800)}`}
+      {known && logs.length > 0 && <> · {t('calendar.entryCount', { count: logs.length })}</>}
+    </span>
     {known && gap > 0 && (monthMet ? <b>{t('calendar.dayBalance', { time: compact(gap) })}</b>
       : <b className={statusClass[status]}>{t(status === 'missing' ? 'calendar.missingBy' : 'calendar.shortBy', { time: compact(gap) })}</b>)}
     {known && status === 'onLeave' && <b className="On">{t('calendar.loggedOnLeave')}</b>}
-    {school && <> <span className="schoolDay">{school}</span></>}
+    {school && <span className="schoolDay">{school}</span>}
   </div>
   const logTime = write && <Button className="logTime" onClick={() => write(date)}>{t('calendar.logTime')}</Button>
   const content = expandAll => <div className="dayScroll" key={date}>

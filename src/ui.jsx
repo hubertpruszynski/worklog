@@ -160,6 +160,12 @@ export function Confirm({ action, message, children, onConfirm, onCancel }) {
     </AlertDialogContent>
   </AlertDialog>
 }
+export function checkRepeat(password, repeat, key) {
+  if (password !== repeat) throw Object.assign(new Error(), {
+    key, params: {}, field: 'repeat', resolved: fields => fields.password === fields.repeat
+  })
+}
+
 export function Form({ id, submit, action, children, secondary, actionsRef, lockFields = !!actionsRef }) {
   const { errorText, t } = useLanguage()
   const messageId = useId()
@@ -180,6 +186,8 @@ export function Form({ id, submit, action, children, secondary, actionsRef, lock
   function showInvalid(field, error) {
     const details = field.closest('details')
     if (details) details.open = true
+    // Radix validates a hidden input, but the visible checkbox owns focus and feedback.
+    if (field.type === 'checkbox') field = field.closest('label')?.querySelector('[role=checkbox]') ?? field
     setInvalid(field)
     field.setAttribute('aria-invalid', 'true')
     field.setAttribute('aria-errormessage', messageId)
@@ -194,7 +202,8 @@ export function Form({ id, submit, action, children, secondary, actionsRef, lock
     if (field) {
       field.checkValidity() // Reveal the tab containing the first invalid control.
       const v = field.validity
-      const key = v.valueMissing ? 'required' : v.rangeUnderflow ? 'minimum' : v.rangeOverflow ? 'maximum' :
+      const key = field.type === 'checkbox' ? 'requiredCheckbox' : v.valueMissing ? 'required' :
+        v.rangeUnderflow ? 'minimum' : v.rangeOverflow ? 'maximum' :
         v.tooShort ? 'minLength' : v.typeMismatch && ['email', 'url'].includes(field.type) ? field.type : 'invalid'
       return showInvalid(field, { key: `common.${key}`, params: { min: v.tooShort ? field.minLength : field.min, max: field.max } })
     }
@@ -218,8 +227,14 @@ export function Form({ id, submit, action, children, secondary, actionsRef, lock
     {action && <Button form={actionsRef ? id : undefined} className="primary" disabled={busy}>{busy ? t('common.wait') : action}</Button>}
     {!busy && !actionsRef && secondary}
   </>
-  return <form id={id} noValidate onInput={event => {
-    if (error.clearOn?.includes(event.target.name) || (event.target === invalid && invalid.validity.valid)) clearInvalid()
+  return <form id={id} noValidate onInput={({ currentTarget, target }) => {
+    if (!invalid) return
+    if (error.resolved) {
+      if (error.resolved(Object.fromEntries(new FormData(currentTarget)))) clearInvalid()
+    } else if (error.clearOn?.includes(target.name) || (target === invalid && target.validity.valid)) clearInvalid()
+  }} onChange={({ target }) => {
+    if ((target.tagName === 'SELECT' && target === invalid && target.validity.valid) ||
+      (target.type === 'checkbox' && target.checked && target.name === invalid?.dataset.field)) clearInvalid()
   }} onSubmit={send}>
     {lockFields ? <fieldset disabled={busy}>{children}</fieldset> : children}
     {label && createPortal(message, label)}

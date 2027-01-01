@@ -6,20 +6,20 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isSaturdayOff, leaveBalance, localDay, rangeDays } from './month.js'
-import { annualPlan, applyYear, availableDaysOff, calendarEvent, carriedLeave, coversSeason, extendBreaks, resumeDraft, saturdayHolidays, seasonTargets, selectedBreaks, yearPlans } from './planner.js'
+import { annualPlan, applyYear, availableDaysOff, calendarEvent, carriedLeave, coversSeason, extendBreaks, resumeDraft, saturdaySchedule, seasonTargets, selectedBreaks, yearPlans } from './planner.js'
 import { regions } from './holidays.js'
 import { useHolidays } from './Holidays.jsx'
 import { Confirm, Form, Icon, downloadFile } from './ui.jsx'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { YearGrid } from './YearGrid.jsx'
 
-export function SaturdayHint({ dates, marks, show }) {
+export function SaturdayHint({ dates, marks, plans, today, show }) {
   const { t, shortDate } = useLanguage()
   const months = new Map(dates.map(date => [date.slice(0, 7), date]))
   for (const year of new Set(dates.map(d => d.slice(0, 4)))) {
-    for (const h of saturdayHolidays(marks, year)) {
+    for (const h of saturdaySchedule(marks, plans, year, today)) {
       const date = months.get(h.date.slice(0, 7))
-      if (date && !h.taken) return <Button type="button" className="plain saturdayHint"
+      if (date && !h.taken && !h.planned) return <Button type="button" className="plain saturdayHint"
         onClick={() => show({ date, holiday: h.date })}>
         {t('planner.saveDay', { date: shortDate(h.date) })} <Icon name="right" />
       </Button>
@@ -47,7 +47,7 @@ function usePlanStorage({ year, saved, plan, pool, reserve, selection, extras, c
       await commit(current => {
         const latest = yearPlans(current)
         if (JSON.stringify(latest[year]) !== JSON.stringify(saved)) throw Object.assign(new Error(), { key: 'planner.planChanged', params: {} })
-        if (plan.dates.length) latest[year] = plan
+        if (plan.dates.length || Object.keys(plan.off).length) latest[year] = plan
         else delete latest[year]
         return { plans: [], yearPlans: latest, planDrafts: { ...current.planDrafts, [year]: null } }
       })
@@ -195,7 +195,7 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
     <div className="annualResult" data-large={largeDates}>
         <YearGrid {...{year, today, marks: data.marks, paid, days, off, toggle, excess, periods, preview, confirming, logged, options, relocate, moving, setMoving, showSaturday}} />
         <div className="annualList">
-          <h3 aria-live="polite" id="planTotals" tabIndex={-1}>{days.size ? t('planner.total', { count: days.size, paid: dates.length }) : t('planner.noDates')}</h3>
+          <h3 aria-live="polite" id="planTotals" tabIndex={-1}>{days.size ? t('planner.total', { count: days.size, toBook: dates.length + swaps.length }) : t('planner.noDates')}</h3>
           {moving && <Button className="plain" onClick={() => setMoving('')}>{t('planner.newStart')} · {t('common.cancel')}</Button>}
           <small>{[valid && excess <= 0 && t('planner.available', { count: -excess }), valid && excess <= 0 && +reserve > 0 && t('planner.reserved', { count: +reserve }), data.planDrafts?.[year] && !unchanged && t('planner.draft')].filter(Boolean).join(' · ')}</small>
           {conflicts.length > 0 && <small className="danger">{t('planner.conflicts', { dates: dateList(conflicts.sort()) })}</small>}
@@ -218,7 +218,7 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
                   if (matchMedia('(max-width: 840px)').matches) requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' }))
                 }}>
                   <b>{spanLabel(o.first, o.last, false)}</b>
-                  <small>{t('planner.total', { count: o.length, paid: o.cost })}</small>
+                  <small>{t('planner.total', { count: o.length, toBook: o.cost })}</small>
                   {targets.map(target => coversSeason(o, target, minimum) && <small key={target.kind}>{season(target)}</small>)}
                 </Button>
                 <Button aria-label={t('planner.applyDates', { dates: spanLabel(o.first, o.last) })} onClick={() => accept(o.dates)}>{t('planner.apply')}</Button>
@@ -260,7 +260,7 @@ export function Annual({ year, data, today, commit, done, showSaturday, plans, c
           {ready && <Form key={swaps.join()} action={swaps.length ? t('planner.bookYear') : t('planner.bookPaid', { count: dates.length })} submit={apply}>
             {swaps.length > 0 && <label className="issued"><Checkbox name="approved" required />
               {t('planner.approveSwaps', { dates: dateList(swaps) })}</label>}
-            <SaturdayHint dates={dates} marks={{ ...data.marks, ...off }} show={showSaturday} />
+            <SaturdayHint dates={dates} marks={{ ...data.marks, ...off }} plans={plans} today={today} show={showSaturday} />
             {[...dates, ...swaps].some(d => data.closing?.[d.slice(0, 7)]?.sent) && <small className="Short">{t('planner.includesSubmitted')}</small>}
           </Form>}
           </>}

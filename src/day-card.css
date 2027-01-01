@@ -38,6 +38,7 @@ dialog[data-view=dayCard][open] { display: flex; flex-direction: column }
 .conditions svg { color: var(--focus); width: 22px; height: 22px }
 .citySettings { border-top: 1px solid var(--line); padding: 18px 0 }
 .citySettings .row { align-items: end }
+.citySettings button.primary { min-height: 44px }
 .citySettings label { flex: 1; min-width: 0 }
 .citySettings .cityTools { align-items: center; justify-content: space-between }
 .cityTools span { overflow-wrap: anywhere }

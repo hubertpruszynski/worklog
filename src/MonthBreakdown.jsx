@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { Icon } from './ui.jsx'
-import { health, weeks } from './insights.js'
+import { health, weeks, weekStatus } from './insights.js'
 
 function ReportChanges({ changes, go }) {
   const { t, shortDate } = useLanguage()
@@ -28,11 +28,16 @@ export function Insights({ result, projects, changes, reportChanges, go }) {
       <small>{t(weekly.length ? 'billing.completedDays' : 'billing.noCompletedDays')}</small>
       {weekly.length > 0 && <table className="ledger">
         <thead><tr><th>{t('billing.dates')}</th><th>{t('billing.logged')}</th><th>{t('billing.target')}</th><th>{t('billing.balance')}</th></tr></thead>
-        <tbody>{weekly.map(w => <tr key={w.from}>
-          <th scope="row">{spanLabel(w.from, w.to, false)}</th>
-          <td>{compact(w.total)}</td><td>{compact(w.required)}</td>
-          <td className={w.balance < 0 ? 'Missing' : 'met'}>{w.balance === 0 ? t('billing.met') : balance(w.balance)}</td>
-        </tr>)}</tbody>
+        <tbody>{weekly.map(w => {
+          const status = weekStatus(w, result.total >= result.plan)
+          return <tr key={w.from}>
+            <th scope="row">{spanLabel(w.from, w.to, false)}</th>
+            <td>{compact(w.total)}</td><td>{compact(w.required)}</td>
+            <td className={status === 'short' ? 'Missing' : status === 'met' ? 'met' : 'muted'}>
+              {status === 'off' ? t('calendar.noTarget') : w.balance === 0 ? t('billing.met') : balance(w.balance)}
+            </td>
+          </tr>
+        })}</tbody>
       </table>}
     </details>
     {projects.length > 0 && <details>

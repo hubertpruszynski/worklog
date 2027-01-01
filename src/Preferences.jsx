@@ -17,13 +17,20 @@ export function Credentials({ data, onExpiryChange }) {
   const { t } = useLanguage()
   const estimate = shift(localDay(), 365)
   const [expires, setExpires] = useState(data ? data.expires ?? '' : estimate)
+  const manualExpiry = useRef(false)
   const label = !data ? t('settings.token') : data.token ? t('settings.replaceToken') : t('settings.reconnect')
   return <>
     <label>{t('settings.email')}<Input name="address" type="email" required autoComplete="username" maxLength="254" defaultValue={data?.address} /></label>
     <label>{label}<Input name="token" type="password" required={!data} autoComplete="off" maxLength="4096"
-      onChange={e => setExpires(e.target.value.trim() ? estimate : data?.expires ?? '')} /></label>
+      onChange={e => {
+        if (!manualExpiry.current) setExpires(e.target.value.trim() ? estimate : data?.expires ?? '')
+      }} /></label>
     <label>{t('settings.expiry')}<DatePicker name="expires" value={expires} clearable
-      onValueChange={date => { setExpires(date); onExpiryChange?.() }} /></label>
+      onValueChange={date => {
+        manualExpiry.current = true
+        setExpires(date)
+        onExpiryChange?.()
+      }} /></label>
     <small>{t('settings.expiryHint')}</small>
   </>
 }
@@ -32,6 +39,7 @@ export function Contract({ current, month, privateMode }) {
   const { t, monthName, locale } = useLanguage()
   const decimal = new Intl.NumberFormat(locale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const [type, setType] = useState(current?.type ?? '')
+  const [base, setBase] = useState(() => current?.base ? decimal.format(current.base / 100) : '')
   return <><div className="pair">
     <label>{t('settings.contract')}
       <NativeSelect name="type" required value={type} onChange={event => setType(event.target.value)}>
@@ -42,7 +50,7 @@ export function Contract({ current, month, privateMode }) {
       {privateMode ? <Input disabled value={t('common.hidden')} /> :
       <Input name="base" inputMode="decimal" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" placeholder={decimal.format(0)}
         required title={t('settings.amountHint')}
-        defaultValue={current?.base ? decimal.format(current.base / 100) : ''} />
+        value={base} onChange={e => setBase(e.target.value)} />
       }
     </label>}
   </div>
@@ -74,6 +82,14 @@ function issueKeys(value) {
   return [...new Set(value.toUpperCase().split(/[\s,]+/).filter(Boolean))]
 }
 
+function validCarry({ carried, deadline, allowance }) {
+  return !+carried || (deadline && +carried <= +allowance)
+}
+
+function validInvoiceUrl({ invoiceUrl }) {
+  return !invoiceUrl.trim() || invoiceLink(invoiceUrl.trim())
+}
+
 export function Preferences({ data, tab, setTab, dirty, setDraft, savePreferences, commit, close, stop, setError, actionsRef, children }) {
   const { t } = useLanguage()
   const [original] = useState(() => preferences(data))
@@ -99,9 +115,9 @@ export function Preferences({ data, tab, setTab, dirty, setDraft, savePreference
       flushSync(() => setTab('Profile'))
       throw Object.assign(new Error(), { key: 'settings.nameRequired', params: {}, field: 'name' })
     }
-    if (+fields.carried > 0 && (!fields.deadline || +fields.carried > +fields.allowance)) {
+    if (!validCarry(fields)) {
       flushSync(() => setTab('Profile'))
-      throw Object.assign(new Error(), { key: 'settings.invalidCarry', params: {}, field: 'carried' })
+      throw Object.assign(new Error(), { key: 'settings.invalidCarry', params: {}, field: 'carried', resolved: validCarry })
     }
     let next
     try { next = fields.type === 'B2B' && fields.base === undefined ? contract : parseContract(fields) }
@@ -109,9 +125,9 @@ export function Preferences({ data, tab, setTab, dirty, setDraft, savePreference
       flushSync(() => setTab('Invoicing'))
       throw error
     }
-    if (invoiceUrl && !invoiceLink(invoiceUrl)) {
+    if (!validInvoiceUrl(fields)) {
       flushSync(() => setTab('Invoicing'))
-      throw Object.assign(new Error(), { key: 'settings.invalidUrl', params: {}, field: 'invoiceUrl' })
+      throw Object.assign(new Error(), { key: 'settings.invalidUrl', params: {}, field: 'invoiceUrl', resolved: validInvoiceUrl })
     }
     const extra = issueKeys(fields.keys)
     if (extra.some(key => !/^[A-Z][A-Z0-9_]*-\d+$/.test(key))) {
@@ -163,6 +179,7 @@ export function Preferences({ data, tab, setTab, dirty, setDraft, savePreference
             <Button type="button" className="plain" onClick={event => {
               const field = event.currentTarget.form.elements.invoiceUrl
               field.value = 'https://www.ifirma.pl/app'
+              field.dispatchEvent(new Event('input', { bubbles: true }))
               markEdited()
               field.focus()
             }}>{t('settings.ifirma')}</Button>

@@ -102,7 +102,7 @@ export function Holidays({ data, commit, onError }) {
       onCheckedChange={checked => change({ showSchool: checked })} />{t('school.show')}</label>
     <small>{t('school.overlay')}</small>
     <label>{t('school.province')}
-      <NativeSelect id="region" value={data.region ?? ''} onChange={e => change({ region: e.target.value })}>
+      <NativeSelect id="region" value={data.region ?? ''} displayValue={data.region || t('school.national')} onChange={e => change({ region: e.target.value })}>
         <option value="">{t('school.national')}</option>{regions.map(r => <option key={r}>{r}</option>)}
       </NativeSelect>
     </label>

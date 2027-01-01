@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze, annualLeave, billingKey, cacheMonth, changedDates, compareEntries, fingerprints, compareProjects, frequentIssues, matchesEntry, missingMonths,
-  closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, yearReport } from '../src/insights.js'
+  closingProgress, forecast, health, invoiceLink, matches, paceHints, previousBalance, savedTotal, snapshotFor, spaces, submissionChanged, weeks, weekStatus, yearReport } from '../src/insights.js'
 import { yearTsv } from '../src/exports.js'
 import { workPatterns } from '../src/trends.js'
 import { calendarEdit, hoursCheckDue, rangePreview, report, undoCalendar, unpaidScenario } from '../src/month.js'
@@ -265,6 +265,15 @@ test('weekly targets clip at month boundaries; forecast credits weekends and exc
   assert.deepEqual(forecast(result, today), { left: 2, remaining: 159 * 3600, average: 159 * 1800 })
   assert.equal(forecast(result, '2027-01-01').average, null)
   assert.equal(forecast({ ...result, total: 180 * 3600 }, today).remaining, 0)
+})
+
+test('a Sunday alone has no target; a met month covers a short week without changing its balance', () => {
+  const { days } = report('2026-11', [], {}, { type: 'UoP' }, today)
+  const [sunday, short] = weeks(days, today)
+  assert.equal(weekStatus(sunday, true), 'off')
+  assert.equal(weekStatus(short, false), 'short')
+  assert.equal(weekStatus(short, true), 'covered')
+  assert.equal(short.balance, -40 * 3600)
 })
 
 test('weekly balance stops yesterday, including weekend time but excluding today and future logs', () => {

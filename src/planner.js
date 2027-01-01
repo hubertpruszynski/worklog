@@ -261,6 +261,17 @@ export function availableDaysOff(marks, today, off = {}) {
   return available
 }
 
+// A December holiday can have its replacement in the following year's plan.
+export function saturdaySchedule(marks, plans, year, today) {
+  const off = availableDaysOff(marks, today, { ...plans[year]?.off, ...plans[+year + 1]?.off })
+  const dates = new Map(Object.entries(off).map(([date, kind]) => [kind, date]))
+  return saturdayHolidays(marks, year).map(holiday => ({
+    ...holiday,
+    planned: dates.get(`sat:${holiday.date}`),
+    expired: shift(`${holiday.date.slice(0, 7)}-01`, 0, 2) <= today
+  }))
+}
+
 // Anchor the grabbed day and keep the number of paid days, not the weekend padding.
 export function movedBreak(options, from, to, today, marks, off) {
   const source = options.find(o => o.dates.includes(from))

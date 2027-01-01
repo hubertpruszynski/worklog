@@ -11,6 +11,7 @@
   "search": "Szukaj",
   "wait": "Poczekaj…",
   "required": "Uzupełnij to pole.",
+  "requiredCheckbox": "Zaznacz pole potwierdzenia przed zapisem.",
   "invalid": "Sprawdź wartość w tym polu.",
   "minimum": "Wpisz wartość nie mniejszą niż {min}.",
   "maximum": "Wpisz wartość nie większą niż {max}.",

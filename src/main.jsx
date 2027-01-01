@@ -211,12 +211,13 @@ function Dashboard({ session, updates, reset, worklog }) {
   async function save(patch, silent = false) {
     const updated = await commit(patch)
     if (silent) return
-    const edited = updated.edits?.length > 0 && updated.edits[0].time !== data.edits?.[0]?.time
-    setToast({ text: edited ? 'shell.calendarSaved' : 'shell.savedChanges', undo: edited })
+    const edit = updated.edits?.[0]
+    const edited = edit && JSON.stringify(edit) !== JSON.stringify(data.edits?.[0])
+    setToast({ text: edited ? 'shell.calendarSaved' : 'shell.savedChanges', undo: edited && edit })
   }
   async function undo(count = 1) {
     await commit(current => {
-      if (current.edits?.[0]?.time !== data.edits?.[0]?.time) throw { key: 'shell.changed' }
+      if (JSON.stringify(current.edits?.[0]) !== JSON.stringify(data.edits?.[0])) throw { key: 'shell.changed' }
       return undoCalendar(current, count)
     })
     setToast({ text: 'shell.undone' })
@@ -429,7 +430,7 @@ function Dashboard({ session, updates, reset, worklog }) {
     {dialog?.view === 'summary' && <Summary page={pageBack} key={month} data={data} snapshot={snapshot} go={go} openArchive={openArchive} commit={save} entries={entries} result={result} contract={contract} known={known} available={available} sync={sync} refresh={refresh} close={close} />}
     {news.length > 0 && <WhatsNew history={news} close={dismissNews} />}
     {commands && <Commands actions={actions} close={() => setCommands(false)} />}
-    {toast && !dialog && <Toast key={toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>
+    {toast && !dialog && (!toast.undo || toast.undo === data.edits?.[0]) && <Toast key={toast.undo?.time ?? toast.text} dismiss={() => setToast(null)} undo={toast.undo && undoLast}>
       <Icon name={toast.warning ? 'alert' : 'check'} />{t(toast.text, toast.params)}
     </Toast>}
   </PageMemory></AmountVisibility>

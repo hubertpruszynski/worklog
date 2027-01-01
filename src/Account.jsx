@@ -11,7 +11,7 @@ import { preferencePatch } from './preferences.js'
 import { createVault, unlock, save, change, remember, locks, changePassword, enrollPasskey, unlockPasskey } from './vault.js'
 import { keywords, LanguageSwitch, useLanguage } from './i18n/LanguageProvider.jsx'
 import { normalize } from './i18n/languages.js'
-import { Confirm, Form, Dialog, Icon, Panel, Tabs } from './ui.jsx'
+import { checkRepeat, Confirm, Form, Dialog, Icon, Panel, Tabs } from './ui.jsx'
 import { Sidebar } from '@/components/ui/sidebar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ChevronDown } from 'lucide-react'
@@ -86,7 +86,7 @@ export function Gate({ records, open, reset, link, receive, discard }) {
     const token = fields.token.trim()
     if (!token) throw Object.assign(new Error(), { key: 'settings.tokenRequired', params: {}, field: 'token' })
     const contract = parseContract(fields)
-    if (password !== repeat) throw Object.assign(new Error(), { key: 'settings.mismatch', params: {}, field: 'repeat' })
+    checkRepeat(password, repeat, 'settings.mismatch')
     const me = await checkCredentials(address, token, new AbortController().signal)
     const vault = await createVault(me.accountId, password, 1 + Math.max(0, ...records.map(r => r.number)))
     const month = localDay().slice(0, 7)
@@ -174,6 +174,7 @@ function AppUpdates({ updates, updateApp, trusted, dirty, showNews }) {
 const sections = ['Profile', 'Jira', 'Invoicing', 'Calendar', 'Day card', 'Reminders', 'Backup & sync', 'Help']
 const settingsIndex = [
   ['Profile', 'common.language', '#language', 'polski english angielski polish'],
+  ['Profile', 'settings.security', '#security', 'change password zmiana hasła zmień hasło idle lock inactivity passkey touch id face id biometrics blokada bezczynność klucz dostępu biometria'],
   ['Profile', 'settings.name', '[name=name]', 'nazwisko podpis'],
   ['Invoicing', 'settings.rates', '[name=type]', 'b2b uop salary rate pln private mode payments płatności stawka wynagrodzenie tryb prywatny'],
   ['Invoicing', 'settings.invoiceUrl', '[name=invoiceUrl]', 'invoice ifirma shortcut faktura skrót'],
@@ -182,9 +183,9 @@ const settingsIndex = [
   ['Jira', 'settings.credentials', '[name=address]', 'atlassian credentials disconnect rozłącz logowanie email'],
   ['Jira', 'settings.keys', '[name=keys]', 'worklogs wpisy czasu pracy'],
   ['Jira', 'settings.write', '[data-field=writeWorklogs]', 'write permissions log time remove uprawnienia zarejestruj czas'],
-  ['Reminders', 'settings.reminders', '.preference', 'notifications alerts saturday holidays planned leave powiadomienia alerty sobota święta planowany urlop'],
   ['Backup & sync', 'settings.share', '.shareBackup', 'cloud project chmura projekt'],
   ['Backup & sync', 'settings.file', '.shareBackup + details + details', 'restore export import password przywróć eksport hasło'],
+  ['Reminders', 'settings.reminders', 'small[role=status], .preference', 'notifications alerts saturday holidays planned leave powiadomienia alerty sobota święta planowany urlop'],
   ['Profile', 'settings.theme', '#theme', 'dark light system ciemny jasny wygląd'],
   ['Calendar', 'settings.panel', '#appearance', 'compact comfortable forecast weekly invoice leave comments hide planner density sidebar order sections zwarty wygodny prognoza tygodniowy faktura urlop komentarze ukryj planer gęstość kolejność sekcje'],
   ['Day card', 'settings.weather', '.citySettings', 'city location Poland sunset sunrise miasto lokalizacja Polska wschód zachód'],
@@ -194,7 +195,6 @@ const settingsIndex = [
   ['Day card', 'settings.funDays', '#showFunDays', 'unusual funny celebrations zabawne okazje'],
   ['Calendar', 'settings.breaks', '#region', 'winter region province leave summer calendar public OpenHolidays MEN województwo wakacje szkolne ustawowe'],
   ['Settings', 'settings.updateSearch', '#checkUpdates', 'version wersja'],
-  ['Profile', 'settings.security', '#security', 'password idle lock inactivity passkey touch id face id biometrics hasło blokada bezczynność klucz dostępu biometria'],
   ['Profile', 'settings.deleteProfile', '#delete'],
   ['Help', 'settings.shortcuts', 'h2', 'keys navigation klawisze nawigacja'],
   ['Help', 'settings.sources', '#sources', 'credits licenses licencje Wikipedia Open-Meteo CAMS GeoNames SunCalc OpenHolidays MEN']
@@ -203,10 +203,11 @@ const settingsIndex = [
   return { name, key, selector, section, search: `${keywords('settings.title')} ${keywords(section)} ${keywords(key)} ${normalize(synonyms)}` }
 })
 
-function Display({ data, tab, save, onError }) {
+function Display({ data, tab, save, onError, onDateDraft }) {
   const { t } = useLanguage()
   const display = data.display ?? {}
   const panels = { t: t('settings.totals'), c: t('common.tabDaycard'), d: t('settings.details') }
+  const orderLabel = order => order ? [...order].map(k => panels[k]).join(' → ') : t('settings.automatic')
   function set(key, value) {
     save(current => ({ display: { ...current.display, [key]: value } })).catch(onError)
   }
@@ -227,10 +228,10 @@ function Display({ data, tab, save, onError }) {
       </label>
       <h3>{t('settings.panel')}</h3>
       <label>{t('settings.order')}
-        <NativeSelect id="panelOrder" value={display.order ?? ''} onChange={e => set('order', e.target.value)}>
+        <NativeSelect id="panelOrder" value={display.order ?? ''} displayValue={orderLabel(display.order)} onChange={e => set('order', e.target.value)}>
           <option value="">{t('settings.automatic')}</option>
           {['tcd','tdc','ctd','cdt','dtc','dct'].map(order => <option key={order} value={order}>
-            {[...order].map(k => panels[k]).join(' → ')}
+            {orderLabel(order)}
           </option>)}
         </NativeSelect>
       </label>
@@ -248,7 +249,7 @@ function Display({ data, tab, save, onError }) {
         <h3>{t('settings.weather')}</h3>
         <CitySearch city={data.city} save={save} />
       </div>
-      <PersonalDates dates={data.personalDates} date={data.selected?.[data.month] || localDay()} save={save} />
+      <PersonalDates dates={data.personalDates} date={data.selected?.[data.month] || localDay()} save={save} onDraft={onDateDraft} />
     </Panel>
   </>
 }
@@ -293,6 +294,10 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
   const actionsRef = useRef(null)
   const [draft, setDraft] = useState(null)
   const dirty = !!draft
+  const [dateDraft, setDateDraft] = useState(false)
+  const [shareDraft, setShareDraft] = useState(false)
+  const hasOtherDraft = dateDraft || shareDraft
+  const guard = dirty || hasOtherDraft
   const month = draft?.month ?? data.month
   const pending = useRef(null)
   const [revision, setRevision] = useState(0)
@@ -316,7 +321,10 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
       if (signal.aborted) return
       request.committing = true
       await commit(current => preferencePatch(current, original.month, original, values))
-      if (!signal.aborted) close()
+      if (!signal.aborted) {
+        if (hasOtherDraft) discard()
+        else close()
+      }
     } finally {
       pending.current = null
     }
@@ -332,7 +340,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
   }
   useLayoutEffect(() => () => pending.current?.controller.abort(), [])
   useLayoutEffect(() => {
-    if (!dirty) return
+    if (!guard) return
     function warn(event) { event.preventDefault(); event.returnValue = true }
     if (memory) memory.confirmLeave = confirmLeave
     window.addEventListener('beforeunload', warn)
@@ -340,7 +348,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
       if (memory) delete memory.confirmLeave
       window.removeEventListener('beforeunload', warn)
     }
-  }, [dirty, memory])
+  }, [guard, memory])
   const body = useRef(null)
   useLayoutEffect(() => { if (!page) body.current.scrollTop = 0 }, [tab, page])
   useLayoutEffect(() => {
@@ -353,27 +361,30 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
   }, [])
   const [query, setQuery] = useState('')
   const words = normalize(query).trim().split(/\s+/)
-  const matches = settingsIndex.filter(item => words.every(word => item.search.includes(word)))
+  const matches = settingsIndex.filter(item => !(dirty && (item.name === 'Backup & sync' || item.name === 'Settings')) &&
+    words.every(word => item.search.includes(word)))
   function reveal({ name, selector }) {
     flushSync(() => { if (name !== 'Settings') setTab(name); setQuery('') })
     const panel = document.getElementById(`panel-${name.replaceAll(' ', '-')}`)
-    const target = panel ? panel.querySelector(selector) ?? panel : document.querySelector(selector)
+    const target = panel
+      ? panel.querySelector(selector) ?? body.current.querySelector(selector) ?? panel
+      : document.querySelector(selector)
     if (!target) return
     const details = target.closest('details')
     if (details) details.open = true
-    const controls = 'summary, button:enabled, input:enabled:not([type=hidden]), select:enabled, h2[tabindex]'
+    const controls = 'summary, button:enabled, input:enabled:not([type=hidden]), select:enabled, h2[tabindex], small[tabindex]'
     const control = target.matches(controls) ? target : target.querySelector(controls) ??
-      (target.disabled ? target.closest('section')?.querySelector(controls) : panel)
-    control?.focus({ preventScroll: true })
-    target.scrollIntoView({ block: 'center' })
+      (target.disabled ? target.closest('section')?.querySelector(controls) : null) ?? target
+    control.focus({ preventScroll: true })
+    control.scrollIntoView({ block: 'center' })
   }
   async function password({ current, password, repeat }) {
-    if (password !== repeat) throw Object.assign(new Error(), { key: 'settings.mismatch', params: {}, field: 'repeat' })
+    checkRepeat(password, repeat, 'settings.mismatch')
     await stop()
     await changePassword(vault, current, password)
     reset()
   }
-  return <Dialog view="settings" page={page} title={t('settings.title')} close={dirty ? () => confirmLeave(close) : close} tabs={[tab, setTab]} tools={
+  return <Dialog view="settings" page={page} title={t('settings.title')} close={guard ? () => confirmLeave(close) : close} tabs={[tab, setTab]} tools={
     <Input className="settingsSearch" aria-label={t('settings.search')} type="search" placeholder={t('common.search')} value={query}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => {
         if (e.key === 'Enter' && matches.length) { e.preventDefault(); reveal(matches[0]) }
@@ -399,19 +410,16 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
         <Button type="button" className="plain" onClick={discard}>{t('settings.discardDraft')}</Button>
       </>}
     </Preferences>
-    <Display data={data} tab={tab} save={commit} onError={setError} />
+    <Display data={data} tab={tab} save={commit} onError={setError} onDateDraft={setDateDraft} />
     <Panel name="Reminders" active={tab}>
-      {(contract.type === 'B2B' || data.reminders) && <ReminderSettings enabled={data.reminders} commit={commit} />}
-      <ReminderSettings hours enabled={data.hoursReminders} commit={commit} />
-      <ReminderSettings leave enabled={data.leaveReminders} commit={commit} />
-      <ReminderSettings personal enabled={data.personalReminders} commit={commit} />
+      <ReminderSettings data={data} contract={contract} commit={commit} />
       <label className="issued"><Checkbox checked={!!data.backupReminder}
          onCheckedChange={checked => commit({ backupReminder: checked }).catch(setError)} />{t('settings.backupReminder')}</label>
       <small>{t('settings.reminderHint')}</small>
     </Panel>
     <Panel name="Backup & sync" active={tab}>
+      <ShareBackup data={data} cloud={cloud} onDraft={setShareDraft} hidden={dirty} />
       {dirty ? <small>{t('settings.saveFirst')}</small> : <>
-        <ShareBackup data={data} cloud={cloud} />
         <DeviceSetup data={data} vault={session.vault} cloud={cloud} />
         <Backup data={data} commit={commit} close={close} />
         <small>{t('settings.backupHint')}</small>
@@ -484,7 +492,7 @@ export function Settings({ data, cloud, contract, session, commit, updatePasskey
       </details>
     </Panel>
     </div>
-    <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={dirty} showNews={showNews} />
+    <AppUpdates updates={updates} updateApp={updateApp} trusted={trusted} dirty={guard} showNews={showNews} />
     </div>
     <div className="settingsActions" ref={actionsRef} />
     {leave && <Confirm action={t('settings.discard')} message={t('settings.discardHint')}

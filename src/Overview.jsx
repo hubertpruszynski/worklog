@@ -89,7 +89,7 @@ function MonthlyHours({ rows }) {
 
 export function Overview({ data, today, select, commit, close, available, refresh, sync, plan, go, term, recap }) {
   const { t, tabLabel, errorText, monthName, timestamp, compact, balance } = useLanguage()
-  const [tab, setTab] = useState(recap ? 'Recap' : term != null ? 'Worklogs' : 'Overview')
+  const [selection, setTab] = useState(recap ? 'Recap' : term != null ? 'Worklogs' : 'Overview')
   const [details, setDetails] = useState({})
   const [year, setYear] = useState(recap ?? Number(data.month.slice(0, 4)))
   const finished = year < Number(today.slice(0, 4))
@@ -113,6 +113,7 @@ export function Overview({ data, today, select, commit, close, available, refres
   const finance = income(data, rows, today)
   const tabs = ['Overview', 'Months', 'Patterns', 'Leave', 'Projects', 'Worklogs',
     ...(finance.months.length ? ['Finance'] : []), ...(finished ? ['Recap'] : [])]
+  const tab = tabs.includes(selection) ? selection : 'Overview'
   const current = today.slice(0, 7)
   const elapsed = rows.filter(r => r.month <= current)
   const outdated = elapsed.filter(r => r.stale).length

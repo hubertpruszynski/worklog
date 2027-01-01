@@ -20,12 +20,12 @@ function Transfer({ data, year, commit }) {
   if (saved) return <p role="status">{t('year.transferred', { next, count: existing?.days ?? draft.days })}</p>
   function preview({ days, base, deadline }) {
     transferLeave(data, year, +days, +base, deadline)
-    setDraft({ days: +days, base: +base, deadline })
+    setDraft({ days: +days, base: +base, deadline, limit: data.allowances?.[next], existing })
   }
   async function apply() {
     await commit(current => {
-      if (current.allowances?.[next] !== data.allowances?.[next] || current.carryover?.[next]?.days !== existing?.days ||
-          current.carryover?.[next]?.deadline !== existing?.deadline)
+      if (current.allowances?.[next] !== draft.limit || current.carryover?.[next]?.days !== draft.existing?.days ||
+          current.carryover?.[next]?.deadline !== draft.existing?.deadline)
         throw Object.assign(new Error(), { key: 'year.limitChanged', params: {} })
       return transferLeave(current, year, draft.days, draft.base, draft.deadline)
     })

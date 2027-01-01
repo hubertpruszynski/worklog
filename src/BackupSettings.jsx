@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 import { localDay } from './month.js'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { QRCodeSVG } from 'qrcode.react'
-import { Form, Icon, downloadFile } from './ui.jsx'
+import { checkRepeat, Form, Icon, downloadFile } from './ui.jsx'
 import { backup, restore } from './backup.js'
 import { deviceLink, setupLifetime } from './device.js'
 
@@ -57,7 +57,7 @@ export function Backup({ data, commit, close }) {
   const [preview, setPreview] = useState(null)
   async function submit({ file, password, repeat }) {
     if (!importing) {
-      if (password !== repeat) throw Object.assign(new Error(), { key: 'backup.passwordMismatch', params: {} })
+      checkRepeat(password, repeat, 'backup.passwordMismatch')
       downloadFile(`worklog-${localDay()}.backup`, await backup(data, password))
       await commit({ lastBackup: Date.now() })
       return

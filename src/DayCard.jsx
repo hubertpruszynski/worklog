@@ -145,15 +145,24 @@ function Daylight({ info }) {
   </section>
 }
 
-export function PersonalDates({ dates = [], save, date }) {
+export function PersonalDates({ dates = [], save, date, onDraft }) {
   const { t, errorText, personalType, spanLabel } = useLanguage()
-  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
+  function edit(changes) {
+    const next = { ...draft, ...changes }
+    setDraft(next)
+    onDraft(!!next.title || next.type !== 'Birthday' || next.start !== next.original)
+  }
+  function finish() {
+    setDraft(null)
+    onDraft(false)
+  }
   async function add({ title, type, start }) {
     if (!title.trim()) throw { key: 'almanac.nameRequired', field: 'title' }
     await save(current => ({ personalDates: [...(current.personalDates ?? []),
       { id: crypto.randomUUID(), title: title.trim(), type, date: start }] }))
-    setEditing(false)
+    finish()
   }
   return <details className="personal" name="app-options">
     <summary>{t('almanac.private')} {dates.length > 0 && `(${dates.length})`} <Icon name="right" /></summary>
@@ -166,12 +175,12 @@ export function PersonalDates({ dates = [], save, date }) {
       </Confirm>
     </div>)}
     {error && <small role="alert">{errorText(error)}</small>}
-    {editing ? <Form action={t('almanac.save')} submit={add} secondary={<Button type="button" onClick={() => setEditing(false)}>{t('common.cancel')}</Button>}>
+    {draft ? <Form action={t('almanac.save')} submit={add} secondary={<Button type="button" onClick={finish}>{t('common.cancel')}</Button>}>
       <small>{t('almanac.saved')}</small>
-      <label>{t('almanac.name')}<Input name="title" maxLength="80" required /></label>
-      <label>{t('almanac.occasion')}<NativeSelect name="type"><option value="Birthday">{t('dates.birthday')}</option><option value="Anniversary">{t('dates.anniversary')}</option></NativeSelect></label>
-      <label>{t('almanac.original')}<DatePicker name="start" defaultValue={date} min="0001-01-01" /></label>
-    </Form> : <Button onClick={() => setEditing(true)}>{t('almanac.add')}</Button>}
+      <label>{t('almanac.name')}<Input name="title" maxLength="80" required value={draft.title} onChange={e => edit({ title: e.target.value })} /></label>
+      <label>{t('almanac.occasion')}<NativeSelect name="type" value={draft.type} onChange={e => edit({ type: e.target.value })}><option value="Birthday">{t('dates.birthday')}</option><option value="Anniversary">{t('dates.anniversary')}</option></NativeSelect></label>
+      <label>{t('almanac.original')}<DatePicker name="start" value={draft.start} min="0001-01-01" onValueChange={start => edit({ start })} /></label>
+    </Form> : <Button onClick={() => setDraft({ title: '', type: 'Birthday', start: date, original: date })}>{t('almanac.add')}</Button>}
   </details>
 }
 

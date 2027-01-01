@@ -51,7 +51,7 @@
     "one": "You still have {count} carried day to plan by {deadline}.",
     "other": "You still have {count} carried days to plan by {deadline}."
   },
-  "total": { "one": "{count} day off · {paid} to book", "other": "{count} days off · {paid} to book" },
+  "total": { "one": "{count} day off · {toBook} to book", "other": "{count} days off · {toBook} to book" },
   "available": "{count} available",
   "reserved": "{count} in reserve",
   "draft": "Local draft",
@@ -128,6 +128,8 @@
   "agreeFirst": "Agree your day off first. The longest breaks in the same month appear first.",
   "noSaturdays": "No holidays fall on a Saturday this year. Choose another year to check its dates.",
   "booked": "Booked: {date}",
+  "saturdayPlan": "Planned: {date}",
+  "saturdayPlans": "{count} planned",
   "past": "Past · not linked",
   "chooseDay": "Choose a day off",
   "datesChanged": "Your calendar changed. Review these dates again.",

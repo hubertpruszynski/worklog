@@ -107,5 +107,5 @@
   "sun": "Słońce",
   "missing": "Okresy z niepełnymi danymi lub bez danych: {count}.",
   "hint": "Dane szacunkowe z tych samych dni w poprzednich latach. Średnie dzienne temperatury w °C i liczba godzin ze słońcem. Dni z opadami to dni, w które spadł co najmniej 1 mm deszczu lub śniegu.",
-  "past": "Pogoda w poprzednich latach"
+  "past": "Historia pogody"
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addToPlan, annualPlan, applyYear, bookDates, bookSaturday, calendarEvent, carriedLeave, extendBreaks, longWeekends, movedBreak, plannedDates, planLeave, planRange, resumeDraft, saturdayHolidays, saturdayOptions, savedBreak, selectedBreaks, yearPlans } from '../src/planner.js'
+import { addToPlan, annualPlan, applyYear, bookDates, bookSaturday, calendarEvent, carriedLeave, extendBreaks, longWeekends, movedBreak, plannedDates, planLeave, planRange, resumeDraft, saturdayHolidays, saturdayOptions, saturdaySchedule, savedBreak, selectedBreaks, yearPlans } from '../src/planner.js'
 import { regions, winterBreak } from '../src/holidays.js'
 import { leaveBalance, rangePreview, report, undoCalendar } from '../src/month.js'
 import { dateTone, weekendHints } from '../src/plannerLabels.js'
@@ -110,6 +110,22 @@ test('Saturday swaps replace tentative leave, cannot be reused, and free weekend
   const booked = applyYear(data, today, 2026, data.yearPlans[2026], true)
   assert.deepEqual(booked.marks, { [date]: `sat:${holiday}` })
   assert.deepEqual(undoCalendar({ ...data, ...booked }).yearPlans, data.yearPlans)
+})
+
+test('a December holiday distinguishes a January plan from a booking, an unavailable day and an expired choice', () => {
+  const today = '2026-12-30', date = '2027-01-04', holiday = '2026-12-26'
+  const { yearPlans } = addToPlan({ marks: {} }, date, date, today, holiday)
+  const schedule = (marks, asOf = today) => saturdaySchedule(marks, yearPlans, 2026, asOf)
+  const [august, december] = schedule({})
+  assert.ok(august.expired)
+  assert.equal(december.planned, date)
+  assert.equal(december.taken, undefined)
+  assert.equal(schedule({ [date]: 'work' })[1].planned, undefined)
+  const replacement = schedule({ '2027-01-05': `sat:${holiday}` })[1]
+  assert.equal(replacement.taken, '2027-01-05')
+  assert.equal(replacement.planned, undefined)
+  assert.equal(schedule({}, '2027-02-01')[1].planned, undefined)
+  assert.ok(schedule({}, '2027-02-01')[1].expired)
 })
 
 test('only Saturday holidays qualify; prioritize the same month, including dates before the holiday', () => {

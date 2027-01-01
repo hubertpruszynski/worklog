@@ -62,6 +62,12 @@ export function weeks(days, today) {
   return result
 }
 
+export function weekStatus(week, monthMet) {
+  if (!week.required && !week.total) return 'off'
+  if (week.balance >= 0) return 'met'
+  return monthMet ? 'covered' : 'short'
+}
+
 export function annualLeave(marks, year, today) {
   const groups = { used: [], planned: [], unpaid: [], lieu: [], saturday: [] }
   for (const date of Object.keys(marks).sort()) {

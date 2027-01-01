@@ -54,10 +54,10 @@
     "other": "Do {deadline} zaplanuj jeszcze {count} dnia zaległego urlopu."
   },
   "total": {
-    "one": "{count} dzień wolny · Do wpisania: {paid}",
-    "few": "{count} dni wolne · Do wpisania: {paid}",
-    "many": "{count} dni wolnych · Do wpisania: {paid}",
-    "other": "{count} dnia wolnego · Do wpisania: {paid}"
+    "one": "{count} dzień wolny · Do wpisania: {toBook}",
+    "few": "{count} dni wolne · Do wpisania: {toBook}",
+    "many": "{count} dni wolnych · Do wpisania: {toBook}",
+    "other": "{count} dnia wolnego · Do wpisania: {toBook}"
   },
   "available": "Dostępne: {count}",
   "reserved": "W rezerwie: {count}",
@@ -155,6 +155,8 @@
   "agreeFirst": "Najpierw uzgodnij dzień wolny. Na początku listy są najdłuższe przerwy w tym samym miesiącu.",
   "noSaturdays": "W tym roku żadne święto nie wypada w sobotę. Wybierz inny rok, aby sprawdzić terminy.",
   "booked": "Wpisano: {date}",
+  "saturdayPlan": "W planie: {date}",
+  "saturdayPlans": "W planie: {count}",
   "past": "Termin minął · bez przypisanego dnia",
   "chooseDay": "Wybierz dzień wolny",
   "datesChanged": "Kalendarz się zmienił. Sprawdź ponownie te daty.",

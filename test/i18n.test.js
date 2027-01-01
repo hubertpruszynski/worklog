@@ -66,7 +66,7 @@ test('dynamic labels cover every domain in every language', () => {
       stepReview stepReport stepInvoice stepEmail continueReport continueInvoice continueEmail`,
     calendar: `missing overtime leave weekend duplicates holidayHint holidayHintDescription weekendHint weekendHintDescription
       schoolDay schoolDayDescription previewLeave previewLeaveDescription plannedDay plannedDayDescription confirmedOff confirmedOffDescription`,
-    common: `required invalid minimum maximum minLength email url tabProfile tabJira tabInvoicing tabCalendar tabDaycard
+    common: `required requiredCheckbox invalid minimum maximum minLength email url tabProfile tabJira tabInvoicing tabCalendar tabDaycard
       tabReminders tabBackupsync tabHelp tabYearplan tabFinddates tabLongweekends tabSaturdays tabDay tabSky tabWeather
       tabExplore tabOverview tabPatterns tabFinance tabRecap tabWorklogs tabLeave tabProjects tabMonths tabSummary tabBreakdown`,
     dates: `${markKinds.join(' ')} auto extra off upcoming complete short missing today onLeave newYear labour constitution

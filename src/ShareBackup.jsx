@@ -4,16 +4,17 @@ import { useEffect, useState } from 'react'
 import { changedSettings, deviceWarning, differences, listDevices, revokeDevice, versionLimit } from './share.js'
 import { localDay } from './month.js'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Confirm, Form, Icon } from './ui.jsx'
+import { checkRepeat, Confirm, Form, Icon } from './ui.jsx'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
 
-function Connect({ cloud }) {
+function Connect({ cloud, onDraft }) {
   const { t } = useLanguage()
+  useEffect(() => () => onDraft(false), [onDraft])
   function connect({ project, apiKey, password, repeat }) {
-    if (password !== repeat) throw Object.assign(new Error(), { key: 'backup.shareMismatch', params: {} })
+    checkRepeat(password, repeat, 'backup.shareMismatch')
     return cloud.run({ config: { project: project.trim(), apiKey: apiKey.trim(), password } })
   }
-  return <details>
+  return <details onInput={({ target }) => onDraft([...target.form.elements].some(field => field.value))}>
     <summary>{t('backup.setupShare')} <Icon name="right" /></summary>
     <Form id="connectShare" submit={connect} action={t('backup.connect')}>
       <small>{t('backup.connectHelp')}</small>
@@ -105,12 +106,12 @@ function Devices({ data }) {
   </>
 }
 
-export function ShareBackup({ data, cloud }) {
+export function ShareBackup({ data, cloud, onDraft, hidden }) {
   const { t, timestamp, errorText, shareChange, deviceName } = useLanguage()
   const [showDevices, setShowDevices] = useState(false)
   const { share } = data
   const { busy, conflict, error, warning, versions, version, config, run } = cloud
-  return <div className="shareBackup">
+  return <div className="shareBackup" hidden={hidden}>
     <div className="row shareHeading">
       <h3>{t('backup.shareSync')}</h3>
       {share && <Button disabled={busy} onClick={() => run()}>{t('backup.syncNow')}</Button>}
@@ -125,7 +126,7 @@ export function ShareBackup({ data, cloud }) {
       {showDevices && <Devices data={data} />}
     </details>}
     {version && <VersionChoice key={version.id} data={data} cloud={cloud} />}
-    {!share && !version && <Connect cloud={cloud} />}
+    {!share && !version && <Connect cloud={cloud} onDraft={onDraft} />}
     {(share || conflict) && <>
       <details key={conflict ? 'review' : 'history'} open={conflict && cloud.heads?.length > 1}>
         <summary>{t('backup.history')} <small>{versions?.length ?? ''}</small><Icon name="right" /></summary>

@@ -1,4 +1,12 @@
 {
+  "plannerChoicesTitle": "Keep your leave dates",
+  "plannerChoicesText": "The planner remembers your long weekend when you switch tabs. A plan with just a day off for a Saturday holiday now keeps that date, even in the next year.",
+  "protectedSettingsTitle": "Keep your settings drafts",
+  "protectedSettingsText": "Switching back to B2B restores the rate you typed. Editing a Jira token keeps the expiry date you chose. Save and Discard stay accessible on short screens.",
+  "tabConflictsTitle": "Safer edits across tabs",
+  "tabConflictsText": "If another tab changes the same dates or the next year’s allowance, Worklog asks you to review the change. Undo in a notification can no longer undo a newer edit.",
+  "stableTotalsTitle": "Consistent hours and balances",
+  "stableTotalsText": "The calendar and Summary now agree when a week has no required hours. Jira sync counts each worklog once and stops if the total changes while loading pages.",
   "todayFocusTitle": "Jump to today with T",
   "todayFocusText": "Press T in the calendar, then use the arrow keys to move from today or Enter to open today’s details in full screen.",
   "calendarPanTitle": "Scroll across the week",

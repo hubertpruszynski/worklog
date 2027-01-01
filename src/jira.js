@@ -225,11 +225,13 @@ export async function worklogs(request, accountId, month, extra, progress) {
   const queue = issues.entries()
   async function worker() {
     for (const [key, summary] of queue) {
-      let startAt = 0
+      let startAt = 0, total
       while (true) {
         const query = new URLSearchParams({ startAt, maxResults: 100, startedAfter: Date.parse(from), startedBefore: Date.parse(until) })
         const page = await request(`issue/${encodeURIComponent(key)}/worklog?${query}`)
-        if (!Array.isArray(page?.worklogs) || !Number.isInteger(page.total) || page.startAt !== startAt) throw problem('incomplete')
+        if (!Array.isArray(page?.worklogs) || !Number.isSafeInteger(page.total) || page.startAt !== startAt ||
+            startAt + page.worklogs.length > page.total || (startAt && page.total !== total)) throw problem('incomplete')
+        total = page.total
         for (const log of page.worklogs) {
           if (!log.author?.accountId) throw problem('incomplete')
           if (log.author.accountId !== accountId) continue
@@ -237,11 +239,12 @@ export async function worklogs(request, accountId, month, extra, progress) {
           if (!Number.isFinite(time) || !log.id || !Number.isSafeInteger(log.timeSpentSeconds) || log.timeSpentSeconds < 0) throw problem('incomplete')
           const date = localDay(time)
           if (!date.startsWith(month)) continue
-          const previous = entries.get(log.id)
+          const id = String(log.id)
+          const previous = entries.get(id)
           if (previous && (previous.key !== key || previous.time !== time || previous.seconds !== log.timeSpentSeconds)) {
             throw problem('sync')
           }
-          entries.set(log.id, { id: String(log.id), date, time, key, summary, seconds: log.timeSpentSeconds,
+          entries.set(id, { id, date, time, key, summary, seconds: log.timeSpentSeconds,
             updated: log.updated, comment: commentText(log.comment).trim() })
         }
         startAt += page.worklogs.length

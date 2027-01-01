@@ -197,12 +197,33 @@ export function InvoiceIssued({ data, commit, issueDate, changedInvoice = false 
   </>
 }
 
-export function ReminderSettings({ enabled, commit, hours = false, personal = false, leave = false }) {
-  const { t, errorText } = useLanguage()
+export function ReminderSettings({ data, contract, commit }) {
+  const { t } = useLanguage()
   const [permission, setPermission] = useState(window.Notification?.permission)
+  useEffect(() => {
+    const refresh = () => setPermission(window.Notification?.permission)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  const blocked = !permission || permission === 'denied'
+  const settings = { invoice: 'reminders', hours: 'hoursReminders', leave: 'leaveReminders', personal: 'personalReminders' }
+  return <>
+    {blocked && <small role="status" tabIndex={-1}>{t(permission ? 'notifications.blocked' : 'notifications.unsupported')}</small>}
+    {Object.entries(settings).map(([kind, key]) =>
+      (kind !== 'invoice' || contract.type === 'B2B' || data.reminders) &&
+      <Reminder key={kind} kind={kind} enabled={data[key]} permission={permission} setPermission={setPermission}
+        blocked={blocked} save={value => commit({ [key]: value })} />)}
+  </>
+}
+
+function Reminder({ kind, enabled, permission, setPermission, blocked, save }) {
+  const { t, errorText } = useLanguage()
   const [error, setError] = useState('')
-  const on = !!enabled && window.Notification?.permission === 'granted'
-  const kind = leave ? 'leave' : personal ? 'personal' : hours ? 'hours' : 'invoice'
+  const on = !!enabled && permission === 'granted'
   const title = t(`notifications.${kind}Settings`)
   async function toggle() {
     setError('')
@@ -212,7 +233,7 @@ export function ReminderSettings({ enabled, commit, hours = false, personal = fa
         setPermission(result)
         if (result !== 'granted') return
       }
-      await commit({ [leave ? 'leaveReminders' : personal ? 'personalReminders' : hours ? 'hoursReminders' : 'reminders']: !on })
+      await save(!on)
     } catch (e) { setError(e) }
   }
   return <section className="preference reminders">
@@ -220,9 +241,7 @@ export function ReminderSettings({ enabled, commit, hours = false, personal = fa
       <b>{title}</b>
       <small>{t(`notifications.${kind}Schedule`)}</small>
     </div>
-    {!permission ? <small>{t('notifications.unsupported')}</small>
-      : permission === 'denied' ? <small>{t('notifications.blocked')}</small>
-        : <Switch aria-label={title} checked={on} onCheckedChange={toggle} />}
+    {!blocked && <Switch aria-label={title} checked={on} onCheckedChange={toggle} />}
     <p role="alert">{errorText(error)}</p>
   </section>
 }
