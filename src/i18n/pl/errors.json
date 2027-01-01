@@ -1,4 +1,5 @@
 {
+  "restoreChanged": "Po otwarciu podglądu dane się zmieniły. Niczego nie zastąpiono. Anuluj i ponownie otwórz podgląd pliku.",
   "https": "Otwórz Worklog przez HTTPS lub na localhost.",
   "storage": "Zezwól przeglądarce na zapisywanie danych tej witryny, aby korzystać z Worklog.",
   "session": "Nie udało się zaktualizować zapisanej sesji. Sprawdź pamięć przeglądarki.",

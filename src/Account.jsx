@@ -65,6 +65,11 @@ export function Gate({ records, open, reset, link, receive, discard }) {
   const [index, setIndex] = useState(link ? -1 : 0)
   const [error, setError] = useState('')
   const [verifying, setVerifying] = useState(false)
+  const gate = useRef(null)
+  useLayoutEffect(() => {
+    gate.current = new AbortController()
+    return () => gate.current.abort()
+  }, [])
   async function verify() {
     setVerifying(true)
     setError('')
@@ -73,13 +78,15 @@ export function Gate({ records, open, reset, link, receive, discard }) {
     finally { setVerifying(false) }
   }
   async function enter(session, trusted) {
+    if (gate.current.signal.aborted) return
     if (trusted) {
       try { await remember(session.vault) }
       catch {
-        return open({ ...session, trusted: false, rememberFailed: true })
+        if (!gate.current.signal.aborted) open({ ...session, trusted: false, rememberFailed: true })
+        return
       }
     }
-    open({ ...session, trusted: !!trusted })
+    if (!gate.current.signal.aborted) open({ ...session, trusted: !!trusted })
   }
   async function connect(fields) {
     const { address, password, repeat } = fields
@@ -87,8 +94,11 @@ export function Gate({ records, open, reset, link, receive, discard }) {
     if (!token) throw Object.assign(new Error(), { key: 'settings.tokenRequired', params: {}, field: 'token' })
     const contract = parseContract(fields)
     checkRepeat(password, repeat, 'settings.mismatch')
-    const me = await checkCredentials(address, token, new AbortController().signal)
+    const { signal } = gate.current
+    const me = await checkCredentials(address, token, signal)
+    signal.throwIfAborted()
     const vault = await createVault(me.accountId, password, 1 + Math.max(0, ...records.map(r => r.number)))
+    signal.throwIfAborted()
     const month = localDay().slice(0, 7)
     const data = {
       accountId: me.accountId, address, token, name: me.displayName, month, invoiceStart: month, language: newProfileLanguage,
@@ -121,7 +131,7 @@ export function Gate({ records, open, reset, link, receive, discard }) {
       </div>}
     </div>
     <div className="paper">
-      {setup ? <Form key="setup" id="setup" submit={connect} action={t('settings.connect')}
+      {setup ? <Form key="setup" id="setup" lockFields submit={connect} action={t('settings.connect')}
         secondary={records.length > 0 && <Button type="button" className="plain" onClick={() => setSetup(false)}>{t('settings.backToUnlock')}</Button>}>
         <Credentials />
         <Contract />
@@ -129,7 +139,7 @@ export function Gate({ records, open, reset, link, receive, discard }) {
         <label>{t('settings.repeat')}<Input type="password" name="repeat" required autoComplete="new-password" /></label>
         <small>{t('settings.passwordHint')}</small>
         <KeepSignedIn />
-      </Form> : <Form key="unlock" id="unlock" submit={login} action={t('settings.unlock')} secondary={<>
+      </Form> : <Form key="unlock" id="unlock" lockFields submit={login} action={t('settings.unlock')} secondary={<>
         {link ? <Button type="button" onClick={() => { discard(); setIndex(0); setSetup(!records.length) }}>{t('settings.cancelSetup')}</Button> :
           <Button type="button" onClick={() => setSetup(true)}>{t('settings.anotherAccount')}</Button>}
         {index >= 0 && <DeleteProfile record={records[index]} reset={reset} setError={setError} />}

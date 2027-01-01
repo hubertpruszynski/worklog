@@ -1,4 +1,12 @@
 {
+  "saferRestoreTitle": "Bezpieczniejsze logowanie i przywracanie danych",
+  "saferRestoreText": "Wyjście z konfiguracji przerywa sprawdzanie połączenia z Jirą. Jeśli po otwarciu podglądu kopii dane zmienią się w innej karcie, aplikacja zatrzyma przywracanie i poprosi o ponowne sprawdzenie kopii.",
+  "preciseDayTitle": "Sekundy w podsumowaniu dnia",
+  "preciseDayText": "Gdy suma nie jest pełną liczbą minut, szczegóły dnia pokazują też sekundy. W kalendarzu zamiast 00:00 zobaczysz na przykład 30 s.",
+  "freshInboxTitle": "Aktualne powiadomienia i ustawienia",
+  "freshInboxText": "„Oznacz wszystkie jako przeczytane” obejmuje też nowe przypomnienia widoczne na ekranie. Po synchronizacji Share ustawienia odświeżają się, jeśli nie masz niezapisanych zmian.",
+  "readableTabsTitle": "Więcej miejsca na większy tekst",
+  "readableTabsText": "Zakładki karty dnia i Bilansu mieszczą się w kilku wierszach. Historię pogody przewiniesz bez przesuwania całego okna. W ciemnym motywie lepiej widać odnośnik do podsumowania roku.",
   "plannerChoicesTitle": "Planer pamięta wybrane dni",
   "plannerChoicesText": "Po zmianie zakładki wrócisz do wybranego długiego weekendu. Plan z samym odbiorem za sobotę zachowuje termin, także w następnym roku.",
   "protectedSettingsTitle": "Ustawienia zachowują wpisane wartości",

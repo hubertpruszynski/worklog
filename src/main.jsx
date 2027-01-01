@@ -363,8 +363,10 @@ function Dashboard({ session, updates, reset, worklog }) {
   const items = noticeList(active, data.inbox, today)
   const notices = JSON.stringify(items)
   useEffect(() => {
-    if (JSON.stringify(data.inbox ?? []) !== notices) commit({ inbox: items }).catch(e => setError(e))
-  }, [notices, commit])
+    if (JSON.stringify(data.inbox ?? []) !== notices) {
+      commit(current => current.inbox === data.inbox ? { inbox: items } : {}).catch(e => setError(e))
+    }
+  }, [notices, data.inbox, commit])
   function openNotice(n) {
     if (n.month) select(n.month, true)
     else if (n.view) setDialog(n)

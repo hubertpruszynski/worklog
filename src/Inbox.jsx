@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from './ui.jsx'
 import { shift } from './month.js'
 import { useLanguage } from './i18n/LanguageProvider.jsx'
-import { noticeText } from './notices.js'
+import { noticeText, updateNotices } from './notices.js'
 
 export function Inbox({ items, today, close, commit, open }) {
   const language = useLanguage()
@@ -12,7 +12,7 @@ export function Inbox({ items, today, close, commit, open }) {
   const [error, setError] = useState('')
   async function update(item, patch, follow = false) {
     try {
-      await commit(current => ({ inbox: (current.inbox ?? items).map(n => item && n.id !== item.id ? n : { ...n, ...patch }) }))
+      await commit(current => ({ inbox: updateNotices(items, current.inbox, item, patch, today) }))
       if (follow) open(item)
     } catch (e) { setError(e) }
   }

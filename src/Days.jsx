@@ -97,7 +97,7 @@ function Day({ day, known, monthMet, today, selected, select, edit, match, schoo
       {!target && !warning && status !== 'extra' && (kind || holiday) && <Icon name="calendar" />}
     </span>
     <span className="dayNote">{caption()}</span>
-    <strong>{known ? duration(seconds) : '—'}</strong>
+    <strong>{!known ? '—' : seconds > 0 && seconds < 60 ? `${seconds} s` : duration(seconds - seconds % 60)}</strong>
   </Button>
 }
 

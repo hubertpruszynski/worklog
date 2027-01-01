@@ -7,6 +7,8 @@ import { useLanguage } from './i18n/LanguageProvider.jsx'
 import { QRCodeSVG } from 'qrcode.react'
 import { checkRepeat, Form, Icon, downloadFile } from './ui.jsx'
 import { backup, restore } from './backup.js'
+import { profileState, totalsState } from './share.js'
+import { problem } from './problem.js'
 import { deviceLink, setupLifetime } from './device.js'
 
 // Keep each QR module a whole number of pixels wide for camera readers.
@@ -54,7 +56,8 @@ export function DeviceSetup({ data, vault, cloud }) {
 export function Backup({ data, commit, close }) {
   const { t, timestamp, monthName } = useLanguage()
   const [importing, setImporting] = useState(false)
-  const [preview, setPreview] = useState(null)
+  const [review, setReview] = useState(null)
+  const preview = review?.saved
   async function submit({ file, password, repeat }) {
     if (!importing) {
       checkRepeat(password, repeat, 'backup.passwordMismatch')
@@ -63,17 +66,23 @@ export function Backup({ data, commit, close }) {
       return
     }
     const saved = await restore(file, password, data.accountId)
-    setPreview(saved)
+    setReview({ saved, profile: profileState(data), totals: totalsState(data.history), hideAmounts: !!data.hideAmounts })
   }
   async function replace() {
-    await commit({ ...preview, snapshot: null, cache: [], undo: null, edits: [] })
+    await commit(current => {
+      if (profileState(current) !== review.profile || totalsState(current.history) !== review.totals ||
+          !!current.hideAmounts !== review.hideAmounts) {
+        throw problem('restoreChanged')
+      }
+      return { ...preview, snapshot: null, cache: [], undo: null, edits: [] }
+    })
     close()
   }
   return <details>
     <summary>{t('backup.file')} <Icon name="right" /></summary>
     <small>{t('backup.fileHelp', { time: data.lastBackup ? timestamp(data.lastBackup) : t('backup.never') })}</small>
-    <label className="issued"><Checkbox checked={importing} onCheckedChange={checked => { setImporting(checked); setPreview(null) }} />{t('backup.import')}</label>
-      {preview ? <Form id="restore" submit={replace} action={t('backup.replace')} secondary={<Button type="button" onClick={() => setPreview(null)}>{t('common.cancel')}</Button>}>
+    <label className="issued"><Checkbox checked={importing} onCheckedChange={checked => { setImporting(checked); setReview(null) }} />{t('backup.import')}</label>
+      {preview ? <Form id="restore" submit={replace} action={t('backup.replace')} secondary={<Button type="button" onClick={() => setReview(null)}>{t('common.cancel')}</Button>}>
         <p><b>{preview.name}</b> · {monthName(preview.month)}</p>
         <p>{[
           t('backup.months', { count: Object.keys(preview.history).length }),

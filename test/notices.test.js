@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { leaveNotices, noticeList, noticeText, snoozed } from '../src/notices.js'
+import { leaveNotices, noticeList, noticeText, snoozed, updateNotices } from '../src/notices.js'
 import { translator } from '../src/i18n/messages.js'
 
 function language(code) {
@@ -38,6 +38,18 @@ test('snooze survives refresh, wakes unread tomorrow and reopens after a resolve
   const done = noticeList([], awake, '2027-01-01')
   assert.ok(done[0].resolved && done[0].read)
   assert.deepEqual(noticeList(active, done, '2027-01-02'), [{ ...active[0], created: '2027-01-02', read: false }])
+})
+
+test('mark all includes unsaved reminders and leaves later arrivals unread', () => {
+  const today = '2026-12-30'
+  const leave = leaveNotices({ marks: {} }, today)
+  const hours = { id: 'hours:2026-12', type: 'hours' }
+  const next = { id: 'backup', type: 'backup' }
+  const shown = noticeList([...leave, hours], [], today)
+  const saved = noticeList([...leave, next], [], today)
+  const updated = updateNotices(shown, saved, null, { read: true }, today)
+  const reopened = noticeList([...leave, hours, next], updated, today)
+  assert.deepEqual(reopened.filter(n => !n.read).map(n => n.id), [next.id])
 })
 
 test('switching languages relabels active and resolved legacy notices without changing inbox state', () => {

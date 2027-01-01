@@ -92,7 +92,14 @@ function validInvoiceUrl({ invoiceUrl }) {
 
 export function Preferences({ data, tab, setTab, dirty, setDraft, savePreferences, commit, close, stop, setError, actionsRef, children }) {
   const { t } = useLanguage()
-  const [original] = useState(() => preferences(data))
+  const [baseline, setBaseline] = useState(() => ({ original: preferences(data), revision: 0 }))
+  const { original, revision } = baseline
+  if (!dirty) {
+    const latest = preferences(data)
+    if (JSON.stringify(latest) !== JSON.stringify(original)) {
+      setBaseline({ original: latest, revision: revision + 1 })
+    }
+  }
   const { contract, month } = original
   const year = month.slice(0, 4)
   const container = useRef(null)
@@ -150,7 +157,7 @@ export function Preferences({ data, tab, setTab, dirty, setDraft, savePreference
     close()
   }
   return <div ref={container} hidden={!['Profile', 'Jira', 'Invoicing'].includes(tab)} onChange={markEdited} onInvalidCapture={showInvalid}>
-    <Form id="preferences" submit={update} action={dirty && data.month === month ? t('settings.save') : null}
+    <Form key={revision} id="preferences" submit={update} action={dirty && data.month === month ? t('settings.save') : null}
       actionsRef={actionsRef} secondary={children}>
       <Panel name="Profile" active={tab}>
         <LanguageSwitch />

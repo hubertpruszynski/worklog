@@ -421,6 +421,12 @@ try {
   assert.notEqual(await page.innerText('.inboxItem'), english)
   await switchTo('en')
   assert.equal(await page.innerText('.inboxItem'), english)
+  await page.click('[data-view=inbox] .filters button.plain')
+  await page.waitForSelector('.inboxItem[data-unread=true]', { state: 'detached' })
+  await page.click('#close')
+  await page.click('#bell')
+  await page.waitForSelector('.inboxItem')
+  assert.ok((await unread()).every(value => value === 'false'))
   await page.click('#close')
 
   await page.click('#settings')
@@ -431,6 +437,8 @@ try {
   await switchTo('pl')
   await page.waitForSelector('.cityResult:has-text("Warszawa")')
   assert.equal(await page.inputValue('[name=city]'), 'Wars')
+  await page.click('.cityResult')
+  await page.waitForSelector('.cityTools')
   const rows = await page.locator('.settingsLayout [role=tab]').evaluateAll(tabs => tabs.map(tab => tab.offsetTop))
   assert.equal(new Set(rows.slice(1).map((top, i) => top - rows[i])).size, 1, 'Settings rows should be evenly spaced in Polish')
 
@@ -578,6 +586,10 @@ try {
   await page.click('#tab-Invoicing')
   assert.equal(await page.inputValue('#preferences [name=type]'), 'UoP')
   await page.click('#tab-Profile')
+  await second.click('#settings')
+  await second.fill('#preferences [name=name]', 'Updated elsewhere')
+  await second.click('.settingsActions button.primary')
+  await page.waitForFunction(() => document.querySelector('#preferences [name=name]').value === 'Updated elsewhere')
   await name.fill('Landscape draft')
   await page.click('#tab-Help')
   await page.setViewportSize({ width: 844, height: 390 })
@@ -650,6 +662,22 @@ try {
   await page.click('.confirmation .primary')
   await page.waitForSelector('#days.weeks6')
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  async function checkTabLabels(view, count) {
+    const tabs = page.locator(`[data-view=${view}] [role=tab]`)
+    await tabs.first().waitFor()
+    assert.equal(await tabs.count(), count)
+    assert.ok(await tabs.evaluateAll(buttons => buttons.every(button => {
+      const box = button.getBoundingClientRect()
+      const label = document.createRange()
+      label.selectNodeContents(button)
+      const text = label.getBoundingClientRect()
+      return text.left >= box.left && text.right <= box.right && box.right <= innerWidth
+    })),
+    `${view} tab labels must fit at 200%`)
+  }
+  await page.click('.dayCard')
+  await checkTabLabels('dayCard', 3)
+  await page.click('#close')
   await page.click('#title button')
   assert.ok(await page.locator('.yearBars').evaluate(chart => {
     const months = [...chart.children]
@@ -657,8 +685,9 @@ try {
       months.every(month => month.scrollWidth <= month.clientWidth)
   }), 'All twelve month labels should fit at 200% text size')
   await page.click('#close')
-  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   await page.click('.mobileNav button:nth-child(4)')
+  await checkTabLabels('summary', 2)
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
   await page.click('.send .primary')
   await page.click('#download')
   await page.waitForSelector('#gmail')
@@ -727,6 +756,55 @@ try {
   await page.click('#close')
   await page.click('#settings')
   assert.equal(await allowance.inputValue(), '28')
+
+  // A file preview must not grant permission to replace changes made after it opened.
+  await page.locator('.settingsLayout [role=tab]').filter({ hasText: 'Kopie' }).click()
+  const fileBackup = page.locator('details:has(> #backup)')
+  await fileBackup.locator('summary').click()
+  const backupPassword = 'Demo-backup-password'
+  await page.fill('#backup [name=password]', backupPassword)
+  await page.fill('#backup [name=repeat]', backupPassword)
+  const [backup] = await Promise.all([page.waitForEvent('download'), page.click('#backup .primary')])
+  await fileBackup.locator('.issued [role=checkbox]').click()
+  await page.setInputFiles('#backup [name=file]', await backup.path())
+  await page.fill('#backup [name=password]', backupPassword)
+  await page.click('#backup .primary')
+  await page.waitForSelector('#restore')
+  const changedDay = '.day[data-date="2027-01-04"]'
+  await second.click(changedDay)
+  await second.click('#details [data-edit]')
+  await second.selectOption('[name=kind]', 'paid')
+  await second.fill('[name=note]', 'Newer than the file preview')
+  await second.click(saveMark)
+  await page.waitForSelector(`${changedDay} .confirmedOff`, { state: 'attached' })
+  await page.click('#restore .primary')
+  await page.waitForSelector('#restore [role=alert]')
+  await page.click('#close')
+  await page.click(changedDay)
+  await page.waitForSelector('.privateNote:has-text("Newer than the file preview")')
+
+  // Leave setup while Jira is still verifying the account.
+  const setup = await browser.newPage({ locale: 'en-GB' })
+  const pendingIdentity = Promise.withResolvers()
+  await setup.route('**/myself*', route => pendingIdentity.resolve(route))
+  await setup.goto(home)
+  for (const [field, value] of Object.entries({
+    address: 'test@example.org', token: 'demo', password: 'Test-password', repeat: 'Test-password'
+  })) await setup.fill(`#setup [name=${field}]`, value)
+  await setup.selectOption('#setup select', 'UoP')
+  await setup.click('#setup [role=checkbox]')
+  await setup.click('#setup button.primary')
+  const identity = await pendingIdentity.promise
+  assert.ok(await setup.isDisabled('#setup [role=checkbox]'))
+  assert.ok(await setup.isDisabled('#setup [name=token]'))
+  const cancelled = setup.waitForEvent('requestfailed', req => req === identity.request())
+  await setup.click('#recoverDevice')
+  await setup.waitForSelector('#pairDevice')
+  await identity.fulfill({ json: { accountId: 'other', displayName: 'Other profile' } })
+  await cancelled
+  await setup.reload()
+  await setup.waitForSelector('#setup')
+  await setup.close()
 } finally {
   await browser.close()
   await server.close()

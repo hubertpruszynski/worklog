@@ -1,4 +1,5 @@
 {
+  "restoreChanged": "Your data changed after you opened the preview. Nothing was replaced. Cancel and preview the file again.",
   "https": "Open Worklog over HTTPS or localhost.",
   "storage": "Allow site storage in this browser to use Worklog.",
   "session": "Could not update the saved session. Check browser storage.",

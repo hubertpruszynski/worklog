@@ -93,7 +93,7 @@ export function WorklogEditor({ data, date, log, available, close, done }) {
   useEffect(() => () => controller.current?.abort(), [data.token, ready])
   useEffect(() => { reviewHeading.current?.focus() }, [draft])
   const first = `${data.month}-01`
-  const initial = log ? duration(log.seconds).replace(/^0(?=\d)/, '') + (log.seconds % 60 ? `:${String(log.seconds % 60).padStart(2, '0')}` : '') : ''
+  const initial = log ? duration(log.seconds).replace(/^0(?=\d)/, '') : ''
   async function review(fields) {
     controller.current = new AbortController()
     const { signal } = controller.current

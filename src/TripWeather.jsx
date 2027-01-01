@@ -50,9 +50,11 @@ function Archive({ first, last, city }) {
           <div><b>{avg('sun')} {hour}</b>{t('almanac.sunDay')}</div>
           <div><b>{Math.round(rows.reduce((sum, r) => sum + r.wet, 0) / days * 100)}%</b>{t('almanac.wetDays')}</div>
         </div>
-        <table aria-label={t('almanac.byYear')}><thead><tr><th>{t('almanac.year')}</th><th>{t('almanac.high')}</th><th>{t('almanac.low')}</th><th>{t('almanac.wet')}</th><th>{t('almanac.sun')}</th></tr></thead>
-          <tbody>{rows.map(r => <tr key={r.year}><th>{r.year}</th><td>{decimal(r.high)}°</td><td>{decimal(r.low)}°</td>
-            <td>{r.wet}/{r.days}</td><td>{decimal(r.sun)} {hour}</td></tr>)}</tbody></table>
+        <div className="weatherTable" role="region" aria-label={t('almanac.byYear')} tabIndex={0}>
+          <table><thead><tr><th>{t('almanac.year')}</th><th>{t('almanac.high')}</th><th>{t('almanac.low')}</th><th>{t('almanac.wet')}</th><th>{t('almanac.sun')}</th></tr></thead>
+            <tbody>{rows.map(r => <tr key={r.year}><th scope="row">{r.year}</th><td>{decimal(r.high)}°</td><td>{decimal(r.low)}°</td>
+              <td>{r.wet}/{r.days}</td><td>{decimal(r.sun)} {hour}</td></tr>)}</tbody></table>
+        </div>
         {rows.length < years && <small>{t('almanac.missing', { count: years - rows.length })}</small>}
       </>}
     </>}

@@ -1,4 +1,12 @@
 {
+  "saferRestoreTitle": "Safer sign-in and restore",
+  "saferRestoreText": "Leaving setup cancels the Jira check. If another tab changes your data after you preview a backup, Worklog stops the restore so you can review it again.",
+  "preciseDayTitle": "Seconds in daily totals",
+  "preciseDayText": "Day details now show seconds when needed. A 30-second entry appears as 30 s in the calendar instead of 00:00.",
+  "freshInboxTitle": "Up-to-date notifications and settings",
+  "freshInboxText": "Mark all as read includes new reminders already on screen. Settings refresh after Share sync unless you have a draft.",
+  "readableTabsTitle": "More room for larger text",
+  "readableTabsText": "Day card and Summary tabs wrap on narrow screens. You can scroll weather history without moving the whole window. The year recap is easier to see in dark mode.",
   "plannerChoicesTitle": "Keep your leave dates",
   "plannerChoicesText": "The planner remembers your long weekend when you switch tabs. A plan with just a day off for a Saturday holiday now keeps that date, even in the next year.",
   "protectedSettingsTitle": "Keep your settings drafts",

@@ -231,4 +231,5 @@ export function unpaidScenario(result, contract, extra) {
 }
 
 const pad = n => String(n).padStart(2, '0')
-export const duration = seconds => `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}`
+export const duration = seconds => `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}` +
+  (seconds % 60 ? `:${pad(seconds % 60)}` : '')

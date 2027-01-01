@@ -19,7 +19,7 @@ export function Alerts({ data, today, cloud, setDialog, openRecap, go }) {
   return <>
     {otherDevice && <Button className="plain Short" onClick={() => setDialog({ view: 'settings', tab: 'Backup & sync' })}>
       {deviceName(otherDevice.name)} · {warningText(deviceWarning(otherDevice, today), today)}</Button>}
-    {currentMonth.endsWith('-01') && data.recapSeen !== lastYear && <Button className="plain recapLink" onClick={openRecap}>{t('shell.recap', { year: lastYear })}</Button>}
+    {currentMonth.endsWith('-01') && data.recapSeen !== lastYear && <Button className="recapLink" onClick={openRecap}>{t('shell.recap', { year: lastYear })}</Button>}
     {vacation && <Button className="plain" onClick={() => go(vacation.date)}>
       {t(vacation.days === 0 ? 'planner.leaveToday' : vacation.days === 1 ? 'planner.leaveTomorrow' : 'planner.leaveIn', { count: vacation.days })}
     </Button>}

@@ -410,7 +410,7 @@ dialog[data-view=day] { width: min(800px, 94vw); padding-block: 16px 24px }
 }
 body:has(dialog[open]) { overflow: hidden }
 .heading { margin-bottom: 18px }
-.heading h2 { font-size: 1.5rem }
+.heading h2 { font-size: 1.5rem; overflow-wrap: anywhere }
 dialog[data-view=settings] { width: min(878px, 94vw); height: min(668px, 92dvh); padding: 0; overflow: hidden; container: settings / size }
 dialog[data-view=settings][open], [data-view=settings] #content { display: flex; flex-direction: column; min-height: 0 }
 [data-view=settings] #content { flex: 1 }
@@ -472,6 +472,12 @@ dialog[data-view=mark] .heading { position: static; margin-top: 0; padding-top: 
 [role=tablist] { display: flex; width: auto; height: auto; padding: 0; gap: 0; align-items: stretch; justify-content: flex-start; border-radius: 0; border-bottom: 1px solid var(--line); margin: -8px 0 22px }
 [role=tablist] [role=tab] { white-space: normal; height: auto; box-shadow: none; min-width: 0 }
 [role=tablist] button { flex: 1; padding-inline: 8px; color: var(--muted); position: relative }
+:is([data-view=summary], [data-view=dayCard]) [role=tablist] { flex-wrap: wrap }
+:is([data-view=summary], [data-view=dayCard]) [role=tablist] button.plain {
+  flex: 1 0 max-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 [role=tab][aria-selected=true] { color: var(--ink) }
 [role=tab][aria-selected=true]::after { content: ""; position: absolute; inset: auto -1px -2px; height: 3px; background: var(--focus); border-radius: 2px }
 [role=tabpanel] { min-width: 0 }
@@ -531,7 +537,8 @@ button.formula { margin-left: -10px; font: inherit; gap: 4px }
 .reportChanges button.plain { min-height: 36px; justify-self: start; text-decoration: underline; text-underline-offset: 3px }
 .reportChanges > button.plain { padding-left: 0 }
 .review { border: 0; padding: 0 12px }
-.review summary { color: var(--warning) }
+.review summary { color: var(--warning); overflow-wrap: anywhere }
+.review summary span { min-width: 0 }
 .review > div { padding-bottom: 10px; font-size: .9rem }
 .mail { margin-block: 16px }
 pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size: .9rem }
@@ -551,7 +558,7 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
 .closingSteps [aria-current] { color: var(--ink); font-weight: 700 }
 .closingSteps [aria-current] > span { background: var(--ink); color: var(--surface) }
 .closingHeading { justify-content: space-between; margin-bottom: 16px }
-.closingHeading h3 { margin: 0; font-size: 1.12rem; letter-spacing: -.02em; outline: 0 }
+.closingHeading h3 { margin: 0; font-size: 1.12rem; letter-spacing: -.02em; outline: 0; overflow-wrap: anywhere }
 .closingHeading small { font-size: var(--helper-size) }
 #panel-Summary { padding-bottom: 16px }
 .invoiceLink .row { justify-content: space-between; gap: 0 }
@@ -570,7 +577,6 @@ pre { white-space: pre-wrap; line-height: 1.45; font-family: inherit; font-size:
   .closingHeading { gap: 2px 6px }
   .closingHeading h3 { font-size: 1rem }
   .closingHeading small { white-space: nowrap }
-  .closingHeading h3:has(+ small) { max-width: 67% }
   .checklist.reportInfo > div { gap: 0 6px }
   .checklist.reportInfo dd { margin-left: auto }
   .checklist.invoiceFields > div { gap: 0 }
@@ -794,7 +800,7 @@ details + details { border-top: 0 }
 .issue svg { width: 16px }
 .logTime { width: 100%; margin: 12px 0 }
 .logComment { white-space: pre-wrap; max-height: 30dvh; overflow: auto; background: var(--calendar); padding: 12px; border-radius: 8px }
-#editLog fieldset { display: grid; gap: inherit }
+:is(#editLog, #setup, #unlock) fieldset { display: grid; gap: inherit }
 #editLog :is(input, textarea) { max-width: 100% }
 .issuePicker { min-width: 0; overflow-wrap: anywhere }
 .issueOptions { max-height: min(212px, 30dvh); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 8px; margin-top: 4px }
@@ -1080,6 +1086,7 @@ button.openDay { display: none }
 #bell { flex: none; position: relative; width: 44px; padding: 0 }
 #bell b { position: absolute; top: -5px; right: -4px; background: var(--lime); color: var(--brand); font-size: .74rem; min-width: 18px; border-radius: 12px }
 [data-view=inbox] .filters { flex-wrap: wrap; gap: 6px; margin-bottom: 12px }
+[data-view=inbox] .filters button { max-width: 100%; overflow-wrap: anywhere }
 .filters [aria-pressed=true] { background: var(--ink); color: var(--surface) }
 .inboxItem { border-top: 1px solid var(--line); padding: 16px 0 }
 .inboxItem[data-unread=true] small { color: var(--focus); font-weight: 600 }
@@ -1112,13 +1119,17 @@ button.openDay { display: none }
 .bookPeriod :is(b, small) { display: block }
 .bookPeriod button.plain { padding: 0; font-size: var(--compact-size); margin-right: 10px; min-height: 38px; color: var(--focus) }
 button.tripButton { color: var(--focus) }
+dialog[data-view=weather] .heading { flex-wrap: nowrap }
 .tripButton svg { width: 16px }
-.tripWeather form, .tripWeather label { display: flex; flex-direction: row; align-items: center; gap: 10px; margin: 12px 0 }
-.tripWeather form input { min-width: 0 }
+.tripWeather form, .tripWeather label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 }
+.tripWeather form input { flex: 1 1 8rem }
+.tripWeather form button { flex: auto }
+.tripWeather label > div { max-width: 100% }
 .tripWeather small { display: block; margin-top: 6px }
 .tripWeather > button { text-align: left; justify-content: flex-start; padding-inline: 0; width: 100%; color: var(--focus) }
 .tripWeather th, .tripWeather td { text-align: right; padding-block: 8px; border-bottom: 1px solid var(--line) }
-.tripWeather th:first-child { text-align: left }
-.tripWeather table { border-collapse: collapse; width: 100%; font-size: var(--compact-size); margin-bottom: 16px }
-.weatherStats { display: flex; justify-content: space-between; gap: 8px; background: var(--clear); font-size: var(--helper-size); padding: 12px; border-radius: 10px; margin: 16px 0 }
+.weatherTable { overflow-x: auto; margin-bottom: 16px; overscroll-behavior-x: contain }
+.tripWeather th:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); padding-right: 6px }
+.tripWeather table { border-collapse: collapse; width: 100%; font-size: var(--compact-size) }
+.weatherStats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: var(--clear); font-size: var(--helper-size); padding: 12px; border-radius: 10px; margin: 16px 0 }
 .weatherStats b { display: block; font-size: 1.08rem }

@@ -20,7 +20,6 @@ function compact(seconds) {
 
 const balance = seconds => (seconds > 0 ? '+' : seconds < 0 ? '−' : '') + compact(Math.abs(seconds))
 
-const pad = n => String(n).padStart(2, '0')
 const labels = { paid: 'Paid leave', unpaid: 'Unpaid leave' }
 const statuses = { closed: 'Closed', submitted: 'Submitted', ready: 'Ready to submit', inProgress: 'In progress' }
 const invoices = { issued: 'Issued', none: '—', upcoming: 'Upcoming', pending: 'Pending' }
@@ -33,8 +32,7 @@ function cell(value) {
 export function tsv(entries, name) {
   const lines = ['Date\tName\tIssue key\tIssue summary\tDuration']
   for (const entry of entries) {
-    lines.push([entry.date, cell(name), cell(entry.key), cell(entry.summary),
-      duration(entry.seconds) + (entry.seconds % 60 ? `:${pad(entry.seconds % 60)}` : '')].join('\t'))
+    lines.push([entry.date, cell(name), cell(entry.key), cell(entry.summary), duration(entry.seconds)].join('\t'))
   }
   return lines.join('\r\n') + '\r\n'
 }

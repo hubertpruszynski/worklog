@@ -80,6 +80,17 @@ export function noticeList(active, history = [], today) {
   return items.sort((a, b) => Number(!!a.resolved) - Number(!!b.resolved) || b.created.localeCompare(a.created)).slice(0, 100)
 }
 
+// A reminder can appear before it is saved, or arrive while an action is queued.
+export function updateNotices(items, history = [], item, patch, today) {
+  const rows = new Map(history.map(n => [n.id, n]))
+  for (const shown of item ? [item] : items) {
+    const saved = rows.get(shown.id)
+    const current = !saved || (saved.resolved && !shown.resolved) || (saved.until && saved.until <= today) ? shown : saved
+    rows.set(shown.id, { ...current, ...patch })
+  }
+  return [...rows.values()]
+}
+
 export function snoozed(data, id, today) {
   return data.inbox?.some(n => n.id === id && n.until > today)
 }

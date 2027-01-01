@@ -1,11 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { calendar, contractAt, dueInvoices, markDays, reminderDue, report } from '../src/month.js'
+import { calendar, contractAt, dueInvoices, duration, markDays, reminderDue, report } from '../src/month.js'
 import { email, tsv } from '../src/exports.js'
 import { jira, retryDelay, worklogs } from '../src/jira.js'
 
 const month = '2026-12'
 const b2b = { type: 'B2B', base: 1234567 }
+
+test('day totals and exported worklogs keep seconds without adding them to whole minutes', () => {
+  assert.deepEqual([0, 1, 30, 59, 60, 61].map(duration),
+    ['00:00', '00:00:01', '00:00:30', '00:00:59', '00:01', '00:01:01'])
+  const entries = [30, 31].map(seconds => ({ date: '2026-12-10', key: 'EX-1', summary: 'Test', seconds }))
+  const day = report(month, entries, {}, b2b, '2026-12-30').days.find(d => d.date === entries[0].date)
+  assert.equal(duration(day.seconds), '00:01:01')
+  assert.match(tsv(entries, 'Test'), /\t00:00:30\r\n.*\t00:00:31\r\n$/)
+})
 
 test('a short day stays amber but weekend work covers the November target', () => {
   const entries = calendar('2026-11').filter(d => d.regular && d.date !== '2026-11-02')

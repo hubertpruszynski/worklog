@@ -42,7 +42,7 @@
     "many": "Do potwierdzenia pozostało {count} zaplanowanych dni urlopu.",
     "other": "Do potwierdzenia pozostało {count} dnia urlopu."
   },
-  "hoursBody": "{month}: do wczoraj włącznie brakuje {time}.",
+  "hoursBody": "{month}: do wczoraj włącznie brakuje {time}",
   "personalBody": "Dziś: {events}",
   "invoiceBody": {
     "one": "Wystaw fakturę za miesiąc: {months}.",

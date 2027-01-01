@@ -115,7 +115,7 @@ See [Connect Jira](README.md#connect-jira) for permissions and [Send the timeshe
 
 Only a successful online read less than five minutes old enables exports. The active month's worklogs and daily fingerprints must come from the same Jira read. If Share replaces that history, keep the previous entries for offline viewing only and refresh Jira before exporting, even if the total hours match.
 
-Preserve exact durations in the TSV. Compare Jira worklog IDs as strings across pages and direct lookups. Flag potential duplicates without discarding distinct Jira IDs. Reject an inconsistent page total rather than publishing a partial snapshot. Users attach documents and send the email themselves.
+Sum worklogs in seconds. Show nonzero seconds in day details and preserve exact durations in the TSV. A compact calendar cell must distinguish work under a minute from zero. Compare Jira worklog IDs as strings across pages and direct lookups. Flag potential duplicates without discarding distinct Jira IDs. Reject an inconsistent page total rather than publishing a partial snapshot. Users attach documents and send the email themselves.
 
 Jira editing requires opt-in, an online sync and explicit confirmation for every entry. Only create, edit or delete the signed-in user's worklogs. Check issue permissions, verify ownership and detect changes before editing or deleting. Confirm deletion against the original entry. Keep the issue estimate unchanged. Never retry a write automatically; refresh and flag uncertain outcomes.
 
@@ -131,19 +131,19 @@ Expire setup links after ten minutes. With Share, generate a QR locally for the 
 
 Keep encrypted check-ins separate from backup retention. Report the last known sync issue and token expiry. A remote disconnect clears the saved credentials, cached worklogs and remembered session on the next online check. Preserve settings and archives. Record the publishing device and changed fields in each new version, and recheck retained backups during sync after 24 hours or a size change. Stop before publishing or pruning on verification failure.
 
-Before restoring a setting or version or resolving a conflict, verify that both the Share revision and the local data under review still match the preview. Require a new preview if either changed. Navigating the calendar or refreshing identical Jira data does not invalidate a preview.
+Before restoring an encrypted file, compare the local data it would replace with the data at preview time. For Share restores and conflict resolution, also verify the remote revision. Check inside the save operation and require a new preview if either changed. Navigating the calendar or refreshing identical Jira data does not invalidate a preview.
 
 Share sync is optional and disabled by default. Use a private project and a separate backup password per user. Encrypt in the browser and verify each upload by reading it back. Include all saved years and fill missing Jira totals for this and last year while connected. Keep five full versions, deferring cleanup during conflicts. Preview existing data on first connection. Merge independent edits against a common baseline, treating each month's invoice, closing and original file as one unit. Ask about conflicting changes or missing baselines. Preserve each device's selected month, date, amount visibility, calendar preferences and school region.
 
 ## Local access and updates
 
-Save only the settings edited in the current draft. Merge them into the latest profile so a change in another tab survives. If the same setting or a value it depends on changed in the meantime, ask the user to review the latest values before saving.
+Refresh an untouched Settings form when another tab or Share updates the profile. Preserve a local draft and merge only its edited settings into the latest profile. If the same setting or a value it depends on changed in the meantime, ask the user to review the latest values before saving.
 
 Check calendar edits against the affected dates and notes as they were when editing began. Check a leave transfer against the receiving year's allowance and carryover as reviewed. An Undo action in a notification belongs to that specific edit; it must never undo a newer change from another tab.
 
 Keep the typed B2B rate when switching contract types within a draft. An explicit Jira expiry date takes precedence over the suggested date, even if the token is edited again. Protect independent private-date and Share drafts when leaving Settings, without persisting unfinished credentials.
 
-Require a password on open by default. Offer “Keep me signed in” at setup and unlock for one trusted browser profile across updates. Lock, inactivity expiry and a password change all revoke the remembered session. Check for new versions every four hours while open and on demand in Settings. Let the user activate an available update.
+Require a password on open by default. Offer “Keep me signed in” at setup and unlock for one trusted browser profile across updates. Keep the submitted choice fixed during verification. A late Jira response after leaving setup must not create, open or remember a profile. Lock, inactivity expiry and a password change all revoke the remembered session. Check for new versions every four hours while open and on demand in Settings. Let the user activate an available update.
 
 On supported devices, allow a platform passkey to unlock the local profile after user verification. Require the current password to enroll. Keep the WebAuthn PRF-wrapped key local, retain password access and clear the binding on password change or remote disconnection.
 
@@ -154,5 +154,7 @@ Track B2B invoices from the current Warsaw month on first use, independently of 
 Browser reminders require opt-in in Settings, notification permission, and an open, unlocked tab. Send one reminder per day at or after 09:00 Warsaw time covering all outstanding invoices.
 
 The local notification center works independently of browser permission. Keep the latest 100 items, including resolved reminders. Snoozing suppresses the reminder until the next Warsaw date. Alert for unconfirmed planned leave within 14 days and unclaimed Saturday holidays in this or the preceding month. Group these in a separate opt-in daily browser notification.
+
+“Mark all as read” covers the items in the inbox at click time, including reminders already displayed but not yet persisted. Later arrivals stay unread.
 
 Offer a separate daily hours reminder from the third-to-last scheduled workday through month-end. Check fresh data for the current Warsaw month against the target through yesterday, regardless of the viewed month.
