@@ -116,7 +116,6 @@ function SyncState({ sync, snapshot, known, select, alerts, today }) {
     failed: t('shell.failed', { message: errorText(sync.message) }), ready: t('shell.ready'), cancelled: errorText(sync.message)
   }
   return <div id="syncState" role="status" className={sync.state === 'failed' ? 'danger' : ''}>
-    {sync.state === 'loading' && <span className="spinner" />}
     {current ? <Popover>
       <PopoverTrigger asChild><Button className="plain syncTime">
         {t('shell.syncedAt', { time: clock(snapshot.time) })}<Icon name="down" />
@@ -124,10 +123,11 @@ function SyncState({ sync, snapshot, known, select, alerts, today }) {
       <PopoverContent className="paceDetails" align="start" aria-label={t('shell.ready')}>
         <b>{t('shell.ready')}</b>{timestamp(snapshot.time)} · Europe/Warsaw
       </PopoverContent>
-    </Popover> : <>
+    </Popover> : <span>
+      {sync.state === 'loading' && <span className="spinner" />}
       {notes[sync.state]}
       {known && ` · ${sync.state === 'ready' ? timestamp(snapshot.time) : t('shell.saved', { time: timestamp(snapshot.time) })}`} · Europe/Warsaw
-    </>}
+    </span>}
     {alerts}
     {!known && snapshot && sync.state !== 'loading' && <Button className="plain" id="saved" onClick={() => select(snapshot.month)}>
       {t('shell.snapshot', { month: monthName(snapshot.month) })}
